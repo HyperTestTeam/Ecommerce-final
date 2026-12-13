@@ -1,0 +1,11 @@
+
+Django>=6.1,<6.2
+djangorestframework
+djangorestframework-simplejwt
+django-cors-headers
+python-dotenv
+Pillow
+PyMySQL
+cryptography
+gunicorn
+whitenoise

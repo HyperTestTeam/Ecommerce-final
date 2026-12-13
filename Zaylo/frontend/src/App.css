@@ -1,16 +1,12 @@
-/* ZAYLO global theme */
-:root {
-  --bg: #10091B;
-  --card: #1B1029;
-  --accent: #20E68A;
-  --text: #F5F0FA;
-  --muted: #D0C4DC;
-  --border: #352047;
-}
 
-body {
+/* =========================================
+   ZAYLO - APP CSS
+   ROUTING ROOT STYLES
+========================================= */
+
+#root {
+  width: 100%;
+  min-height: 100vh;
   margin: 0;
-  background: #10091B;
-  color: #F5F0FA;
-  font-family: 'DM Sans', Arial, sans-serif;
+  padding: 0;
 }
