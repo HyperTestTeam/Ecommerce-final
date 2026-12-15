@@ -11,10 +11,9 @@ import {
   Tag,
   Sparkles,
 } from "lucide-react";
+import { resolveMediaUrl } from "../utils/api.js";
 import { fetchTodayTopDeals } from "../utils/store.js";
 import "./TodayTopDeals.css";
-
-const API_BASE = "http://127.0.0.1:8000";
 
 const getProductImage = (product) => {
   const image =
@@ -23,13 +22,7 @@ const getProductImage = (product) => {
     product.image ||
     "";
 
-  if (!image) return "";
-
-  if (image.startsWith("http") || image.startsWith("data:")) {
-    return image;
-  }
-
-  return `${API_BASE}${image.startsWith("/") ? "" : "/"}${image}`;
+  return resolveMediaUrl(image);
 };
 
 function TodayTopDeals() {

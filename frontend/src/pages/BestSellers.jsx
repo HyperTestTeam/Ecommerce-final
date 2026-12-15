@@ -10,10 +10,9 @@ import {
   Award,
   TrendingUp,
 } from "lucide-react";
+import { resolveMediaUrl } from "../utils/api.js";
 import { fetchProducts } from "../utils/store.js";
 import "./BestSellers.css";
-
-const API_BASE = "http://127.0.0.1:8000";
 
 const getImage = (product) => {
   const image =
@@ -22,13 +21,7 @@ const getImage = (product) => {
     product.image ||
     "";
 
-  if (!image) return "";
-
-  if (image.startsWith("http") || image.startsWith("data:")) {
-    return image;
-  }
-
-  return `${API_BASE}${image.startsWith("/") ? "" : "/"}${image}`;
+  return resolveMediaUrl(image);
 };
 
 function BestSellers() {

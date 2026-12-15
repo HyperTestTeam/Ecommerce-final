@@ -19,9 +19,10 @@ import {
 } from "lucide-react";
 
 import i18n from "../i18n";
+import { API_BASE_URL } from "../utils/api.js";
 import "./SignupPage.css";
 
-const API_URL = "http://127.0.0.1:8000/api/users/register/";
+const API_URL = `${API_BASE_URL}/users/register/`;
 
 export default function SignupPage({ onSignup, onBack, notice }) {
   const navigate = useNavigate();

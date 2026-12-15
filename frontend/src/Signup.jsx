@@ -1,8 +1,9 @@
 
 import { useState } from 'react';
+import { API_BASE_URL } from './utils/api.js';
 import './Auth.css';
 
-const API_URL = 'http://127.0.0.1:8000/api/accounts/';
+const API_URL = `${API_BASE_URL}/accounts/`;
 
 const passwordPattern =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,128}$/;

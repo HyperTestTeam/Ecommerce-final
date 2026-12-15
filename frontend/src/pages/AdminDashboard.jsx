@@ -36,6 +36,7 @@ import {
   Paperclip,
 } from "lucide-react";
 
+import { API_BASE_URL } from "../utils/api.js";
 import { fetchProducts } from "../utils/store.js";
 
 import {
@@ -46,7 +47,6 @@ import {
   Stat,
 } from "./StoreComponents.jsx";
 
-const API_BASE_URL = "http://127.0.0.1:8000/api";
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 const getArray = (data) => {

@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { resolveMediaUrl } from "../utils/api.js";
 import { fetchTrendingProducts } from "../utils/store.js";
 import {
   ShoppingBag,
@@ -9,8 +10,6 @@ import {
   ArrowRight,
 } from "lucide-react";
 import "./TrendingNow.css";
-
-const API_BASE = "http://127.0.0.1:8000";
 
 const getProductName = (product) =>
   product.product_name || product.name || "ZAYLO Product";
@@ -30,18 +29,7 @@ const getProductImages = (product) => {
 
   return images
     .filter(Boolean)
-    .map((image) => {
-      if (typeof image !== "string") return "";
-
-      if (
-        image.startsWith("http") ||
-        image.startsWith("data:")
-      ) {
-        return image;
-      }
-
-      return `${API_BASE}${image.startsWith("/") ? "" : "/"}${image}`;
-    })
+    .map((image) => resolveMediaUrl(image))
     .filter(Boolean);
 };
 

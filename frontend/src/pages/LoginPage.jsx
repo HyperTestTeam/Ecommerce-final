@@ -17,10 +17,11 @@ import {
 } from "lucide-react";
 
 import i18n from "../i18n";
+import { API_BASE_URL } from "../utils/api.js";
 import "./LoginPage.css";
 
-const API_URL = "http://127.0.0.1:8000/api/users/login/";
-const LANGUAGE_API_URL = "http://127.0.0.1:8000/api/users/language/";
+const API_URL = `${API_BASE_URL}/users/login/`;
+const LANGUAGE_API_URL = `${API_BASE_URL}/users/language/`;
 
 export default function LoginPage({ onSignin, onBack, notice }) {
   const navigate = useNavigate();

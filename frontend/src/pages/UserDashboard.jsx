@@ -29,13 +29,14 @@ import {
   MailOpen,
 } from "lucide-react";
 
+import { API_BASE_URL } from "../utils/api.js";
 import {
   EditableProfile,
   CustomerProducts,
   EmptyState,
 } from "./StoreComponents.jsx";
 
-const NOTIFICATION_API = "http://127.0.0.1:8000/api/users/notifications/";
+const NOTIFICATION_API = `${API_BASE_URL}/users/notifications/`;
 
 function UserDashboard({ user, onLogout, onExploreHome }) {
   const { t } = useTranslation();

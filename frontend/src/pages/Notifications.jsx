@@ -20,9 +20,10 @@ import {
   ChevronUp,
   CheckCircle2,
 } from "lucide-react";
+import { API_BASE_URL } from "../utils/api.js";
 import "./Notifications.css";
 
-const API = "http://127.0.0.1:8000/api/users/notifications/";
+const API = `${API_BASE_URL}/users/notifications/`;
 
 const TEXT = {
   en: {

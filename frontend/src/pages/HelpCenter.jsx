@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 
+import { API_BASE_URL } from "../utils/api.js";
 import "./HelpCenter.css";
 
 function HelpCenter() {
@@ -171,7 +172,7 @@ function HelpCenter() {
 
     try {
       const response = await fetch(
-        "http://127.0.0.1:8000/api/users/enquiries/",
+        `${API_BASE_URL}/users/enquiries/`,
         {
           method: "POST",
           headers: {
