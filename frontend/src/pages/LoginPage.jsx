@@ -22,6 +22,8 @@ import "./LoginPage.css";
 
 const API_URL = `${API_BASE_URL}/users/login/`;
 const LANGUAGE_API_URL = `${API_BASE_URL}/users/language/`;
+const FORGOT_PASSWORD_URL = `${API_BASE_URL}/users/forgot-password/`;
+const RESET_PASSWORD_URL = `${API_BASE_URL}/users/reset-password/`;
 
 export default function LoginPage({ onSignin, onBack, notice }) {
   const navigate = useNavigate();
@@ -40,14 +42,26 @@ export default function LoginPage({ onSignin, onBack, notice }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const successNotice = signupNotice || notice || "";
+  const [forgotMode, setForgotMode] = useState(false);
+  const [forgotStep, setForgotStep] = useState(1); // 1 = request code, 2 = reset password
+  const [forgotEmail, setForgotEmail] = useState(signupEmail);
+  const [resetOtp, setResetOtp] = useState("");
+  const [resetPhone, setResetPhone] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [forgotNotice, setForgotNotice] = useState("");
+  const [localSuccessNotice, setLocalSuccessNotice] = useState("");
+
+  const successNotice = localSuccessNotice || signupNotice || notice || "";
 
   // LANGUAGE CHANGE
   const handleLanguageChange = async (e) => {
     const language = e.target.value;
 
+    if (!["en", "te", "hi"].includes(language)) return;
+
     await i18n.changeLanguage(language);
-    localStorage.setItem("access", data.access);
+    localStorage.setItem("zaylo_language", language);
   };
 
   // INPUT CHANGE
@@ -228,15 +242,131 @@ export default function LoginPage({ onSignin, onBack, notice }) {
     } catch (err) {
       console.error("Login error:", err);
 
-      if (
-        err instanceof TypeError &&
-        err.message.toLowerCase().includes("fetch")
-      ) {
+      if (err instanceof TypeError) {
         setError(t("loginServerConnectionError"));
       } else {
         setError(err.message || t("loginFailed"));
       }
 
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // FORGOT PASSWORD - STEP 1
+  const handleForgotPasswordRequest = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+
+    setError("");
+    setForgotNotice("");
+
+    const email = forgotEmail.trim().toLowerCase();
+    if (!email) {
+      setError("Please enter your registered email address.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch(FORGOT_PASSWORD_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ email }),
+      });
+
+      if (response.status === 404 && !(await response.clone().text()).includes("No active account")) {
+        throw new Error(
+          "Password reset endpoint is not available on the current backend deployment yet."
+        );
+      }
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || data.detail || "Unable to process password reset.");
+      }
+
+      setForgotStep(2);
+      setForgotNotice(
+        data.dev_reset_code
+          ? `${data.message} (Verification code: ${data.dev_reset_code})`
+          : data.message || "Enter your verification code or registered phone number to reset password."
+      );
+    } catch (err) {
+      if (err instanceof TypeError) {
+        setError(t("loginServerConnectionError"));
+      } else {
+        setError(err.message || "Unable to send reset code.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // FORGOT PASSWORD - STEP 2
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+
+    setError("");
+
+    const email = forgotEmail.trim().toLowerCase();
+    if (!resetOtp.trim() && !/^\d{10}$/.test(resetPhone.trim())) {
+      setError("Enter the 6-digit verification code or your registered 10-digit phone number.");
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setError("New password must be at least 8 characters long.");
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      setError("New passwords do not match.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const response = await fetch(RESET_PASSWORD_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          otp: resetOtp.trim(),
+          phone: resetPhone.trim(),
+          new_password: newPassword,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || data.detail || "Unable to reset password.");
+      }
+
+      setFormData({ email, password: "" });
+      setForgotMode(false);
+      setForgotStep(1);
+      setResetOtp("");
+      setResetPhone("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setForgotNotice("");
+      setLocalSuccessNotice(
+        data.message || "Password reset successfully! Please log in."
+      );
+    } catch (err) {
+      if (err instanceof TypeError) {
+        setError(t("loginServerConnectionError"));
+      } else {
+        setError(err.message || "Unable to reset password.");
+      }
     } finally {
       setLoading(false);
     }
@@ -404,6 +534,37 @@ export default function LoginPage({ onSignin, onBack, notice }) {
               </button>
             </div>
 
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                marginTop: "-4px",
+                marginBottom: "10px",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotMode(true);
+                  setForgotStep(1);
+                  setForgotEmail(formData.email);
+                  setError("");
+                  setForgotNotice("");
+                }}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: "#8f641b",
+                  fontWeight: 700,
+                  fontSize: "0.85rem",
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                {t("forgotPassword", { defaultValue: "Forgot Password?" })}
+              </button>
+            </div>
+
             {error && (
               <div className="inline-error">
                 {error}
@@ -433,6 +594,137 @@ export default function LoginPage({ onSignin, onBack, notice }) {
             </button>
 
           </form>
+
+          {forgotMode && (
+            <div
+              style={{
+                marginTop: "18px",
+                paddingTop: "18px",
+                borderTop: "1px solid #eadbb7",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "12px",
+                }}
+              >
+                <strong style={{ fontSize: "1rem", color: "#49330f" }}>
+                  Reset Your Password
+                </strong>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode(false);
+                    setError("");
+                    setForgotNotice("");
+                  }}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    color: "#8f641b",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Back to Login
+                </button>
+              </div>
+
+              {forgotStep === 1 ? (
+                <form className="auth-form" onSubmit={handleForgotPasswordRequest}>
+                  <label className="field-label">Registered Email Address</label>
+                  <div className="input-wrap">
+                    <Mail size={17} />
+                    <input
+                      type="email"
+                      value={forgotEmail}
+                      onChange={(e) => {
+                        setForgotEmail(e.target.value);
+                        setError("");
+                      }}
+                      placeholder="Enter your registered email"
+                      required
+                    />
+                  </div>
+
+                  {error && <div className="inline-error">{error}</div>}
+
+                  <button type="submit" className="auth-submit" disabled={loading}>
+                    <span>{loading ? "Sending..." : "Send Verification Code"}</span>
+                    <ArrowRight size={18} />
+                  </button>
+                </form>
+              ) : (
+                <form className="auth-form" onSubmit={handleResetPasswordSubmit}>
+                  {forgotNotice && <div className="inline-notice">{forgotNotice}</div>}
+
+                  <label className="field-label">
+                    Verification Code (OTP) — or verify with Phone below
+                  </label>
+                  <div className="input-wrap">
+                    <ShieldCheck size={17} />
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={resetOtp}
+                      onChange={(e) => setResetOtp(e.target.value)}
+                      placeholder="6-digit verification code"
+                    />
+                  </div>
+
+                  <label className="field-label">
+                    Or Registered 10-Digit Phone Number
+                  </label>
+                  <div className="input-wrap">
+                    <LockKeyhole size={17} />
+                    <input
+                      type="tel"
+                      maxLength={10}
+                      value={resetPhone}
+                      onChange={(e) =>
+                        setResetPhone(e.target.value.replace(/\D/g, ""))
+                      }
+                      placeholder="10-digit registered phone"
+                    />
+                  </div>
+
+                  <label className="field-label">New Password</label>
+                  <div className="input-wrap">
+                    <LockKeyhole size={17} />
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Minimum 8 characters"
+                      required
+                    />
+                  </div>
+
+                  <label className="field-label">Confirm New Password</label>
+                  <div className="input-wrap">
+                    <LockKeyhole size={17} />
+                    <input
+                      type="password"
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      placeholder="Confirm new password"
+                      required
+                    />
+                  </div>
+
+                  {error && <div className="inline-error">{error}</div>}
+
+                  <button type="submit" className="auth-submit" disabled={loading}>
+                    <span>{loading ? "Resetting..." : "Reset Password"}</span>
+                    <ArrowRight size={18} />
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
 
           <div className="auth-foot">
             <span>{t("dontHaveAccount")}</span>

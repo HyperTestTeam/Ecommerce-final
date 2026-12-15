@@ -204,3 +204,81 @@ class CustomerEnquiry(models.Model):
 
     def __str__(self):
         return f"{self.customer_name} - {self.subject}"
+
+
+class Order(models.Model):
+    ORDER_FOR_CHOICES = [
+        ("myself", "Myself"),
+        ("someone_else", "Someone Else"),
+    ]
+
+    SHIPMENT_STATUS_CHOICES = [
+        ("Order Placed", "Order Placed"),
+        ("Confirmed", "Confirmed"),
+        ("Packed", "Packed"),
+        ("Shipped", "Shipped"),
+        ("Out for Delivery", "Out for Delivery"),
+        ("Delivered", "Delivered"),
+        ("Cancelled", "Cancelled"),
+    ]
+
+    PAYMENT_STATUS_CHOICES = [
+        ("Pending", "Pending"),
+        ("Paid", "Paid"),
+        ("Failed", "Failed"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="orders",
+    )
+
+    order_number = models.CharField(max_length=40, unique=True)
+    order_for = models.CharField(
+        max_length=20,
+        choices=ORDER_FOR_CHOICES,
+        default="myself",
+    )
+
+    recipient_name = models.CharField(max_length=150)
+    recipient_email = models.EmailField(blank=True, default="")
+    recipient_phone = models.CharField(max_length=20)
+    alternate_phone = models.CharField(max_length=20, blank=True, default="")
+    delivery_address = models.TextField()
+
+    items = models.JSONField(default=list)
+    subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    coupon_code = models.CharField(max_length=40, blank=True, default="")
+    discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    shipping_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+
+    payment_method = models.CharField(max_length=40, default="Razorpay Test")
+    razorpay_order_id = models.CharField(max_length=100, blank=True, default="")
+    razorpay_payment_id = models.CharField(max_length=100, blank=True, default="")
+    payment_status = models.CharField(
+        max_length=20,
+        choices=PAYMENT_STATUS_CHOICES,
+        default="Paid",
+    )
+
+    shipment_status = models.CharField(
+        max_length=30,
+        choices=SHIPMENT_STATUS_CHOICES,
+        default="Order Placed",
+    )
+    courier_name = models.CharField(max_length=100, blank=True, default="")
+    tracking_number = models.CharField(max_length=100, blank=True, default="")
+    estimated_delivery = models.CharField(max_length=100, blank=True, default="")
+    shipment_notes = models.TextField(blank=True, default="")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.order_number} - {self.recipient_name}"
+

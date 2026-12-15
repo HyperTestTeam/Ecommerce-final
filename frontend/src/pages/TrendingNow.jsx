@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { resolveMediaUrl } from "../utils/api.js";
 import { fetchTrendingProducts } from "../utils/store.js";
@@ -49,6 +49,8 @@ const isPublished = (product) => {
 function TrendingNow() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const outletContext = useOutletContext() || {};
+  const { addToCart } = outletContext;
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -103,11 +105,12 @@ function TrendingNow() {
       return;
     }
 
-    alert(
-      t("productSelected", {
-        name: getProductName(product),
-      })
-    );
+    if (addToCart) {
+      addToCart(product);
+      return;
+    }
+
+    navigate("/login");
   };
 
   const formatPrice = (price) =>

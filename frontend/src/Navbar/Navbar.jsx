@@ -23,7 +23,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-import { API_BASE_URL } from "../utils/api.js";
+import { API_BASE_URL, getAuthToken } from "../utils/api.js";
 import "./Navbar.css";
 
 const LOCATION_STORAGE_KEY = "zaylo_user_location";
@@ -105,20 +105,26 @@ const Navbar = ({
 
   useEffect(() => {
     closeMenus();
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   // GET AUTH TOKEN
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("access");
+    const token = getAuthToken();
 
     return {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
   };
 
   // FETCH NOTIFICATIONS
   const fetchNotifications = async () => {
+    const token = getAuthToken();
+    if (!token) {
+      setNotifications([]);
+      return;
+    }
+
     setNotificationLoading(true);
     setNotificationError("");
 
@@ -178,10 +184,11 @@ const Navbar = ({
   const markNotificationRead = async (notificationId) => {
     try {
       const response = await fetch(
-        `${NOTIFICATION_API}${notificationId}/read/`,
+        `${NOTIFICATION_API}${notificationId}/`,
         {
           method: "PATCH",
           headers: getAuthHeaders(),
+          body: JSON.stringify({ is_read: true }),
         }
       );
 
@@ -203,16 +210,21 @@ const Navbar = ({
 
   // MARK ALL NOTIFICATIONS AS READ
   const markAllNotificationsRead = async () => {
+    const unread = notifications.filter((item) => !item.is_read);
+    if (!unread.length) return;
+
     try {
-      const response = await fetch(
-        `${NOTIFICATION_API}read-all/`,
-        {
-          method: "PATCH",
-          headers: getAuthHeaders(),
-        }
+      const results = await Promise.all(
+        unread.map((item) =>
+          fetch(`${NOTIFICATION_API}${item.id}/`, {
+            method: "PATCH",
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ is_read: true }),
+          })
+        )
       );
 
-      if (!response.ok) {
+      if (results.some((response) => !response.ok)) {
         throw new Error("Unable to mark all notifications as read");
       }
 
@@ -235,7 +247,7 @@ const Navbar = ({
       await i18n.changeLanguage(selectedLanguage);
       localStorage.setItem("zaylo_language", selectedLanguage);
 
-      const token = localStorage.getItem("access");
+      const token = getAuthToken();
 
       if (token) {
         const response = await fetch(`${API}/language/`, {
@@ -492,8 +504,11 @@ const Navbar = ({
           className="navbar-search"
           onSubmit={(event) => {
             event.preventDefault();
-            const value = event.currentTarget.elements.search.value;
-            navigate(`/products?search=${encodeURIComponent(value)}`);
+            const value = event.currentTarget.elements.search.value.trim();
+            closeMenus();
+            navigate(
+              value ? `/shop?search=${encodeURIComponent(value)}` : "/shop"
+            );
           }}
         >
           <input
@@ -744,12 +759,12 @@ const Navbar = ({
                   </span>
                 </div>
 
-                <Link to="/home" onClick={closeMenus}>
+                <Link to="/account" onClick={closeMenus}>
                   <User size={17} />
                   {t("myAccount", { defaultValue: "My Account" })}
                 </Link>
 
-                <Link to="/shop" onClick={closeMenus}>
+                <Link to="/orders" onClick={closeMenus}>
                   <Package size={17} />
                   {t("myOrders", { defaultValue: "My Orders" })}
                 </Link>
@@ -775,11 +790,24 @@ const Navbar = ({
 
       {/* SECONDARY NAVIGATION */}
       <nav className="navbar-links">
-        {navLinks.map(([label, path]) => (
-          <Link to={path} key={path} onClick={closeMenus}>
-            {label}
-          </Link>
-        ))}
+        {navLinks.map(([label, path]) => {
+          const currentFull = `${location.pathname}${location.search}`;
+          const isActive =
+            path === "/shop"
+              ? location.pathname === "/shop" && !location.search
+              : currentFull === path;
+
+          return (
+            <Link
+              to={path}
+              key={path}
+              className={isActive ? "active" : ""}
+              onClick={closeMenus}
+            >
+              {label}
+            </Link>
+          );
+        })}
       </nav>
     </header>
   );

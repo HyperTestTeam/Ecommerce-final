@@ -20,7 +20,7 @@ import {
   ChevronUp,
   CheckCircle2,
 } from "lucide-react";
-import { API_BASE_URL } from "../utils/api.js";
+import { API_BASE_URL, getAuthToken } from "../utils/api.js";
 import "./Notifications.css";
 
 const API = `${API_BASE_URL}/users/notifications/`;
@@ -216,11 +216,11 @@ function Notifications({ user }) {
     user?.is_superuser === true;
 
   
-const getHeaders = () => {
-  const token = localStorage.getItem("access");
+const getHeaders = (includeJson = true) => {
+  const token = getAuthToken();
 
   return {
-    "Content-Type": "application/json",
+    ...(includeJson ? { "Content-Type": "application/json" } : {}),
     ...(token && {
       Authorization: `Bearer ${token}`,
     }),
@@ -328,7 +328,7 @@ const getHeaders = () => {
 
       const response = await fetch(`${API}send/`, {
         method: "POST",
-        headers: getHeaders(),
+        headers: getHeaders(false),
         body: formData,
       });
 

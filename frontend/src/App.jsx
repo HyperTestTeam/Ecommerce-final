@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   Routes,
@@ -14,6 +13,12 @@ import HomePage from "./pages/HomePage.jsx";
 import ShopAll from "./pages/ShopAll.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
 import HelpCenter from "./pages/HelpCenter.jsx";
+import ProductDetailPage from "./pages/ProductDetailPage.jsx";
+import CartPage from "./pages/CartPage.jsx";
+import WishlistPage from "./pages/WishlistPage.jsx";
+import OrdersPage from "./pages/OrdersPage.jsx";
+import CategoryPage from "./pages/CategoryPage.jsx";
+import AccountPage from "./pages/AccountPage.jsx";
 
 import TrendingNow from "./pages/TrendingNow.jsx";
 import FlashDeals from "./pages/FlashDeals.jsx";
@@ -81,8 +86,22 @@ function AppContent() {
       "zaylo_session",
       JSON.stringify(authenticatedUser)
     );
+    localStorage.setItem("access", loggedInUser.access);
+    localStorage.setItem("refresh", loggedInUser.refresh);
 
     setUser(authenticatedUser);
+  };
+
+  const handleUserUpdate = (updatedUser) => {
+    if (!updatedUser) return;
+    const nextUser = {
+      id: updatedUser.id || user?.id,
+      name: updatedUser.name || user?.name || "",
+      email: updatedUser.email || user?.email || "",
+      role: updatedUser.role || user?.role || "customer",
+    };
+    sessionStorage.setItem("zaylo_session", JSON.stringify(nextUser));
+    setUser(nextUser);
   };
 
   const handleLogout = () => {
@@ -91,9 +110,15 @@ function AppContent() {
     sessionStorage.removeItem("zaylo_session");
     sessionStorage.removeItem("zaylo_access_token");
     sessionStorage.removeItem("zaylo_refresh_token");
+    localStorage.removeItem("access");
+    localStorage.removeItem("refresh");
+    localStorage.removeItem("zaylo_access_token");
 
     navigate("/", { replace: true });
   };
+
+  const defaultAuthenticatedPath =
+    user?.role === "admin" ? "/admin" : "/home";
 
   return (
     <div className="app-shell">
@@ -104,10 +129,7 @@ function AppContent() {
           path="/login"
           element={
             user ? (
-              <Navigate
-                to={user.role === "admin" ? "/admin" : "/home"}
-                replace
-              />
+              <Navigate to={defaultAuthenticatedPath} replace />
             ) : (
               <LoginPage
                 onSignin={handleSignin}
@@ -121,10 +143,7 @@ function AppContent() {
           path="/signup"
           element={
             user ? (
-              <Navigate
-                to={user.role === "admin" ? "/admin" : "/home"}
-                replace
-              />
+              <Navigate to={defaultAuthenticatedPath} replace />
             ) : (
               <SignupPage onBack={() => navigate("/")} />
             )
@@ -157,6 +176,54 @@ function AppContent() {
           />
 
           <Route path="/shop" element={<ShopAll />} />
+          <Route path="/shop-all" element={<ShopAll />} />
+          <Route path="/products" element={<ShopAll />} />
+          <Route
+            path="/fashion"
+            element={<CategoryPage category="Fashion" />}
+          />
+          <Route
+            path="/electronics"
+            element={<CategoryPage category="Electronics" />}
+          />
+          <Route
+            path="/home-living"
+            element={<CategoryPage category="Home & Living" />}
+          />
+          <Route
+            path="/beauty"
+            element={<CategoryPage category="Beauty" />}
+          />
+          <Route
+            path="/footwear"
+            element={<CategoryPage category="Footwear" />}
+          />
+          <Route
+            path="/accessories"
+            element={<CategoryPage category="Accessories" />}
+          />
+          <Route path="/deals" element={<TodayTopDeals />} />
+
+          <Route
+            path="/product/:productId"
+            element={<ProductDetailPage />}
+          />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route
+            path="/account"
+            element={
+              <AccountPage user={user} onUserUpdate={handleUserUpdate} />
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <AccountPage user={user} onUserUpdate={handleUserUpdate} />
+            }
+          />
+
           <Route path="/trending" element={<TrendingNow />} />
           <Route path="/flash-deals" element={<FlashDeals />} />
           <Route path="/best-sellers" element={<BestSellers />} />
@@ -193,7 +260,12 @@ function AppContent() {
         />
 
         {/* FALLBACK */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="*"
+          element={
+            <Navigate to={user ? defaultAuthenticatedPath : "/"} replace />
+          }
+        />
       </Routes>
     </div>
   );

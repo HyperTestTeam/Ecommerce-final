@@ -12,7 +12,7 @@ import {
   Inbox,
 } from "lucide-react";
 
-import { API_BASE_URL } from "../utils/api.js";
+import { API_BASE_URL, getAuthToken } from "../utils/api.js";
 import "./SentAnnouncementHistory.css";
 
 const API = `${API_BASE_URL}/users/notifications/`;
@@ -89,9 +89,7 @@ function SentAnnouncementHistory({ user }) {
   const [error, setError] = useState("");
 
   const getHeaders = () => {
-    const token =
-      sessionStorage.getItem("zaylo_access_token") ||
-      localStorage.getItem("zaylo_access_token");
+    const token = getAuthToken();
 
     return token ? { Authorization: `Bearer ${token}` } : {};
   };

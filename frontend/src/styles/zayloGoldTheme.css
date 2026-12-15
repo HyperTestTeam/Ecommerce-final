@@ -1,0 +1,331 @@
+/* =========================================
+   ZAYLO UNIFIED GOLD + COMPLEMENTARY ACCENTS THEME
+   Matches Navbar Gold Gradient (#A87924 -> #F5E1A0 -> #A87924)
+   + Warm Ivory, Deep Espresso, Emerald & Royal Crimson accents
+   ========================================= */
+
+:root {
+  --zaylo-gold-gradient: linear-gradient(
+    110deg,
+    #a87924 0%,
+    #c99d43 20%,
+    #f5e1a0 48%,
+    #d8b45f 72%,
+    #a87924 100%
+  );
+  --zaylo-gold-btn: linear-gradient(110deg, #a87924 0%, #c99d43 100%);
+  --zaylo-gold-dark: #8f641b;
+  --zaylo-gold: #a87924;
+  --zaylo-gold-mid: #c99d43;
+  --zaylo-gold-soft: #f5e1a0;
+  --zaylo-espresso: #49330f;
+  --zaylo-ink: #3d280a;
+  --zaylo-muted: #6b5836;
+  --zaylo-ivory: #fffdf7;
+  --zaylo-cream: #fbf4df;
+  --zaylo-sand: #f4e6c3;
+  --zaylo-border: #eadbb7;
+  --zaylo-emerald: #0f766e;
+  --zaylo-emerald-soft: #e6fffb;
+  --zaylo-crimson: #9f1239;
+  --zaylo-plum: #6d28d9;
+  --zaylo-page-bg:
+    radial-gradient(ellipse at 0% 0%, rgba(245, 225, 160, 0.52) 0%, transparent 40%),
+    radial-gradient(ellipse at 100% 6%, rgba(201, 157, 67, 0.24) 0%, transparent 40%),
+    radial-gradient(ellipse at 12% 100%, rgba(15, 118, 110, 0.08) 0%, transparent 38%),
+    linear-gradient(135deg, #fffdf7 0%, #fbf4df 52%, #f4e8cb 100%);
+}
+
+/* =========================================
+   CUSTOMER SHELL & SHARED PAGES
+   ========================================= */
+
+.dashboard,
+.shop-all-page,
+.zaylo-subpage,
+.help-page,
+.notifications-page,
+.sent-history-page {
+  background: var(--zaylo-page-bg) !important;
+  color: var(--zaylo-espresso) !important;
+}
+
+.promo-bar {
+  background: linear-gradient(90deg, #49330f 0%, #8f641b 50%, #49330f 100%) !important;
+  color: #f5e1a0 !important;
+}
+
+.small-heading,
+.eyebrow,
+.notifications-eyebrow,
+.help-label {
+  color: var(--zaylo-gold-dark) !important;
+}
+
+.help-label {
+  background: linear-gradient(90deg, #f5e1a0, #f3e8ff) !important;
+}
+
+.help-hero {
+  background:
+    radial-gradient(ellipse at 8% 10%, rgba(245, 225, 160, 0.55) 0, transparent 42%),
+    radial-gradient(ellipse at 92% 80%, rgba(15, 118, 110, 0.14) 0, transparent 48%),
+    linear-gradient(110deg, #fffdf7, #fbf4df) !important;
+}
+
+.primary-btn,
+.arrival-btn,
+.discount-btn,
+.zaylo-primary-cta,
+.add-to-cart-btn,
+.add-cart-btn,
+.notification-refresh-btn,
+.send-announcement-btn {
+  background: var(--zaylo-gold-btn) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+.primary-btn:hover,
+.arrival-btn:hover,
+.discount-btn:hover,
+.zaylo-primary-cta:hover,
+.add-to-cart-btn:hover,
+.add-cart-btn:hover,
+.notification-refresh-btn:hover,
+.send-announcement-btn:hover {
+  background: linear-gradient(110deg, #8f641b 0%, #a87924 100%) !important;
+}
+
+.filter-sidebar,
+.product-card,
+.cart-item-card,
+.cart-summary-card,
+.checkout-panel-card,
+.order-track-card,
+.wishlist-card,
+.zaylo-empty-card,
+.product-detail-card {
+  border-color: var(--zaylo-border) !important;
+  box-shadow: 0 10px 28px rgba(73, 51, 15, 0.06) !important;
+}
+
+.category-list li.active {
+  background: linear-gradient(110deg, #f5e1a0, #fbf4df) !important;
+  color: var(--zaylo-espresso) !important;
+  border-color: #d8b45f !important;
+}
+
+.current-price,
+.product-detail-prices strong,
+.cart-item-details p {
+  color: var(--zaylo-emerald) !important;
+}
+
+.discount-badge,
+.bestsellers-discount,
+.flash-discount,
+.today-deals-discount,
+.trending-discount {
+  background: var(--zaylo-crimson) !important;
+  color: #ffffff !important;
+}
+
+.card-tag,
+.product-detail-badge,
+.order-status-badge {
+  background: var(--zaylo-emerald-soft) !important;
+  color: var(--zaylo-emerald) !important;
+}
+
+/* =========================================
+   SPECIAL COLLECTION PAGES (BEST SELLERS / FLASH / TOP DEALS)
+   ========================================= */
+
+.bestsellers-page,
+.flash-page,
+.today-deals-page {
+  background: var(--zaylo-page-bg) !important;
+  color: var(--zaylo-espresso) !important;
+}
+
+.bestsellers-hero,
+.flash-hero,
+.today-deals-hero {
+  background: linear-gradient(125deg, #3d280a 0%, #5e3f12 52%, #8f641b 100%) !important;
+  color: #fffdf7 !important;
+  border-bottom: 2px solid #d8b45f !important;
+}
+
+.bestsellers-eyebrow,
+.flash-eyebrow,
+.today-deals-eyebrow,
+.bestsellers-hero h1 span,
+.flash-hero h1 span,
+.today-deals-hero h1 span {
+  color: #f5e1a0 !important;
+}
+
+.bestsellers-hero-content > p,
+.flash-hero-content p,
+.today-deals-hero-content > p {
+  color: #f6e7c2 !important;
+}
+
+.bestsellers-shop-btn,
+.flash-shop-btn,
+.today-deals-cta {
+  background: linear-gradient(110deg, #f5e1a0, #d8b45f) !important;
+  color: #49330f !important;
+}
+
+.bestsellers-shop-btn:hover,
+.flash-shop-btn:hover,
+.today-deals-cta:hover {
+  background: #ffffff !important;
+  color: #49330f !important;
+}
+
+.bestsellers-card,
+.flash-card,
+.today-deals-card {
+  background: #ffffff !important;
+  color: var(--zaylo-espresso) !important;
+  border: 1px solid var(--zaylo-border) !important;
+  box-shadow: 0 10px 26px rgba(73, 51, 15, 0.07) !important;
+}
+
+.bestsellers-name,
+.flash-product-name,
+.today-deals-name,
+.bestsellers-section-header h2,
+.flash-section-header h2,
+.today-deals-section-header h2 {
+  color: var(--zaylo-espresso) !important;
+}
+
+.bestsellers-brand,
+.flash-brand,
+.today-deals-brand {
+  color: var(--zaylo-gold) !important;
+}
+
+.bestsellers-prices strong,
+.flash-price-row strong,
+.today-deals-prices strong {
+  color: var(--zaylo-emerald) !important;
+}
+
+.bestsellers-price-row button,
+.flash-price-row button,
+.today-deals-price-row button {
+  background: var(--zaylo-gold-btn) !important;
+  color: #ffffff !important;
+}
+
+/* =========================================
+   ADMIN PANEL THEME (MATCHING GOLD NAVBAR + COMPLEMENTARY ACCENTS)
+   ========================================= */
+
+.admin-shell {
+  background: var(--zaylo-page-bg) !important;
+  color: var(--zaylo-espresso) !important;
+}
+
+.admin-top {
+  background: var(--zaylo-gold-gradient) !important;
+  color: var(--zaylo-espresso) !important;
+  border-bottom: 1px solid #d8b45f !important;
+  box-shadow: 0 5px 20px rgba(120, 85, 25, 0.16) !important;
+}
+
+.admin-brand,
+.admin-brand > span,
+.admin-secure,
+.admin-top-right > b {
+  color: var(--zaylo-espresso) !important;
+}
+
+.admin-brand > span {
+  border-left-color: rgba(73, 51, 15, 0.25) !important;
+}
+
+.admin-avatar {
+  background: #49330f !important;
+  color: #f5e1a0 !important;
+}
+
+.light-logout {
+  background: rgba(255, 253, 247, 0.72) !important;
+  border: 1px solid #49330f !important;
+  color: #49330f !important;
+}
+
+.light-logout:hover {
+  background: #49330f !important;
+  color: #f5e1a0 !important;
+}
+
+.admin-sidebar {
+  background: rgba(255, 253, 247, 0.92) !important;
+  border-right: 1px solid var(--zaylo-border) !important;
+}
+
+.admin-side-title {
+  color: #9b7b3e !important;
+}
+
+.admin-link {
+  color: var(--zaylo-muted) !important;
+}
+
+.admin-link:hover {
+  background: #fbf4df !important;
+  color: var(--zaylo-espresso) !important;
+  border-color: #e4cf9b !important;
+}
+
+.admin-link.active {
+  background: linear-gradient(110deg, #f5e1a0 0%, #fbf4df 60%, #e6fffb 100%) !important;
+  border-color: #d8b45f !important;
+  color: var(--zaylo-espresso) !important;
+  box-shadow: 0 4px 12px rgba(168, 121, 36, 0.14) !important;
+}
+
+.admin-link.active svg:last-child {
+  color: var(--zaylo-gold) !important;
+}
+
+.admin-live-dot,
+.health-foot i {
+  background: var(--zaylo-emerald) !important;
+}
+
+.admin-heading h1 {
+  color: var(--zaylo-espresso) !important;
+}
+
+.admin-heading p {
+  color: var(--zaylo-muted) !important;
+}
+
+.dashboard-refresh,
+.date-pill {
+  border-color: var(--zaylo-border) !important;
+  color: var(--zaylo-espresso) !important;
+}
+
+.dashboard-refresh:hover:not(:disabled) {
+  background: #fbf4df !important;
+  border-color: #d8b45f !important;
+}
+
+.stat-card,
+.admin-panel {
+  border-color: var(--zaylo-border) !important;
+  box-shadow: 0 8px 24px rgba(73, 51, 15, 0.06) !important;
+}
+
+.notification-badge {
+  background: var(--zaylo-crimson) !important;
+}

@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Flame,
@@ -27,6 +27,8 @@ const getProductImage = (product) => {
 
 function TodayTopDeals() {
   const { t } = useTranslation();
+  const outletContext = useOutletContext() || {};
+  const { addToCart } = outletContext;
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -79,6 +81,11 @@ function TodayTopDeals() {
   const handleAddToCart = (product) => {
     if (Number(product.stock_quantity || 0) <= 0) {
       alert(t("productCurrentlySoldOut"));
+      return;
+    }
+
+    if (addToCart) {
+      addToCart(product);
       return;
     }
 

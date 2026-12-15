@@ -1,16 +1,21 @@
 
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import "./HomePage.css";
 
 function HomePage() {
   const { t } = useTranslation();
+  const outletContext = useOutletContext() || {};
+  const {
+    addToCart,
+    toggleWishlist: contextToggleWishlist,
+    isInWishlist,
+  } = outletContext;
 
   const [current, setCurrent] = useState(0);
-  const [search, setSearch] = useState("");
-  const [cartCount, setCartCount] = useState(0);
-  const [wishlist, setWishlist] = useState([]);
+  const [search] = useState("");
+  const [localWishlist, setLocalWishlist] = useState([]);
   const [timeLeft, setTimeLeft] = useState(3600);
 
   const slides = [
@@ -122,57 +127,67 @@ function HomePage() {
     product.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const toggleWishlist = (id) => {
-    setWishlist((prev) =>
-      prev.includes(id)
-        ? prev.filter((item) => item !== id)
-        : [...prev, id]
+  const toggleWishlist = (product) => {
+    if (contextToggleWishlist) {
+      contextToggleWishlist(product);
+      return;
+    }
+    setLocalWishlist((prev) =>
+      prev.includes(product.id)
+        ? prev.filter((item) => item !== product.id)
+        : [...prev, product.id]
     );
   };
 
   const renderProductCards = (items, showDiscount = false) =>
-    items.map((product) => (
-      <div
-        className="product-card"
-        key={`${product.id}-${product.discountKey || "regular"}`}
-      >
-        <div className="product-image">
-          <img src={product.image} alt={product.name} />
+    items.map((product) => {
+      const wishlisted = isInWishlist
+        ? isInWishlist(product)
+        : localWishlist.includes(product.id);
 
-          {showDiscount && (
-            <span className="deal-badge">{t(product.discountKey)}</span>
-          )}
+      return (
+        <div
+          className="product-card"
+          key={`${product.id}-${product.discountKey || "regular"}`}
+        >
+          <div className="product-image">
+            <img src={product.image} alt={product.name} />
 
-          <button
-            className="wishlist-btn"
-            onClick={() => toggleWishlist(product.id)}
-            aria-label={t("addToWishlist")}
-          >
-            {wishlist.includes(product.id) ? "♥" : "♡"}
-          </button>
-        </div>
-
-        <div className="product-info">
-          <span>{t(product.category.toLowerCase())}</span>
-
-          <h3>{product.name}</h3>
-
-          <p>
-            ₹{product.price.toLocaleString("en-IN")}
             {showDiscount && (
-              <del> ₹{product.oldPrice.toLocaleString("en-IN")}</del>
+              <span className="deal-badge">{t(product.discountKey)}</span>
             )}
-          </p>
 
-          <button
-            className="add-cart-btn"
-            onClick={() => setCartCount((count) => count + 1)}
-          >
-            {t("addToCart")} +
-          </button>
+            <button
+              className="wishlist-btn"
+              onClick={() => toggleWishlist(product)}
+              aria-label={t("addToWishlist")}
+            >
+              {wishlisted ? "♥" : "♡"}
+            </button>
+          </div>
+
+          <div className="product-info">
+            <span>{t(product.category.toLowerCase())}</span>
+
+            <h3>{product.name}</h3>
+
+            <p>
+              ₹{product.price.toLocaleString("en-IN")}
+              {showDiscount && (
+                <del> ₹{product.oldPrice.toLocaleString("en-IN")}</del>
+              )}
+            </p>
+
+            <button
+              className="add-cart-btn"
+              onClick={() => addToCart?.(product)}
+            >
+              {t("addToCart")} +
+            </button>
+          </div>
         </div>
-      </div>
-    ));
+      );
+    });
 
   return (
     <div className="dashboard">
@@ -227,19 +242,19 @@ function HomePage() {
         <h2>{t("shopByCategory")}</h2>
 
         <div className="category-grid">
-          <Link to="/shop" className="category-card fashion">
+          <Link to="/fashion" className="category-card fashion">
             <h3>{t("fashion")}</h3>
           </Link>
 
-          <Link to="/shop" className="category-card footwear">
+          <Link to="/footwear" className="category-card footwear">
             <h3>{t("footwear")}</h3>
           </Link>
 
-          <Link to="/shop" className="category-card accessories">
+          <Link to="/accessories" className="category-card accessories">
             <h3>{t("accessories")}</h3>
           </Link>
 
-          <Link to="/shop" className="category-card bags">
+          <Link to="/accessories" className="category-card bags">
             <h3>{t("bags")}</h3>
           </Link>
         </div>

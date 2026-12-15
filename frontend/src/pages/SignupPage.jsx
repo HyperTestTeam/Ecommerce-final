@@ -127,10 +127,20 @@ export default function SignupPage({ onSignup, onBack, notice }) {
         }),
       });
 
-      const data = await response.json();
+      const responseText = await response.text();
+      let data = {};
+
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        console.error("Backend returned non-JSON response:", responseText);
+        throw new Error(
+          `${t("loginInvalidServerResponse")} HTTP Status: ${response.status}.`
+        );
+      }
 
       if (!response.ok) {
-        const errorMessage = data.error || data.detail;
+        const errorMessage = data.error || data.detail || data.message;
 
         if (Array.isArray(errorMessage)) {
           throw new Error(errorMessage.join(" "));

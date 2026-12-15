@@ -34,10 +34,12 @@ import {
   MessageSquare,
   MessageSquareText,
   Paperclip,
+  Truck,
 } from "lucide-react";
 
-import { API_BASE_URL } from "../utils/api.js";
+import { API_BASE_URL, getAuthToken } from "../utils/api.js";
 import { fetchProducts } from "../utils/store.js";
+import AdminOrdersPanel from "./AdminOrdersPanel.jsx";
 
 import {
   Brand,
@@ -201,6 +203,7 @@ function AdminDashboard({ user, onLogout }) {
     { name: "Dashboard", icon: LayoutDashboard },
     { name: "Product Details", icon: Plus },
     { name: "Products", icon: Boxes },
+    { name: "Orders & Shipments", icon: Truck },
     { name: "Requests", icon: ClipboardList },
     { name: "Categories", icon: Tags },
     { name: "Total Users", icon: Users },
@@ -211,7 +214,7 @@ function AdminDashboard({ user, onLogout }) {
   ];
 
   const getAuthHeaders = () => {
-    const token = localStorage.getItem("access");
+    const token = getAuthToken();
 
     if (!token) {
       throw new Error("Access token missing. Please login again.");
@@ -564,7 +567,7 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
   setEnquiriesMessage("");
 
   try {
-    const token = localStorage.getItem("access");
+    const token = getAuthToken();
 
     if (!token) {
       throw new Error("Please login again.");
@@ -2961,6 +2964,9 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
               </div>
             </div>
           )}
+
+          {/* ORDERS & SHIPMENTS */}
+          {active === "Orders & Shipments" && <AdminOrdersPanel />}
 
           {/* PROFILE */}
           {active === "Profile" && (

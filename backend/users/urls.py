@@ -3,6 +3,9 @@ from django.urls import path
 from .views import (
     signup,
     login,
+    forgot_password,
+    reset_password,
+    user_profile,
     admin_users_list,
     user_language,
     notifications_list,
@@ -17,11 +20,18 @@ from .views import (
     create_customer_enquiry,
     admin_enquiries_list,
     admin_update_enquiry,
+    razorpay_config,
+    user_orders,
+    admin_orders_list,
+    admin_update_order,
 )
 
 urlpatterns = [
     path("register/", signup, name="signup"),
     path("login/", login, name="login"),
+    path("forgot-password/", forgot_password, name="forgot-password"),
+    path("reset-password/", reset_password, name="reset-password"),
+    path("profile/", user_profile, name="user-profile"),
 
     path(
         "admin/users/",
@@ -34,6 +44,12 @@ urlpatterns = [
         user_language,
         name="user-language"
     ),
+
+    # Orders & Razorpay
+    path("orders/", user_orders, name="user-orders"),
+    path("orders/razorpay-config/", razorpay_config, name="razorpay-config"),
+    path("admin/orders/", admin_orders_list, name="admin-orders-list"),
+    path("admin/orders/<int:order_id>/", admin_update_order, name="admin-update-order"),
 
     # Notifications
     path(

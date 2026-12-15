@@ -122,6 +122,11 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://.*\.vercel\.app$",
+    r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+]
+
 CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOW_ALL_ORIGINS = False
@@ -139,7 +144,9 @@ CSRF_TRUSTED_ORIGINS = [
         "http://127.0.0.1:5173,"
         "http://localhost:5174,"
         "http://127.0.0.1:5174,"
-        "https://hyper-test-venu.vercel.app",
+        "https://hyper-test-venu.vercel.app,"
+        "https://*.vercel.app,"
+        "https://*.onrender.com",
     ).split(",")
     if origin.strip()
 ]
