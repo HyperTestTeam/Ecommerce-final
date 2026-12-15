@@ -277,6 +277,7 @@ class Order(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        db_table = "zaylo_orders"
         ordering = ["-created_at"]
 
     def __str__(self):
