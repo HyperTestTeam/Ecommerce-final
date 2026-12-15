@@ -1344,3 +1344,167 @@
   outline: 2px solid rgba(139,92,246,0.45);
   outline-offset: 2px;
 }
+
+/* ==========================================
+   FLASH DEAL DATE & TIME
+========================================== */
+
+.store-flash-deal-fields {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 18px;
+  margin: 8px 0;
+  background: linear-gradient(135deg, #ecfdf5, #f5f3ff);
+  border: 1px solid #a7f3d0;
+  border-radius: 14px;
+}
+
+.store-flash-deal-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: #047857;
+}
+
+.store-flash-deal-heading > svg {
+  flex-shrink: 0;
+}
+
+.store-flash-deal-heading div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.store-flash-deal-heading b {
+  font-size: 15px;
+  color: #065f46;
+}
+
+.store-flash-deal-heading small {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.store-flash-deal-fields input[type="datetime-local"] {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #a7f3d0;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #064e3b;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.store-flash-deal-fields input[type="datetime-local"]:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+}
+
+.store-flash-deal-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #ffffff;
+  border: 1px solid #d1fae5;
+  border-radius: 8px;
+  color: #047857;
+  font-size: 12px;
+}
+
+.store-flash-deal-preview strong {
+  color: #065f46;
+}
+
+.admin-product-card-image {
+  position: relative;
+}
+
+.admin-flash-deal-expiry {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 24px);
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.admin-flash-deal-expiry.expired {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.store-flash-deal-list-expiry {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: #c2410c !important;
+  font-weight: 600;
+}
+/* Flash Deal admin form additions */
+
+.store-flash-deal-date-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.store-flash-deal-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.store-flash-deal-preview div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.store-flash-deal-preview small {
+  display: block;
+}
+
+.store-admin-flash-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e8fff7;
+  color: #047857;
+  font-size: 12px;
+}
+
+.store-admin-flash-summary small {
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .store-flash-deal-date-grid {
+    grid-template-columns: 1fr;
+  }
+}

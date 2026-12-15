@@ -1,4 +1,6 @@
+
 import React, { useState } from "react";
+
 import {
   Routes,
   Route,
@@ -6,6 +8,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 
+// EXISTING PAGES
 import LandingPage from "./pages/landingpage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
@@ -13,27 +16,24 @@ import HomePage from "./pages/HomePage.jsx";
 import ShopAll from "./pages/ShopAll.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
 import HelpCenter from "./pages/HelpCenter.jsx";
-import ProductDetailPage from "./pages/ProductDetailPage.jsx";
-import CartPage from "./pages/CartPage.jsx";
-import WishlistPage from "./pages/WishlistPage.jsx";
-import OrdersPage from "./pages/OrdersPage.jsx";
-import CategoryPage from "./pages/CategoryPage.jsx";
-import AccountPage from "./pages/AccountPage.jsx";
 
+// PRODUCT SECTION PAGES
 import TrendingNow from "./pages/TrendingNow.jsx";
 import FlashDeals from "./pages/FlashDeals.jsx";
 import BestSellers from "./pages/BestSellers.jsx";
 import TodayTopDeals from "./pages/TodayTopDeals.jsx";
 
+// CUSTOMER NAVBAR LAYOUT
 import CustomerLayout from "./Navbar/CustomerLayout.jsx";
+
+// ZAYLO CHATBOT
 import Chatbot from "./components/Chatbot.jsx";
 
-import Notifications from "./pages/Notifications.jsx";
-import SentAnnouncementHistory from "./pages/SentAnnouncementHistory.jsx";
 
 function AppContent() {
   const navigate = useNavigate();
 
+  // RESTORE USER SESSION
   const [user, setUser] = useState(() => {
     try {
       const savedUser = sessionStorage.getItem("zaylo_session");
@@ -59,6 +59,7 @@ function AppContent() {
     }
   });
 
+  // BACKEND LOGIN SUCCESS HANDLER
   const handleSignin = (loggedInUser) => {
     if (
       !loggedInUser ||
@@ -80,56 +81,57 @@ function AppContent() {
       role: loggedInUser.role,
     };
 
-    sessionStorage.setItem("zaylo_access_token", loggedInUser.access);
-    sessionStorage.setItem("zaylo_refresh_token", loggedInUser.refresh);
+    // SAVE FRESH JWT TOKENS
+    sessionStorage.setItem(
+      "zaylo_access_token",
+      loggedInUser.access
+    );
+
+    sessionStorage.setItem(
+      "zaylo_refresh_token",
+      loggedInUser.refresh
+    );
+
+    // SAVE USER SESSION
     sessionStorage.setItem(
       "zaylo_session",
       JSON.stringify(authenticatedUser)
     );
-    localStorage.setItem("access", loggedInUser.access);
-    localStorage.setItem("refresh", loggedInUser.refresh);
 
     setUser(authenticatedUser);
   };
 
-  const handleUserUpdate = (updatedUser) => {
-    if (!updatedUser) return;
-    const nextUser = {
-      id: updatedUser.id || user?.id,
-      name: updatedUser.name || user?.name || "",
-      email: updatedUser.email || user?.email || "",
-      role: updatedUser.role || user?.role || "customer",
-    };
-    sessionStorage.setItem("zaylo_session", JSON.stringify(nextUser));
-    setUser(nextUser);
-  };
-
+  // LOGOUT HANDLER
   const handleLogout = () => {
     setUser(null);
 
     sessionStorage.removeItem("zaylo_session");
     sessionStorage.removeItem("zaylo_access_token");
     sessionStorage.removeItem("zaylo_refresh_token");
-    localStorage.removeItem("access");
-    localStorage.removeItem("refresh");
-    localStorage.removeItem("zaylo_access_token");
 
     navigate("/", { replace: true });
   };
 
-  const defaultAuthenticatedPath =
-    user?.role === "admin" ? "/admin" : "/home";
-
+  // APPLICATION ROUTES
   return (
     <div className="app-shell">
       <Routes>
-        <Route path="/" element={<LandingPage />} />
 
+        {/* LANDING PAGE */}
+        <Route
+          path="/"
+          element={<LandingPage />}
+        />
+
+        {/* LOGIN PAGE */}
         <Route
           path="/login"
           element={
             user ? (
-              <Navigate to={defaultAuthenticatedPath} replace />
+              <Navigate
+                to={user.role === "admin" ? "/admin" : "/home"}
+                replace
+              />
             ) : (
               <LoginPage
                 onSignin={handleSignin}
@@ -139,13 +141,19 @@ function AppContent() {
           }
         />
 
+        {/* SIGNUP PAGE */}
         <Route
           path="/signup"
           element={
             user ? (
-              <Navigate to={defaultAuthenticatedPath} replace />
+              <Navigate
+                to={user.role === "admin" ? "/admin" : "/home"}
+                replace
+              />
             ) : (
-              <SignupPage onBack={() => navigate("/")} />
+              <SignupPage
+                onBack={() => navigate("/")}
+              />
             )
           }
         />
@@ -155,7 +163,10 @@ function AppContent() {
           element={
             user?.role === "customer" ? (
               <>
-                <CustomerLayout user={user} onLogout={handleLogout} />
+                <CustomerLayout
+                  user={user}
+                  onLogout={handleLogout}
+                />
                 <Chatbot />
               </>
             ) : user?.role === "admin" ? (
@@ -165,70 +176,54 @@ function AppContent() {
             )
           }
         >
-          <Route
-            path="/notifications"
-            element={<Notifications user={user} />}
-          />
 
+          {/* CUSTOMER HOME */}
           <Route
             path="/home"
-            element={<HomePage user={user} onLogout={handleLogout} />}
-          />
-
-          <Route path="/shop" element={<ShopAll />} />
-          <Route path="/shop-all" element={<ShopAll />} />
-          <Route path="/products" element={<ShopAll />} />
-          <Route
-            path="/fashion"
-            element={<CategoryPage category="Fashion" />}
-          />
-          <Route
-            path="/electronics"
-            element={<CategoryPage category="Electronics" />}
-          />
-          <Route
-            path="/home-living"
-            element={<CategoryPage category="Home & Living" />}
-          />
-          <Route
-            path="/beauty"
-            element={<CategoryPage category="Beauty" />}
-          />
-          <Route
-            path="/footwear"
-            element={<CategoryPage category="Footwear" />}
-          />
-          <Route
-            path="/accessories"
-            element={<CategoryPage category="Accessories" />}
-          />
-          <Route path="/deals" element={<TodayTopDeals />} />
-
-          <Route
-            path="/product/:productId"
-            element={<ProductDetailPage />}
-          />
-          <Route path="/cart" element={<CartPage />} />
-          <Route path="/wishlist" element={<WishlistPage />} />
-          <Route path="/orders" element={<OrdersPage />} />
-          <Route
-            path="/account"
             element={
-              <AccountPage user={user} onUserUpdate={handleUserUpdate} />
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <AccountPage user={user} onUserUpdate={handleUserUpdate} />
+              <HomePage
+                user={user}
+                onLogout={handleLogout}
+              />
             }
           />
 
-          <Route path="/trending" element={<TrendingNow />} />
-          <Route path="/flash-deals" element={<FlashDeals />} />
-          <Route path="/best-sellers" element={<BestSellers />} />
-          <Route path="/top-deals" element={<TodayTopDeals />} />
-          <Route path="/help-center" element={<HelpCenter />} />
+          {/* SHOP ALL */}
+          <Route
+            path="/shop"
+            element={<ShopAll />}
+          />
+
+          {/* TRENDING NOW */}
+          <Route
+            path="/trending"
+            element={<TrendingNow />}
+          />
+
+          {/* FLASH DEALS */}
+          <Route
+            path="/flash-deals"
+            element={<FlashDeals />}
+          />
+
+          {/* BEST SELLERS */}
+          <Route
+            path="/best-sellers"
+            element={<BestSellers />}
+          />
+
+          {/* TODAY'S TOP DEALS */}
+          <Route
+            path="/top-deals"
+            element={<TodayTopDeals />}
+          />
+
+          {/* HELP CENTER */}
+          <Route
+            path="/help-center"
+            element={<HelpCenter />}
+          />
+
         </Route>
 
         {/* ADMIN DASHBOARD */}
@@ -236,7 +231,10 @@ function AppContent() {
           path="/admin"
           element={
             user?.role === "admin" ? (
-              <AdminDashboard user={user} onLogout={handleLogout} />
+              <AdminDashboard
+                user={user}
+                onLogout={handleLogout}
+              />
             ) : user?.role === "customer" ? (
               <Navigate to="/home" replace />
             ) : (
@@ -245,32 +243,18 @@ function AppContent() {
           }
         />
 
-        {/* ADMIN SENT ANNOUNCEMENT HISTORY */}
-        <Route
-          path="/admin/notifications/history"
-          element={
-            user?.role === "admin" ||
-            user?.is_staff ||
-            user?.is_superuser ? (
-              <SentAnnouncementHistory user={user} />
-            ) : (
-              <Navigate to="/login" replace />
-            )
-          }
-        />
-
-        {/* FALLBACK */}
+        {/* INVALID ROUTE */}
         <Route
           path="*"
-          element={
-            <Navigate to={user ? defaultAuthenticatedPath : "/"} replace />
-          }
+          element={<Navigate to="/" replace />}
         />
+
       </Routes>
     </div>
   );
 }
 
+// MAIN APP
 function App() {
   return <AppContent />;
 }
