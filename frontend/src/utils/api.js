@@ -1,16 +1,7 @@
 const PROD_BACKEND_URL = "https://ecommerce-final-1-lemn.onrender.com";
-const LOCAL_BACKEND_URL = "http://127.0.0.1:8000";
-
-const isLocalHost =
-  typeof window !== "undefined" &&
-  ["localhost", "127.0.0.1"].includes(window.location.hostname);
-
-const DEFAULT_BACKEND_URL = isLocalHost
-  ? LOCAL_BACKEND_URL
-  : PROD_BACKEND_URL;
 
 const rawBackendUrl = (
-  import.meta.env.VITE_API_BASE_URL || DEFAULT_BACKEND_URL
+  import.meta.env.VITE_API_BASE_URL || PROD_BACKEND_URL
 )
   .trim()
   .replace(/\/+$/, "");
