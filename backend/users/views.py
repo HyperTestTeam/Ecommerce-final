@@ -2,6 +2,7 @@ import os
 import hmac
 import hashlib
 import secrets
+from datetime import timezone as dt_timezone
 from decimal import Decimal
 import requests
 from django.conf import settings
@@ -18,7 +19,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
 from django.db.models import Q
 
 from rest_framework.decorators import api_view, permission_classes
@@ -54,6 +55,67 @@ def get_user_role(user):
     profile = UserProfile.objects.filter(user=user).first()
 
     return profile.role if profile else "customer"
+
+
+def create_user_profile_safe(user, phone, gender="", role="customer"):
+    """Create a UserProfile, auto-filling any legacy NOT NULL MySQL columns without defaults."""
+    try:
+        with transaction.atomic():
+            return UserProfile.objects.create(
+                user=user,
+                phone=phone,
+                gender=gender,
+                role=role,
+            )
+    except OperationalError as exc:
+        if "1364" not in str(exc) and "doesn't have a default value" not in str(exc):
+            raise
+
+    table_name = UserProfile._meta.db_table
+    now_utc = timezone.now().astimezone(dt_timezone.utc).replace(tzinfo=None)
+    known_values = {
+        "user_id": user.id,
+        "phone": phone,
+        "gender": gender,
+        "role": role,
+        "created_at": now_utc,
+        "updated_at": now_utc,
+    }
+
+    with connection.cursor() as cursor:
+        quoted_table = connection.ops.quote_name(table_name)
+        cursor.execute(f"SHOW COLUMNS FROM {quoted_table}")
+        columns_info = cursor.fetchall()
+
+        insert_cols = []
+        insert_vals = []
+        for col_name, col_type, is_null, _key, default_val, extra in columns_info:
+            if extra and "auto_increment" in extra.lower():
+                continue
+            if col_name in known_values:
+                insert_cols.append(connection.ops.quote_name(col_name))
+                insert_vals.append(known_values[col_name])
+            elif str(is_null).upper() == "NO" and default_val is None:
+                lower_type = str(col_type).lower()
+                if any(t in lower_type for t in ("int", "decimal", "float", "double", "bit", "bool")):
+                    fallback = 0
+                elif any(t in lower_type for t in ("datetime", "timestamp", "date", "time")):
+                    fallback = now_utc
+                elif "json" in lower_type:
+                    fallback = "{}"
+                else:
+                    fallback = ""
+                insert_cols.append(connection.ops.quote_name(col_name))
+                insert_vals.append(fallback)
+
+        placeholders = ", ".join(["%s"] * len(insert_cols))
+        cols_sql = ", ".join(insert_cols)
+        cursor.execute(
+            f"INSERT INTO {quoted_table} ({cols_sql}) VALUES ({placeholders})",
+            insert_vals,
+        )
+
+    return UserProfile.objects.get(user=user)
 
 
 def valid_image(image, max_size):
@@ -192,7 +254,7 @@ def signup(request):
                 last_name=last_name
             )
 
-            UserProfile.objects.create(
+            create_user_profile_safe(
                 user=user,
                 phone=phone,
                 gender=gender,
@@ -305,17 +367,20 @@ def login(request):
 
         role = get_user_role(user)
 
-        preference, created = LanguagePreference.objects.get_or_create(
-            user=user,
-            defaults={"language": "en"}
-        )
+        saved_language = "en"
+        try:
+            preference, _created = LanguagePreference.objects.get_or_create(
+                user=user,
+                defaults={"language": "en"}
+            )
 
-        saved_language = preference.language
-
-        if saved_language not in SUPPORTED_LANGUAGES:
-            saved_language = "en"
-            preference.language = saved_language
-            preference.save()
+            if preference.language in SUPPORTED_LANGUAGES:
+                saved_language = preference.language
+            else:
+                preference.language = "en"
+                preference.save()
+        except Exception:
+            traceback.print_exc()
 
         refresh = RefreshToken.for_user(user)
 
@@ -1311,7 +1376,7 @@ def user_profile(request):
             profile.gender = gender
             profile.save(update_fields=["phone", "gender", "updated_at"])
         elif phone:
-            profile = UserProfile.objects.create(
+            profile = create_user_profile_safe(
                 user=user,
                 phone=phone,
                 gender=gender,
