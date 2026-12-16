@@ -1,0 +1,158 @@
+
+/* =========================================
+   ZAYLO - USER HOME PAGE
+   NEON MINT + SOFT VIOLET + WHITE THEME
+   SAME AS SHOP ALL PAGE
+========================================= */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(
+    135deg,
+    #E8FFF7 0%,
+    #FFFFFF 45%,
+    #F5EDFF 100%
+  );
+  color: #123D32;
+}
+
+#root {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.user-home {
+  width: 100%;
+  min-height: 100vh;
+  background: linear-gradient(
+    135deg,
+    #E8FFF7 0%,
+    #FFFFFF 45%,
+    #F5EDFF 100%
+  );
+}
+
+/* HEADER */
+
+.user-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 7%;
+  background: #FFFFFF;
+  border-bottom: 1px solid rgba(139, 92, 246, 0.20);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+
+.user-header h2 {
+  color: #047857;
+  font-size: 28px;
+  letter-spacing: 2px;
+}
+
+.user-header nav {
+  display: flex;
+  gap: 30px;
+}
+
+.user-header a {
+  text-decoration: none;
+  color: #123D32;
+  font-size: 16px;
+  transition: 0.3s;
+}
+
+.user-header a:hover {
+  color: #6D28D9;
+}
+
+/* HERO SECTION */
+
+.user-hero {
+  min-height: 430px;
+  background: linear-gradient(
+    135deg,
+    #E8FFF7 0%,
+    #FFFFFF 45%,
+    #F5EDFF 100%
+  );
+  display: flex;
+  align-items: center;
+  padding: 60px 8%;
+  border-bottom: 1px solid rgba(139, 92, 246, 0.20);
+}
+
+.user-hero h1 {
+  color: #6D28D9;
+  font-size: 44px;
+  margin-bottom: 15px;
+}
+
+.user-hero p {
+  color: #405A54;
+  font-size: 18px;
+  margin-bottom: 25px;
+}
+
+.user-hero button {
+  background: linear-gradient(
+    135deg,
+    #10B981,
+    #8B5CF6
+  );
+  color: #FFFFFF;
+  border: none;
+  padding: 14px 32px;
+  border-radius: 30px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.user-hero button:hover {
+  background: linear-gradient(
+    135deg,
+    #047857,
+    #6D28D9
+  );
+  transform: translateY(-3px);
+  box-shadow: 0 7px 22px rgba(139, 92, 246, 0.20);
+}
+
+/* WELCOME SECTION */
+
+.user-content {
+  background: transparent;
+  color: #123D32;
+  text-align: center;
+  padding: 65px 20px;
+  min-height: 220px;
+}
+
+.user-content h2 {
+  color: #047857;
+  margin-bottom: 15px;
+}
+
+.user-content p {
+  color: #405A54;
+}
+
+/* FOOTER */
+
+.user-home footer {
+  text-align: center;
+  padding: 22px;
+  background: #FFFFFF;
+  color: #405A54;
+  border-top: 1px solid rgba(139, 92, 246, 0.20);
+}

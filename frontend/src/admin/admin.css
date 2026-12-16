@@ -1,0 +1,23 @@
+
+.dashboard-actions {
+  margin: 20px 0 28px;
+}
+
+.dashboard-affiliaters-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 22px;
+  background: #10b981;
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: 0.2s ease;
+}
+
+.dashboard-affiliaters-button:hover {
+  background: #047857;
+  transform: translateY(-2px);
+}
