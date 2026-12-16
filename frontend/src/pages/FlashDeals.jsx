@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Zap,
@@ -10,99 +10,29 @@ import {
   Flame,
   Tag,
 } from "lucide-react";
+import { resolveMediaUrl } from "../utils/api.js";
 import { fetchFlashDeals } from "../utils/store.js";
 import "./FlashDeals.css";
 
-const API_BASE = "http://127.0.0.1:8000";
-
 const getImage = (product) => {
-  let image =
+  const image =
     product.product_images?.[0]?.image ||
     product.images?.[0] ||
     product.image ||
     "";
 
-  if (!image) return "";
-
-  if (image.startsWith("http") || image.startsWith("data:")) {
-    return image;
-  }
-
-  return `${API_BASE}${image.startsWith("/") ? "" : "/"}${image}`;
-};
-
-const getDealEndTime = (product) => {
-  const value = product.flash_deal_end || product.offer_ends_at;
-
-  if (!value) return null;
-
-  const timestamp = new Date(value).getTime();
-
-  return Number.isNaN(timestamp) ? null : timestamp;
-};
-
-const isDealActive = (product, currentTime) => {
-  const startValue = product.flash_deal_start;
-  const endTime = getDealEndTime(product);
-  const dealPrice = Number(product.flash_deal_price);
-
-  if (!startValue || !endTime || !Number.isFinite(dealPrice)) {
-    return false;
-  }
-
-  const startTime = new Date(startValue).getTime();
-
-  return (
-    !Number.isNaN(startTime) &&
-    startTime <= currentTime &&
-    currentTime < endTime &&
-    dealPrice > 0
-  );
-};
-
-const formatPrice = (price) =>
-  Number(price || 0).toLocaleString("en-IN");
-
-const getCountdown = (endTime, currentTime) => {
-  const difference = Math.max(0, endTime - currentTime);
-
-  const days = Math.floor(difference / (1000 * 60 * 60 * 24));
-  const hours = Math.floor(
-    (difference / (1000 * 60 * 60)) % 24
-  );
-  const minutes = Math.floor(
-    (difference / (1000 * 60)) % 60
-  );
-  const seconds = Math.floor((difference / 1000) % 60);
-
-  return [
-    days > 0 ? `${days}d` : null,
-    `${String(hours).padStart(2, "0")}h`,
-    `${String(minutes).padStart(2, "0")}m`,
-    `${String(seconds).padStart(2, "0")}s`,
-  ]
-    .filter(Boolean)
-    .join(" : ");
+  return resolveMediaUrl(image);
 };
 
 function FlashDeals() {
   const { t } = useTranslation();
+  const outletContext = useOutletContext() || {};
+  const { addToCart } = outletContext;
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [currentTime, setCurrentTime] = useState(Date.now());
 
-  // Update countdown every second.
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(Date.now());
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  // Fetch active Flash Deals from Django.
   useEffect(() => {
     let active = true;
 
@@ -114,20 +44,14 @@ function FlashDeals() {
           ? response
           : response?.results || response?.data || [];
 
-        if (active) {
-          setProducts(data);
-          setError("");
-        }
+        if (active) setProducts(data);
       } catch (err) {
         console.error(err);
-
         if (active) {
           setError(err.message || t("unableToLoadDeals"));
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
@@ -138,14 +62,17 @@ function FlashDeals() {
     };
   }, [t]);
 
-  // Remove expired deals automatically from the displayed list.
-  const activeProducts = products.filter((product) =>
-    isDealActive(product, currentTime)
-  );
+  const formatPrice = (price) =>
+    Number(price || 0).toLocaleString("en-IN");
 
   const handleAddToCart = (product) => {
     if (Number(product.stock_quantity || 0) <= 0) {
       alert(t("soldOutAlert"));
+      return;
+    }
+
+    if (addToCart) {
+      addToCart(product);
       return;
     }
 
@@ -172,7 +99,9 @@ function FlashDeals() {
             {t("unmissablePrices")}
           </h1>
 
-          <p>{t("flashHeroDescription")}</p>
+          <p>
+            {t("flashHeroDescription")}
+          </p>
 
           <Link to="/shop" className="flash-shop-btn">
             {t("exploreAllProducts")}
@@ -240,7 +169,7 @@ function FlashDeals() {
           <div className="flash-message">{error}</div>
         )}
 
-        {!loading && !error && activeProducts.length === 0 && (
+        {!loading && !error && products.length === 0 && (
           <div className="flash-empty">
             <Zap size={45} />
 
@@ -252,16 +181,15 @@ function FlashDeals() {
           </div>
         )}
 
-        {!loading && !error && activeProducts.length > 0 && (
+        {!loading && !error && products.length > 0 && (
           <div className="flash-grid">
-            {activeProducts.map((product) => {
+            {products.map((product) => {
               const name =
                 product.product_name ||
                 product.name ||
                 "ZAYLO Product";
 
-              // Flash Deal price is separate from normal selling price.
-              const price = Number(product.flash_deal_price || 0);
+              const price = Number(product.selling_price || 0);
               const mrp = Number(product.mrp || 0);
 
               const discount =
@@ -271,8 +199,6 @@ function FlashDeals() {
 
               const soldOut =
                 Number(product.stock_quantity || 0) <= 0;
-
-              const endTime = getDealEndTime(product);
 
               return (
                 <article
@@ -319,15 +245,6 @@ function FlashDeals() {
                     >
                       {name}
                     </Link>
-
-                    {endTime && (
-                      <div className="flash-countdown">
-                        <Clock size={14} />
-                        <span>
-                          {getCountdown(endTime, currentTime)}
-                        </span>
-                      </div>
-                    )}
 
                     <div className="flash-price-row">
                       <div>

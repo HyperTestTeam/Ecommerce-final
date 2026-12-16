@@ -2,11 +2,11 @@
 import React, { useEffect, useState } from "react";
 
 import {
+  Link,
   Percent,
   Check,
   X,
   IndianRupee,
-  Link2,
 } from "lucide-react";
 
 import "./AffiliateMarketing.css";
@@ -27,10 +27,16 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
     initialData.affiliate_enabled ?? false
   );
 
+  const [productUrl, setProductUrl] = useState(
+    initialData.product_url || ""
+  );
+
+  // Affiliate platform separate field
   const [affiliatePlatform, setAffiliatePlatform] = useState(
     initialData.affiliate_platform || "ZayloPe"
   );
 
+  // Commission type: Percentage or Fixed
   const [commissionType, setCommissionType] = useState(
     initialData.commission_type || "Percentage"
   );
@@ -54,12 +60,13 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
     ]),
   ];
 
-  // Send affiliate details to parent component
+  // Send updated data to parent product form
   useEffect(() => {
     if (!onChange) return;
 
     onChange({
       affiliate_enabled: enabled,
+      product_url: productUrl,
       affiliate_platform: affiliatePlatform,
       commission_type: commissionType,
       commission_value: commissionValue,
@@ -67,6 +74,7 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
     });
   }, [
     enabled,
+    productUrl,
     affiliatePlatform,
     commissionType,
     commissionValue,
@@ -120,6 +128,7 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
 
     if (!Number.isFinite(number) || number < 0) return;
 
+    // Percentage commission cannot exceed 100
     if (commissionType === "Percentage" && number > 100) return;
 
     setCommissionValue(value);
@@ -128,6 +137,7 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
   const handleCommissionType = (value) => {
     setCommissionType(value);
 
+    // Clear an invalid percentage when switching commission type
     if (
       value === "Percentage" &&
       Number(commissionValue) > 100
@@ -138,7 +148,9 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
 
   return (
     <section className="affiliate-section">
+
       {/* SECTION HEADING */}
+
       <div className="affiliate-section-heading">
         <div className="affiliate-heading-icon">
           <Percent size={21} />
@@ -147,17 +159,19 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
         <div>
           <h3>Affiliate Marketing</h3>
           <p>
-            Configure affiliate platforms and commission details.
+            Configure affiliate links, platforms and commission details.
           </p>
         </div>
       </div>
 
       {/* ENABLE AFFILIATE MARKETING */}
+
       <div className="affiliate-enable-row">
-        <div className="affiliate-enable-info">
+        <div>
           <strong>Enable Affiliate Marketing</strong>
+
           <p>
-            Allow this product to be promoted through affiliate marketing.
+            Allow this product to be promoted through affiliate links.
           </p>
         </div>
 
@@ -181,27 +195,39 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
       </div>
 
       {/* AFFILIATE DETAILS */}
+
       {enabled && (
         <div className="affiliate-fields">
-          <div className="affiliate-fields-heading">
-            <div className="affiliate-fields-icon">
-              <Link2 size={18} />
-            </div>
 
-            <div>
-              <h4>Affiliate Configuration</h4>
-              <p>
-                Select your affiliate platform and commission structure.
-              </p>
-            </div>
+          {/* PRODUCT URL */}
+
+          <div className="affiliate-field">
+            <label>
+              <Link size={15} />
+              Affiliate Product URL *
+            </label>
+
+            <input
+              type="url"
+              value={productUrl}
+              onChange={(event) =>
+                setProductUrl(event.target.value)
+              }
+              placeholder="https://example.com/product"
+              required
+            />
+
+            <small>
+              Enter the external product or affiliate URL.
+            </small>
           </div>
 
           <div className="affiliate-commission-grid">
+
             {/* AFFILIATE PLATFORM */}
+
             <div className="affiliate-field">
-              <label>
-                Affiliate Platform <span>*</span>
-              </label>
+              <label>Affiliate Platform *</label>
 
               <select
                 value={affiliatePlatform}
@@ -249,7 +275,6 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
                   <div className="affiliate-platform-actions">
                     <button
                       type="button"
-                      className="affiliate-add-btn"
                       onClick={addPlatform}
                       disabled={!newPlatform.trim()}
                     >
@@ -259,7 +284,6 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
 
                     <button
                       type="button"
-                      className="affiliate-cancel-btn"
                       onClick={cancelAddPlatform}
                     >
                       <X size={16} />
@@ -271,10 +295,9 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
             </div>
 
             {/* COMMISSION TYPE */}
+
             <div className="affiliate-field">
-              <label>
-                Commission Type <span>*</span>
-              </label>
+              <label>Commission Type *</label>
 
               <select
                 value={commissionType}
@@ -297,7 +320,8 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
             </div>
 
             {/* COMMISSION VALUE */}
-            <div className="affiliate-field affiliate-commission-value">
+
+            <div className="affiliate-field">
               <label>
                 {commissionType === "Percentage" ? (
                   <Percent size={15} />
@@ -305,34 +329,29 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
                   <IndianRupee size={15} />
                 )}
 
-                Commission Value <span>*</span>
+                Commission Value *
               </label>
 
-              <div className="affiliate-input-wrapper">
-                <input
-                  type="number"
-                  min="0.01"
-                  max={
-                    commissionType === "Percentage"
-                      ? "100"
-                      : undefined
-                  }
-                  step="0.01"
-                  value={commissionValue}
-                  onChange={(event) =>
-                    handleCommissionValue(event.target.value)
-                  }
-                  placeholder={
-                    commissionType === "Percentage"
-                      ? "Example: 10"
-                      : "Example: 150"
-                  }
-                />
-
-                <span className="affiliate-input-suffix">
-                  {commissionType === "Percentage" ? "%" : "₹"}
-                </span>
-              </div>
+              <input
+                type="number"
+                min="0.01"
+                max={
+                  commissionType === "Percentage"
+                    ? "100"
+                    : undefined
+                }
+                step="0.01"
+                value={commissionValue}
+                onChange={(event) =>
+                  handleCommissionValue(event.target.value)
+                }
+                placeholder={
+                  commissionType === "Percentage"
+                    ? "Example: 10"
+                    : "Example: 150"
+                }
+                required
+              />
 
               <small>
                 {commissionType === "Percentage"
@@ -340,6 +359,7 @@ function AffiliateMarketing({ onChange, initialData = {} }) {
                   : "Enter fixed commission amount in rupees."}
               </small>
             </div>
+
           </div>
         </div>
       )}

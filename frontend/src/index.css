@@ -5,24 +5,24 @@
 ========================================= */
 
 :root {
-  --mint: #10B981;
-  --mint-dark: #047857;
-  --mint-deep: #064E3B;
-  --mint-light: #E8FFF7;
-  --mint-soft: #C8FCEB;
+  --mint: #0F766E;
+  --mint-dark: #115E59;
+  --mint-deep: #49330F;
+  --mint-light: #FFFDF7;
+  --mint-soft: #F5E1A0;
 
-  --violet: #8B5CF6;
-  --violet-dark: #6D28D9;
-  --violet-light: #F5EDFF;
-  --violet-soft: #E9D5FF;
+  --violet: #A87924;
+  --violet-dark: #8F641B;
+  --violet-light: #FBF4DF;
+  --violet-soft: #EADBB7;
 
   --white: #FFFFFF;
-  --dark: #123D32;
-  --text: #405A54;
-  --muted: #788F86;
-  --border: #E5F3ED;
+  --dark: #49330F;
+  --text: #5F4518;
+  --muted: #8C734B;
+  --border: #EADBB7;
 
-  --gradient: linear-gradient(120deg, #10B981, #8B5CF6);
+  --gradient: linear-gradient(110deg, #A87924, #C99D43);
 
   font-family: Arial, Helvetica, sans-serif;
   color: var(--dark);
@@ -66,9 +66,9 @@ body {
 
   background: linear-gradient(
     135deg,
-    #E8FFF7 0%,
-    #FFFFFF 48%,
-    #F5EDFF 100%
+    #FFFDF7 0%,
+    #FBF4DF 50%,
+    #F4E8CB 100%
   );
 
   overflow-x: hidden;

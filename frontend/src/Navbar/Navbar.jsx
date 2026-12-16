@@ -21,29 +21,15 @@ import {
   Megaphone,
   Truck,
   RefreshCw,
-  ChevronDown,
 } from "lucide-react";
 
-import { changeAppLanguage } from "../i18n/i18n";
-
+import { API_BASE_URL, getAuthToken } from "../utils/api.js";
 import "./Navbar.css";
-import "./Navbar-language.css";
 
 const LOCATION_STORAGE_KEY = "zaylo_user_location";
-
-const NOTIFICATION_API =
-  "http://127.0.0.1:8000/api/users/notifications/";
-
-const LANGUAGES = [
-  { code: "en", name: "English", native: "EN" },
-  { code: "hi", name: "हिन्दी", native: "HI" },
-  { code: "ta", name: "தமிழ்", native: "TA" },
-  { code: "te", name: "తెలుగు", native: "TE" },
-  { code: "kn", name: "ಕನ್ನಡ", native: "KN" },
-  { code: "ml", name: "മലയാളം", native: "ML" },
-  { code: "bn", name: "বাংলা", native: "BN" },
-  { code: "mr", name: "मराठी", native: "MR" },
-];
+const API = `${API_BASE_URL}/users`;
+const PINCODE_API = "https://api.postalpincode.in/pincode/";
+const NOTIFICATION_API = `${API_BASE_URL}/users/notifications/`;
 
 const Navbar = ({
   user,
@@ -56,37 +42,14 @@ const Navbar = ({
   onLocationChange,
 }) => {
   const { t, i18n } = useTranslation();
-
   const navigate = useNavigate();
   const location = useLocation();
 
   const [locationOpen, setLocationOpen] = useState(false);
-  const [notificationOpen, setNotificationOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [languageOpen, setLanguageOpen] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
 
-  const [languageLoading, setLanguageLoading] = useState(false);
-  const [languageError, setLanguageError] = useState("");
-
-  const [selectedLanguage, setSelectedLanguage] = useState(() => {
-    const savedLanguage = localStorage.getItem("zaylo_language");
-
-    const currentLanguage = (
-      i18n.resolvedLanguage ||
-      i18n.language ||
-      "en"
-    ).split("-")[0];
-
-    const language = savedLanguage || currentLanguage;
-
-    return LANGUAGES.some((item) => item.code === language)
-      ? language
-      : "en";
-  });
-
-  const [notifications, setNotifications] = useState(
-    Array.isArray(propNotifications) ? propNotifications : []
-  );
+  const [notifications, setNotifications] = useState([]);
 
   const [notificationLoading, setNotificationLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
@@ -106,80 +69,59 @@ const Navbar = ({
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState("");
 
-  // NAVIGATION LINKS
-  const navLinks = [
-    [t("shopAll"), "/shop"],
-    [t("products"), "/products"],
-    [t("fashion"), "/fashion"],
-    [t("electronics"), "/electronics"],
-    [t("homeLiving"), "/home-living"],
-    [t("beauty"), "/beauty"],
-    [t("footwear"), "/footwear"],
-    [t("accessories"), "/accessories"],
-    [t("deals"), "/deals"],
-  ];
+  const language = i18n.resolvedLanguage || i18n.language || "en";
 
-  // AUTH HEADERS
-  const getAuthHeaders = () => {
-    const token =
-      sessionStorage.getItem("zaylo_access_token") ||
-      localStorage.getItem("zaylo_access_token");
-
-    return token
-      ? { Authorization: `Bearer ${token}` }
-      : {};
-  };
-
-  // NORMALIZE NOTIFICATIONS
-  const normalizeNotification = (item) => ({
-    ...item,
-    id: item.id,
-    title: item.title || "Notification",
-    message: item.message || "",
-    type: item.type || item.notification_type || "system",
-    isRead: item.is_read ?? item.isRead ?? false,
-    time: item.created_at
-      ? new Date(item.created_at).toLocaleString()
-      : item.time || "",
-  });
-
-  // UNREAD COUNT
-  const unreadCount = notifications.filter(
-    (item) => !(item.is_read ?? item.isRead)
-  ).length;
-
-  // DISPLAY LOCATION
   const displayLocation = userLocation
-    ? `${userLocation.city}${
-        userLocation.pincode ? ` ${userLocation.pincode}` : ""
-      }`
-    : t("selectLocation", {
-        defaultValue: "Select location",
-      });
+    ? `${userLocation.area ? `${userLocation.area}, ` : ""}${
+        userLocation.city || ""
+      }${userLocation.pincode ? ` ${userLocation.pincode}` : ""}`
+    : t("selectLocation", { defaultValue: "Select location" });
 
-  // WISHLIST COUNT
   const totalWishlistCount = wishlist.length || wishlistCount;
 
-  // CLOSE ALL DROPDOWNS
+  const navLinks = [
+    [t("shopAll", { defaultValue: "Shop All" }), "/shop"],
+    [t("products", { defaultValue: "Products" }), "/products"],
+    [t("fashion", { defaultValue: "Fashion" }), "/fashion"],
+    [t("electronics", { defaultValue: "Electronics" }), "/electronics"],
+    [t("homeLiving", { defaultValue: "Home & Living" }), "/home-living"],
+    [t("beauty", { defaultValue: "Beauty" }), "/beauty"],
+    [t("footwear", { defaultValue: "Footwear" }), "/footwear"],
+    [t("accessories", { defaultValue: "Accessories" }), "/accessories"],
+    [t("deals", { defaultValue: "Deals ✦" }), "/deals"],
+  ];
+
   const closeMenus = () => {
     setLocationOpen(false);
-    setNotificationOpen(false);
     setProfileOpen(false);
-    setLanguageOpen(false);
+    setNotificationOpen(false);
+  };
+
+  useEffect(() => {
+    if (user?.location) {
+      setUserLocation(user.location);
+    }
+  }, [user?.location]);
+
+  useEffect(() => {
+    closeMenus();
+  }, [location.pathname, location.search]);
+
+  // GET AUTH TOKEN
+  const getAuthHeaders = () => {
+    const token = getAuthToken();
+
+    return {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
   };
 
   // FETCH NOTIFICATIONS
   const fetchNotifications = async () => {
-    const token =
-      sessionStorage.getItem("zaylo_access_token") ||
-      localStorage.getItem("zaylo_access_token");
-
+    const token = getAuthToken();
     if (!token) {
-      setNotifications(
-        Array.isArray(propNotifications)
-          ? propNotifications.map(normalizeNotification)
-          : []
-      );
+      setNotifications([]);
       return;
     }
 
@@ -190,113 +132,141 @@ const Navbar = ({
       const response = await fetch(
         `${NOTIFICATION_API}?filter=all`,
         {
-          method: "GET",
           headers: getAuthHeaders(),
         }
       );
 
       if (!response.ok) {
-        throw new Error("Could not load notifications.");
+        const errorDetails = await response.text();
+
+        console.error(
+          "Notification API Error:",
+          response.status,
+          errorDetails
+        );
+
+        throw new Error("Unable to load notifications");
       }
 
       const data = await response.json();
 
-      const notificationList = Array.isArray(data.notifications)
-        ? data.notifications
-        : [];
+      const notificationList = Array.isArray(data)
+        ? data
+        : data.notifications || [];
 
-      setNotifications(
-        notificationList.map(normalizeNotification)
-      );
+      setNotifications(notificationList);
     } catch (error) {
       console.error("Notification fetch failed:", error);
-
       setNotificationError("Unable to load notifications.");
-
-      if (Array.isArray(propNotifications)) {
-        setNotifications(
-          propNotifications.map(normalizeNotification)
-        );
-      }
     } finally {
       setNotificationLoading(false);
     }
   };
 
-  // LOAD NOTIFICATIONS
+  // UNREAD COUNT
+  const unreadCount = notifications.filter(
+    (item) => !item.is_read
+  ).length;
+
+  // FETCH ON PAGE LOAD
   useEffect(() => {
     fetchNotifications();
   }, []);
 
-  // REFRESH NOTIFICATIONS
+  // FETCH WHEN DROPDOWN OPENS
   useEffect(() => {
     if (notificationOpen) {
       fetchNotifications();
     }
   }, [notificationOpen]);
 
-  // UPDATE LOCATION
-  useEffect(() => {
-    if (user?.location) {
-      setUserLocation(user.location);
-    }
-  }, [user?.location]);
-
-  // CLOSE MENUS WHEN ROUTE CHANGES
-  useEffect(() => {
-    closeMenus();
-  }, [location.pathname]);
-
-  // SYNC SELECTED LANGUAGE WITH I18NEXT
-  useEffect(() => {
-    const currentLanguage = (
-      i18n.resolvedLanguage ||
-      i18n.language ||
-      "en"
-    ).split("-")[0];
-
-    if (LANGUAGES.some((item) => item.code === currentLanguage)) {
-      setSelectedLanguage(currentLanguage);
-    }
-  }, [i18n, i18n.resolvedLanguage, i18n.language]);
-
-  // CHANGE WEBSITE LANGUAGE USING GEMINI
-  const handleLanguageChange = async (language) => {
-    if (!LANGUAGES.some((item) => item.code === language)) {
-      return;
-    }
-
-    if (language === selectedLanguage) {
-      setLanguageOpen(false);
-      return;
-    }
-
-    if (languageLoading) {
-      return;
-    }
-
-    setLanguageLoading(true);
-    setLanguageError("");
-
+  // MARK ONE NOTIFICATION AS READ
+  const markNotificationRead = async (notificationId) => {
     try {
-      // Calls Django API, which uses Gemini or cached translations.
-      await changeAppLanguage(language);
-
-      // Update selected language in Navbar.
-      setSelectedLanguage(language);
-
-      // Close dropdown.
-      setLanguageOpen(false);
-
-    } catch (error) {
-      console.error("Language change failed:", error);
-
-      setLanguageError(
-        error.message || "Unable to change language. Please try again."
+      const response = await fetch(
+        `${NOTIFICATION_API}${notificationId}/`,
+        {
+          method: "PATCH",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ is_read: true }),
+        }
       );
 
-    } finally {
-      setLanguageLoading(false);
+      if (!response.ok) {
+        throw new Error("Unable to mark notification as read");
+      }
+
+      setNotifications((previous) =>
+        previous.map((item) =>
+          item.id === notificationId
+            ? { ...item, is_read: true }
+            : item
+        )
+      );
+    } catch (error) {
+      console.error("Mark notification read failed:", error);
+    }
+  };
+
+  // MARK ALL NOTIFICATIONS AS READ
+  const markAllNotificationsRead = async () => {
+    const unread = notifications.filter((item) => !item.is_read);
+    if (!unread.length) return;
+
+    try {
+      const results = await Promise.all(
+        unread.map((item) =>
+          fetch(`${NOTIFICATION_API}${item.id}/`, {
+            method: "PATCH",
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ is_read: true }),
+          })
+        )
+      );
+
+      if (results.some((response) => !response.ok)) {
+        throw new Error("Unable to mark all notifications as read");
+      }
+
+      setNotifications((previous) =>
+        previous.map((item) => ({
+          ...item,
+          is_read: true,
+        }))
+      );
+    } catch (error) {
+      console.error("Mark all notifications read failed:", error);
+    }
+  };
+
+  // CHANGE LANGUAGE
+  const handleLanguageChange = async (event) => {
+    const selectedLanguage = event.target.value;
+
+    try {
+      await i18n.changeLanguage(selectedLanguage);
+      localStorage.setItem("zaylo_language", selectedLanguage);
+
+      const token = getAuthToken();
+
+      if (token) {
+        const response = await fetch(`${API}/language/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            language: selectedLanguage,
+          }),
+        });
+
+        if (!response.ok) {
+          console.error("Language preference could not be saved.");
+        }
+      }
+    } catch (error) {
+      console.error("Language update failed:", error);
     }
   };
 
@@ -317,11 +287,86 @@ const Navbar = ({
     onLocationChange?.(newLocation);
   };
 
-  // DETECT LIVE LOCATION
+  // PINCODE LOOKUP
+  const handlePincodeLookup = async (pincode) => {
+    if (!/^\d{6}$/.test(pincode)) {
+      setLocationError(
+        t("invalidPincode", {
+          defaultValue: "Please enter a valid 6-digit pincode.",
+        })
+      );
+      return;
+    }
+
+    setLocationLoading(true);
+    setLocationError("");
+
+    try {
+      const response = await fetch(`${PINCODE_API}${pincode}`);
+
+      if (!response.ok) {
+        throw new Error("Pincode lookup failed");
+      }
+
+      const result = await response.json();
+      const postOfficeList = result?.[0]?.PostOffice;
+
+      if (
+        result?.[0]?.Status !== "Success" ||
+        !Array.isArray(postOfficeList) ||
+        postOfficeList.length === 0
+      ) {
+        setLocationError(
+          t("pincodeNotFound", {
+            defaultValue: "No location found for this pincode.",
+          })
+        );
+        return;
+      }
+
+      const postOffice = postOfficeList[0];
+
+      const newLocation = {
+        city: postOffice.District || postOffice.Block || "",
+        area: postOffice.Name || "",
+        state: postOffice.State || "",
+        pincode: postOffice.Pincode || pincode,
+        country: postOffice.Country || "India",
+        fullAddress: [
+          postOffice.Name,
+          postOffice.District,
+          postOffice.State,
+          postOffice.Pincode,
+        ]
+          .filter(Boolean)
+          .join(", "),
+        isLive: false,
+        updatedAt: new Date().toISOString(),
+      };
+
+      saveLocationToProfile(newLocation);
+      setManualLocation("");
+      setLocationOpen(false);
+    } catch (error) {
+      console.error("Pincode lookup failed:", error);
+
+      setLocationError(
+        t("pincodeLookupFailed", {
+          defaultValue: "Unable to find location. Please try again.",
+        })
+      );
+    } finally {
+      setLocationLoading(false);
+    }
+  };
+
+  // LIVE LOCATION
   const handleUseLiveLocation = () => {
     if (!navigator.geolocation) {
       setLocationError(
-        "Your browser does not support live location."
+        t("browserNoLocation", {
+          defaultValue: "Your browser does not support live location.",
+        })
       );
       return;
     }
@@ -359,47 +404,46 @@ const Navbar = ({
             address.road ||
             "";
 
-          const liveLocation = {
+          saveLocationToProfile({
             city,
             area,
             state: address.state || "",
             pincode: address.postcode || "",
+            country: address.country || "India",
             latitude,
             longitude,
-            fullAddress:
-              data?.display_name ||
-              `${city} ${address.postcode || ""}`.trim(),
+            fullAddress: data?.display_name || city,
             isLive: true,
             updatedAt: new Date().toISOString(),
-          };
+          });
 
-          saveLocationToProfile(liveLocation);
           setLocationOpen(false);
-
         } catch (error) {
           setLocationError(
-            "Could not fetch address details. Please try again."
+            t("addressLookupFailed", {
+              defaultValue:
+                "Could not fetch address details. Please try again.",
+            })
           );
-
         } finally {
           setLocationLoading(false);
         }
       },
-
       (error) => {
         setLocationLoading(false);
 
-        if (error.code === error.PERMISSION_DENIED) {
-          setLocationError(
-            "Location permission denied. Please allow access."
-          );
-        } else {
-          setLocationError(
-            "Unable to detect your location. Try again."
-          );
-        }
+        setLocationError(
+          error.code === error.PERMISSION_DENIED
+            ? t("locationPermissionDenied", {
+                defaultValue:
+                  "Location permission denied. Please allow access.",
+              })
+            : t("locationDetectionFailed", {
+                defaultValue:
+                  "Unable to detect your location. Try again.",
+              })
+        );
       },
-
       {
         enableHighAccuracy: true,
         timeout: 10000,
@@ -408,19 +452,24 @@ const Navbar = ({
     );
   };
 
-  // MANUAL LOCATION
+  // MANUAL LOCATION OR PINCODE
   const handleManualLocationSubmit = (event) => {
     event.preventDefault();
 
     const value = manualLocation.trim();
-
     if (!value) return;
+
+    if (/^\d+$/.test(value)) {
+      handlePincodeLookup(value);
+      return;
+    }
 
     saveLocationToProfile({
       city: value,
       area: "",
       state: "",
       pincode: "",
+      country: "India",
       fullAddress: value,
       isLive: false,
       updatedAt: new Date().toISOString(),
@@ -430,138 +479,11 @@ const Navbar = ({
     setLocationOpen(false);
   };
 
-  // MARK ONE NOTIFICATION AS READ
-  const handleNotificationClick = async (notification) => {
-    const isRead =
-      notification.is_read ?? notification.isRead;
-
-    if (!isRead) {
-      try {
-        const response = await fetch(
-          `${NOTIFICATION_API}${notification.id}/`,
-          {
-            method: "PATCH",
-            headers: {
-              ...getAuthHeaders(),
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              is_read: true,
-            }),
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Could not update notification.");
-        }
-
-        setNotifications((previous) =>
-          previous.map((item) =>
-            item.id === notification.id
-              ? {
-                  ...item,
-                  is_read: true,
-                  isRead: true,
-                }
-              : item
-          )
-        );
-
-      } catch (error) {
-        console.error(
-          "Mark notification read failed:",
-          error
-        );
-      }
-    }
-
-    if (notification.link) {
-      closeMenus();
-      navigate(notification.link);
-    }
-  };
-
-  // MARK ALL NOTIFICATIONS AS READ
-  const markAllAsRead = async () => {
-    const unreadNotifications = notifications.filter(
-      (item) => !(item.is_read ?? item.isRead)
-    );
-
-    if (!unreadNotifications.length) return;
-
-    try {
-      const results = await Promise.all(
-        unreadNotifications.map((item) =>
-          fetch(`${NOTIFICATION_API}${item.id}/`, {
-            method: "PATCH",
-            headers: {
-              ...getAuthHeaders(),
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              is_read: true,
-            }),
-          })
-        )
-      );
-
-      if (results.some((response) => !response.ok)) {
-        throw new Error(
-          "Some notifications could not be updated."
-        );
-      }
-
-      setNotifications((previous) =>
-        previous.map((item) => ({
-          ...item,
-          is_read: true,
-          isRead: true,
-        }))
-      );
-
-    } catch (error) {
-      console.error(
-        "Mark all notifications failed:",
-        error
-      );
-
-      fetchNotifications();
-    }
-  };
-
-  // NOTIFICATION ICON
-  const getNotificationIcon = (type) => {
-    switch (type) {
-      case "announcement":
-        return Megaphone;
-
-      case "order":
-        return Truck;
-
-      case "product":
-        return Package;
-
-      default:
-        return Bell;
-    }
-  };
-
-  // VIEW ALL NOTIFICATIONS
-  const handleViewAllNotifications = () => {
-    closeMenus();
-    navigate("/notifications");
-  };
-
-  // WISHLIST
   const handleWishlistClick = () => {
     closeMenus();
-
-    if (location.pathname !== "/wishlist") {
-      navigate("/wishlist");
-    }
+    navigate("/wishlist");
   };
 
-  // LOGOUT
   const handleLogout = () => {
     closeMenus();
     onLogout?.();
@@ -572,11 +494,7 @@ const Navbar = ({
       <div className="navbar-main">
 
         {/* LOGO */}
-        <Link
-          to="/home"
-          className="navbar-logo"
-          onClick={closeMenus}
-        >
+        <Link to="/home" className="navbar-logo" onClick={closeMenus}>
           ZAYLO<span>.</span>
           <small>E-COMMERCE</small>
         </Link>
@@ -586,12 +504,10 @@ const Navbar = ({
           className="navbar-search"
           onSubmit={(event) => {
             event.preventDefault();
-
-            const value =
-              event.currentTarget.elements.search.value;
-
+            const value = event.currentTarget.elements.search.value.trim();
+            closeMenus();
             navigate(
-              `/products?search=${encodeURIComponent(value)}`
+              value ? `/shop?search=${encodeURIComponent(value)}` : "/shop"
             );
           }}
         >
@@ -599,13 +515,28 @@ const Navbar = ({
             name="search"
             type="search"
             placeholder={t("search", {
-              defaultValue:
-                "Search products, brands and more...",
+              defaultValue: "Search products, brands and more...",
             })}
           />
-
           <button type="submit">⌕</button>
         </form>
+
+        {/* LANGUAGE */}
+        <div className="navbar-language-wrap">
+          <Globe size={17} />
+
+          <select
+            className="navbar-language-select"
+            value={language}
+            onChange={handleLanguageChange}
+            aria-label="Select language"
+            title="Select language"
+          >
+            <option value="en">English</option>
+            <option value="te">తెలుగు</option>
+            <option value="hi">हिन्दी</option>
+          </select>
+        </div>
 
         <div className="navbar-actions">
 
@@ -616,26 +547,16 @@ const Navbar = ({
               className="nav-action"
               onClick={() => {
                 setLocationOpen(!locationOpen);
-                setNotificationOpen(false);
                 setProfileOpen(false);
-                setLanguageOpen(false);
               }}
               aria-expanded={locationOpen}
-              title={
-                userLocation?.fullAddress ||
-                t("chooseLocation", {
-                  defaultValue: "Choose your location",
-                })
-              }
+              title={userLocation?.fullAddress || t("chooseLocation")}
             >
               <MapPin size={20} />
-
               <small>
                 {userLocation
                   ? displayLocation
-                  : t("location", {
-                      defaultValue: "Location",
-                    })}
+                  : t("location", { defaultValue: "Location" })}
               </small>
             </button>
 
@@ -647,7 +568,6 @@ const Navbar = ({
                       defaultValue: "Choose your location",
                     })}
                   </h3>
-
                   <p>
                     {t("deliveryInfo", {
                       defaultValue:
@@ -659,15 +579,20 @@ const Navbar = ({
                 {userLocation && (
                   <div className="current-saved-location">
                     <Check size={15} />
-
                     <span>
-                      <strong>{t("saved", { defaultValue: "Saved:" })} </strong>
+                      <strong>
+                        {t("saved", { defaultValue: "Saved" })}:{" "}
+                      </strong>
 
                       {userLocation.area
                         ? `${userLocation.area}, `
                         : ""}
 
                       {userLocation.city}
+
+                      {userLocation.state
+                        ? `, ${userLocation.state}`
+                        : ""}
 
                       {userLocation.pincode
                         ? ` - ${userLocation.pincode}`
@@ -684,10 +609,7 @@ const Navbar = ({
                 >
                   {locationLoading ? (
                     <>
-                      <Loader2
-                        size={16}
-                        className="spin-icon"
-                      />
+                      <Loader2 size={16} className="spin-icon" />
                       {t("detectingLocation", {
                         defaultValue: "Detecting live location...",
                       })}
@@ -715,16 +637,20 @@ const Navbar = ({
                   <input
                     type="text"
                     placeholder={t("enterCityPincode", {
-                      defaultValue: "Or enter city / pincode",
+                      defaultValue: "Enter city or 6-digit pincode",
                     })}
                     value={manualLocation}
-                    onChange={(event) =>
-                      setManualLocation(event.target.value)
-                    }
+                    maxLength={30}
+                    onChange={(event) => {
+                      setManualLocation(event.target.value);
+                      setLocationError("");
+                    }}
                   />
 
-                  <button type="submit">
-                    {t("apply", { defaultValue: "Apply" })}
+                  <button type="submit" disabled={locationLoading}>
+                    {locationLoading
+                      ? t("pleaseWait", { defaultValue: "Please wait..." })
+                      : t("apply", { defaultValue: "Apply" })}
                   </button>
                 </form>
               </div>
@@ -732,221 +658,25 @@ const Navbar = ({
           </div>
 
           {/* NOTIFICATIONS */}
-          <div className="navbar-notification-wrap">
-            <button
-              type="button"
-              className="nav-action notification-trigger"
-              title={t("notifications", {
-                defaultValue: "Notifications",
-              })}
-              aria-label={t("notifications", {
-                defaultValue: "Notifications",
-              })}
-              aria-expanded={notificationOpen}
-              onClick={() => {
-                setNotificationOpen(!notificationOpen);
-                setLocationOpen(false);
-                setProfileOpen(false);
-                setLanguageOpen(false);
-              }}
-            >
-              <Bell size={21} />
+          <button
+            type="button"
+            className="nav-action navbar-notification-btn"
+            title="Notifications"
+            onClick={() => {
+              closeMenus();
+              navigate("/notifications");
+            }}
+          >
+            <Bell size={21} />
 
-              <small>{t("alerts")}</small>
+            <small>Notifications</small>
 
-              {unreadCount > 0 && (
-                <b className="nav-count">
-                  {unreadCount > 99 ? "99+" : unreadCount}
-                </b>
-              )}
-
-              {unreadCount === 0 && notificationCount > 0 && (
-                <b className="nav-count">
-                  {notificationCount > 99
-                    ? "99+"
-                    : notificationCount}
-                </b>
-              )}
-            </button>
-
-            {notificationOpen && (
-              <div className="navbar-notification-dropdown">
-
-                {/* NOTIFICATION HEADER */}
-                <div className="notification-header">
-                  <div>
-                    <h3>
-                      {t("notifications", {
-                        defaultValue: "Notifications",
-                      })}
-                    </h3>
-
-                    <p>
-                      {unreadCount > 0
-                        ? t("unreadNotifications", {
-                            count: unreadCount,
-                            defaultValue: `${unreadCount} unread notifications`,
-                          })
-                        : t("allCaughtUp", {
-                            defaultValue: "You're all caught up!",
-                          })}
-                    </p>
-                  </div>
-
-                  <div className="notification-header-actions">
-                    <button
-                      type="button"
-                      className="notification-refresh-btn"
-                      onClick={fetchNotifications}
-                      disabled={notificationLoading}
-                      title={t("refresh", {
-                        defaultValue: "Refresh notifications",
-                      })}
-                    >
-                      <RefreshCw
-                        size={16}
-                        className={
-                          notificationLoading
-                            ? "spin-icon"
-                            : ""
-                        }
-                      />
-                    </button>
-
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        className="mark-all-read"
-                        onClick={markAllAsRead}
-                      >
-                        <CheckCheck size={16} />
-
-                        {t("markAllRead", {
-                          defaultValue: "Mark all read",
-                        })}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* NOTIFICATION LIST */}
-                <div className="notification-list">
-                  {notificationLoading &&
-                  notifications.length === 0 ? (
-                    <div className="empty-notifications">
-                      <Loader2
-                        size={25}
-                        className="spin-icon"
-                      />
-
-                      <p>
-                        {t("loadingNotifications", {
-                          defaultValue: "Loading notifications...",
-                        })}
-                      </p>
-                    </div>
-                  ) : notificationError &&
-                    notifications.length === 0 ? (
-                    <div className="empty-notifications">
-                      <Bell size={28} />
-
-                      <strong>
-                        {t("notificationError", {
-                          defaultValue: notificationError,
-                        })}
-                      </strong>
-
-                      <button
-                        type="button"
-                        onClick={fetchNotifications}
-                      >
-                        {t("tryAgain", {
-                          defaultValue: "Try again",
-                        })}
-                      </button>
-                    </div>
-                  ) : notifications.length > 0 ? (
-                    notifications.slice(0, 6).map((notification) => {
-                      const isRead =
-                        notification.is_read ??
-                        notification.isRead ??
-                        false;
-
-                      const Icon = getNotificationIcon(
-                        notification.type ||
-                        notification.notification_type
-                      );
-
-                      return (
-                        <button
-                          type="button"
-                          key={notification.id}
-                          className={`notification-item ${
-                            isRead ? "read" : "unread"
-                          }`}
-                          onClick={() =>
-                            handleNotificationClick(notification)
-                          }
-                        >
-                          <span className="notification-icon">
-                            <Icon size={18} />
-                          </span>
-
-                          <span className="notification-content">
-                            <strong>
-                              {notification.title}
-                            </strong>
-
-                            <span>
-                              {notification.message}
-                            </span>
-
-                            {notification.time && (
-                              <small>
-                                {notification.time}
-                              </small>
-                            )}
-                          </span>
-
-                          {!isRead && (
-                            <span className="notification-unread-dot" />
-                          )}
-                        </button>
-                      );
-                    })
-                  ) : (
-                    <div className="empty-notifications">
-                      <Bell size={28} />
-
-                      <strong>
-                        {t("noNotifications", {
-                          defaultValue: "No notifications",
-                        })}
-                      </strong>
-
-                      <p>
-                        {t("noNotificationsMessage", {
-                          defaultValue:
-                            "New updates will appear here.",
-                        })}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* VIEW ALL */}
-                <button
-                  type="button"
-                  className="notification-view-all"
-                  onClick={handleViewAllNotifications}
-                >
-                  {t("viewAllNotifications", {
-                    defaultValue: "View all notifications",
-                  })}
-                </button>
-              </div>
+            {unreadCount > 0 && (
+              <b className="nav-count">
+                {unreadCount}
+              </b>
             )}
-          </div>
+          </button>
 
           {/* WISHLIST */}
           <button
@@ -957,12 +687,12 @@ const Navbar = ({
           >
             <Heart size={21} />
 
-            <small>{t("wishlist")}</small>
+            <small>
+              {t("wishlist", { defaultValue: "Wishlist" })}
+            </small>
 
             {totalWishlistCount > 0 && (
-              <b className="nav-count">
-                {totalWishlistCount}
-              </b>
+              <b className="nav-count">{totalWishlistCount}</b>
             )}
           </button>
 
@@ -978,146 +708,14 @@ const Navbar = ({
           >
             <ShoppingCart size={21} />
 
-            <small>{t("cart")}</small>
+            <small>
+              {t("cart", { defaultValue: "Cart" })}
+            </small>
 
             {cartCount > 0 && (
               <b className="nav-count">{cartCount}</b>
             )}
           </button>
-
-          {/* LANGUAGE SELECTOR */}
-          <div className="navbar-language-wrap">
-            <button
-              type="button"
-              className="navbar-language-trigger"
-              onClick={() => {
-                setLanguageOpen((open) => !open);
-                setLocationOpen(false);
-                setNotificationOpen(false);
-                setProfileOpen(false);
-                setLanguageError("");
-              }}
-              aria-label={t("changeLanguage", {
-                defaultValue: "Change language",
-              })}
-              aria-expanded={languageOpen}
-              aria-haspopup="dialog"
-              title={t("changeLanguage", {
-                defaultValue: "Change language",
-              })}
-              disabled={languageLoading}
-            >
-              <Globe size={18} />
-
-              <span className="language-current">
-                {selectedLanguage.toUpperCase()}
-              </span>
-
-              {languageLoading ? (
-                <Loader2
-                  size={15}
-                  className="spin-icon"
-                />
-              ) : (
-                <ChevronDown
-                  size={15}
-                  className={`language-arrow ${
-                    languageOpen ? "rotated" : ""
-                  }`}
-                />
-              )}
-            </button>
-
-            {languageOpen && (
-              <div
-                className="navbar-language-dropdown"
-                role="dialog"
-                aria-label="Change Language"
-              >
-                <div className="language-dropdown-header">
-                  <strong>
-                    {t("changeLanguage", {
-                      defaultValue: "Change Language",
-                    })}
-                  </strong>
-
-                  <span>
-                    {t("chooseLanguage", {
-                      defaultValue:
-                        "Choose your preferred language",
-                    })}
-                  </span>
-                </div>
-
-                {languageError && (
-                  <p className="language-error-msg">
-                    {languageError}
-                  </p>
-                )}
-
-                <div
-                  className="language-options"
-                  role="radiogroup"
-                  aria-label="Available languages"
-                >
-                  {LANGUAGES.map((language) => (
-                    <button
-                      type="button"
-                      key={language.code}
-                      role="radio"
-                      aria-checked={
-                        selectedLanguage === language.code
-                      }
-                      disabled={languageLoading}
-                      className={`language-option ${
-                        selectedLanguage === language.code
-                          ? "active"
-                          : ""
-                      }`}
-                      onClick={() =>
-                        handleLanguageChange(language.code)
-                      }
-                    >
-                      <span
-                        className="language-radio"
-                        aria-hidden="true"
-                      >
-                        {selectedLanguage === language.code && (
-                          <span className="language-radio-inner" />
-                        )}
-                      </span>
-
-                      <span className="language-name">
-                        {language.name} - {language.native}
-                      </span>
-
-                      {selectedLanguage === language.code && (
-                        <Check
-                          size={16}
-                          className="language-selected-check"
-                        />
-                      )}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="language-country-section">
-                  <p>
-                    <span aria-hidden="true">🇮🇳</span>
-                    {t("countryShopping", {
-                      defaultValue: "You are shopping on ZAYLO.in",
-                    })}
-                  </p>
-
-                  <span className="language-country-note">
-                    {t("countryRegion", {
-                      defaultValue: "Country/region: India",
-                    })}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
 
           {/* PROFILE */}
           <div className="customer-profile-wrap">
@@ -1127,15 +725,15 @@ const Navbar = ({
               onClick={() => {
                 setProfileOpen(!profileOpen);
                 setLocationOpen(false);
-                setNotificationOpen(false);
-                setLanguageOpen(false);
               }}
               aria-expanded={profileOpen}
               title={t("profile", { defaultValue: "Profile" })}
             >
               <UserRound size={21} />
 
-              <small>{t("profile")}</small>
+              <small>
+                {t("profile", { defaultValue: "Profile" })}
+              </small>
             </button>
 
             {profileOpen && (
@@ -1146,18 +744,10 @@ const Navbar = ({
                   </span>
 
                   <span>
-                    <strong>
-                      {user?.name ||
-                        t("currentCustomer", {
-                          defaultValue: "Customer",
-                        })}
-                    </strong>
+                    <strong>{user?.name || "Customer"}</strong>
 
                     <small>
-                      {user?.email ||
-                        t("welcome", {
-                          defaultValue: "Welcome to ZAYLO",
-                        })}
+                      {user?.email || "Welcome to ZAYLO"}
                     </small>
 
                     {userLocation && (
@@ -1169,41 +759,19 @@ const Navbar = ({
                   </span>
                 </div>
 
-                <Link to="/home" onClick={closeMenus}>
+                <Link to="/account" onClick={closeMenus}>
                   <User size={17} />
-                  {t("myAccount")}
+                  {t("myAccount", { defaultValue: "My Account" })}
                 </Link>
 
-                <Link to="/shop" onClick={closeMenus}>
+                <Link to="/orders" onClick={closeMenus}>
                   <Package size={17} />
-                  {t("myOrders")}
+                  {t("myOrders", { defaultValue: "My Orders" })}
                 </Link>
 
-                <button
-                  type="button"
-                  onClick={handleWishlistClick}
-                >
-                  <Heart size={17} />
-                  {t("wishlist")}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeMenus();
-                    navigate("/cart");
-                  }}
-                >
-                  <ShoppingCart size={17} />
-                  {t("myCart")}
-                </button>
-
-                <Link
-                  to="/help-center"
-                  onClick={closeMenus}
-                >
+                <Link to="/help-center" onClick={closeMenus}>
                   <Settings size={17} />
-                  {t("settingsHelp")}
+                  {t("Help", { defaultValue: "Help" })}
                 </Link>
 
                 <button
@@ -1212,7 +780,7 @@ const Navbar = ({
                   onClick={handleLogout}
                 >
                   <LogOut size={17} />
-                  {t("logout")}
+                  {t("logout", { defaultValue: "Logout" })}
                 </button>
               </div>
             )}
@@ -1220,17 +788,26 @@ const Navbar = ({
         </div>
       </div>
 
-      {/* NAVIGATION LINKS */}
+      {/* SECONDARY NAVIGATION */}
       <nav className="navbar-links">
-        {navLinks.map(([label, path]) => (
-          <Link
-            to={path}
-            key={path}
-            onClick={closeMenus}
-          >
-            {label}
-          </Link>
-        ))}
+        {navLinks.map(([label, path]) => {
+          const currentFull = `${location.pathname}${location.search}`;
+          const isActive =
+            path === "/shop"
+              ? location.pathname === "/shop" && !location.search
+              : currentFull === path;
+
+          return (
+            <Link
+              to={path}
+              key={path}
+              className={isActive ? "active" : ""}
+              onClick={closeMenus}
+            >
+              {label}
+            </Link>
+          );
+        })}
       </nav>
     </header>
   );
