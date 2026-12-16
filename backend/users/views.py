@@ -18,7 +18,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from rest_framework.decorators import api_view, permission_classes
@@ -159,7 +159,7 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    if User.objects.filter(email__iexact=email).exists():
+    if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
         return Response(
             {"error": "This email is already registered."},
             status=status.HTTP_400_BAD_REQUEST
@@ -179,13 +179,13 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    first_name = name.split()[0]
-    last_name = " ".join(name.split()[1:])
+    first_name = name.split()[0][:150]
+    last_name = " ".join(name.split()[1:])[:150]
 
     try:
         with transaction.atomic():
             user = User.objects.create_user(
-                username=email,
+                username=email[:150],
                 email=email,
                 password=password,
                 first_name=first_name,
@@ -199,16 +199,36 @@ def signup(request):
                 role=role
             )
 
-            LanguagePreference.objects.create(
-                user=user,
-                language=language
-            )
+    except IntegrityError:
+        traceback.print_exc()
+        return Response(
+            {"error": "An account with this email or phone number already exists."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
-            admin_users = User.objects.filter(
-                is_staff=True,
-                is_active=True
-            )
+    except Exception as exc:
+        traceback.print_exc()
+        return Response(
+            {"error": f"Registration failed: {exc}"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
+    # Save language preference and admin notifications without blocking account creation
+    try:
+        LanguagePreference.objects.get_or_create(
+            user=user,
+            defaults={"language": language}
+        )
+    except Exception:
+        traceback.print_exc()
+
+    try:
+        admin_users = User.objects.filter(
+            is_staff=True,
+            is_active=True
+        )
+
+        if admin_users.exists():
             Notification.objects.bulk_create([
                 Notification(
                     recipient=admin,
@@ -219,30 +239,24 @@ def signup(request):
                 )
                 for admin in admin_users
             ])
-
-        return Response(
-            {
-                "message": "Account created successfully.",
-                "language": language,
-                "user": {
-                    "id": user.id,
-                    "name": name,
-                    "email": user.email,
-                    "phone": phone,
-                    "gender": gender,
-                    "role": role
-                }
-            },
-            status=status.HTTP_201_CREATED
-        )
-
     except Exception:
         traceback.print_exc()
 
-        return Response(
-            {"error": "Registration failed. Please try again."},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+    return Response(
+        {
+            "message": "Account created successfully.",
+            "language": language,
+            "user": {
+                "id": user.id,
+                "name": name,
+                "email": user.email,
+                "phone": phone,
+                "gender": gender,
+                "role": role
+            }
+        },
+        status=status.HTTP_201_CREATED
+    )
 
 
 # =========================================
