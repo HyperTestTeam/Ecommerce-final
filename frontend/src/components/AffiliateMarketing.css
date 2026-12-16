@@ -1,361 +1,295 @@
 
+/* =====================================
+   AFFILIATE MARKETING SECTION
+===================================== */
+
 .affiliate-section {
   width: 100%;
+  padding: 26px;
   margin-top: 22px;
-  padding: 22px;
-  border: 1px solid #dcefe6;
-  border-radius: 15px;
-  background: #fbfffd;
+  background: #ffffff;
+  border: 1px solid #e5eee9;
+  border-radius: 18px;
   box-sizing: border-box;
+  box-shadow: 0 5px 20px rgba(16, 185, 129, 0.045);
+  font-family: inherit;
 }
+
+/* =====================================
+   SECTION HEADING
+===================================== */
 
 .affiliate-section-heading {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 13px;
+  margin-bottom: 24px;
 }
 
 .affiliate-heading-icon {
-  width: 43px;
-  height: 43px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: #dcfce7;
-  color: #047857;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #059669;
+  background: #e8fff5;
+  border-radius: 13px;
 }
 
 .affiliate-section-heading h3 {
-  margin: 0 0 4px;
-  color: #064e3b;
-  font-size: 17px;
+  margin: 0 0 5px;
+  color: #173b2d;
+  font-size: 19px;
+  font-weight: 750;
 }
 
-.affiliate-section-heading p,
-.affiliate-enable-row p,
-.affiliate-todo-heading p {
+.affiliate-section-heading p {
   margin: 0;
-  color: #78847e;
-  font-size: 12px;
+  color: #82918a;
+  font-size: 13px;
+  line-height: 1.5;
 }
+
+/* =====================================
+   ENABLE AFFILIATE ROW
+===================================== */
 
 .affiliate-enable-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 15px;
-  padding: 15px;
-  border: 1px solid #e5eee9;
-  border-radius: 11px;
-  background: #ffffff;
+  gap: 18px;
+  padding: 19px 20px;
+  background: #f5fcf8;
+  border: 1px solid #e1f2e9;
+  border-radius: 13px;
 }
 
-.affiliate-enable-row strong {
+.affiliate-enable-info strong {
   display: block;
-  margin-bottom: 5px;
-  color: #263b32;
+  color: #254638;
   font-size: 14px;
+  font-weight: 700;
 }
+
+.affiliate-enable-info p {
+  margin: 5px 0 0;
+  color: #87958d;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* =====================================
+   YES / NO TOGGLE
+===================================== */
 
 .affiliate-toggle-group {
   display: flex;
-  padding: 4px;
+  align-items: center;
   gap: 4px;
-  border-radius: 9px;
-  background: #edf5f0;
+  padding: 4px;
+  background: #e9f2ed;
+  border-radius: 10px;
   flex-shrink: 0;
 }
 
 .affiliate-toggle-group button {
-  border: 0;
+  min-width: 58px;
+  padding: 9px 15px;
+  border: none;
   border-radius: 7px;
-  padding: 8px 17px;
   background: transparent;
-  color: #52665b;
-  font-weight: 600;
+  color: #64776c;
+  font-size: 13px;
+  font-weight: 650;
   cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.affiliate-toggle-group button:hover {
+  color: #047857;
 }
 
 .affiliate-toggle-group button.selected {
   color: #ffffff;
-  background: #059669;
+  background: #10b981;
+  box-shadow: 0 3px 8px rgba(16, 185, 129, 0.2);
 }
 
+/* =====================================
+   AFFILIATE FIELDS
+===================================== */
+
 .affiliate-fields {
+  margin-top: 22px;
+  padding: 22px;
+  background: #fbfefc;
+  border: 1px solid #e5f1e9;
+  border-radius: 14px;
+}
+
+.affiliate-fields-heading {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
-  margin-top: 20px;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 22px;
+}
+
+.affiliate-fields-icon {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #059669;
+  background: #e8fff5;
+  border-radius: 10px;
+}
+
+.affiliate-fields-heading h4 {
+  margin: 0 0 4px;
+  color: #244536;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.affiliate-fields-heading p {
+  margin: 0;
+  color: #87958d;
+  font-size: 12px;
+}
+
+/* =====================================
+   FORM GRID
+===================================== */
+
+.affiliate-commission-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
 
 .affiliate-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-width: 0;
+}
+
+.affiliate-commission-value {
+  grid-column: 1 / -1;
+  max-width: 100%;
 }
 
 .affiliate-field label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: #344b3f;
+  gap: 7px;
+  margin-bottom: 9px;
+  color: #344c40;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
 }
+
+.affiliate-field label svg {
+  color: #059669;
+}
+
+.affiliate-field label span {
+  color: #ef4444;
+}
+
+/* =====================================
+   INPUTS AND SELECTS
+===================================== */
 
 .affiliate-field input,
 .affiliate-field select {
   width: 100%;
-  min-height: 43px;
+  height: 48px;
+  padding: 0 14px;
   box-sizing: border-box;
-  border: 1px solid #d5e2da;
-  border-radius: 8px;
-  padding: 10px 12px;
+  border: 1px solid #dce9e1;
+  border-radius: 10px;
   outline: none;
   background: #ffffff;
-  color: #263b32;
+  color: #29483a;
+  font-family: inherit;
   font-size: 13px;
+  transition: border-color 0.2s ease,
+              box-shadow 0.2s ease;
+}
+
+.affiliate-field select {
+  cursor: pointer;
+}
+
+.affiliate-field input::placeholder {
+  color: #aab8af;
 }
 
 .affiliate-field input:focus,
 .affiliate-field select:focus {
   border-color: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.11);
 }
 
 .affiliate-field small {
-  color: #84918a;
+  display: block;
+  margin-top: 7px;
+  color: #91a097;
   font-size: 11px;
+  line-height: 1.5;
 }
 
-.affiliate-commission-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
-}
+/* =====================================
+   COMMISSION INPUT SUFFIX
+===================================== */
 
-.affiliate-todo {
-  padding: 18px;
-  border: 1px solid #dedeea;
-  border-radius: 12px;
-  background: #24242d;
-  color: #ffffff;
-}
-
-.affiliate-todo-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 17px;
-}
-
-.affiliate-todo-heading h4 {
-  margin: 0 0 5px;
-  color: #ffffff;
-  font-size: 17px;
-}
-
-.affiliate-todo-heading p {
-  color: #c1c1cc;
-}
-
-.affiliate-task-total {
-  padding: 5px 9px;
-  border-radius: 20px;
-  background: #3c3c49;
-  color: #ffffff;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.affiliate-add-task {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 15px;
-}
-
-.affiliate-add-task input {
-  flex: 1;
-  min-width: 0;
-  border: 1px solid #d4d4dc;
-  border-radius: 7px;
-  padding: 10px;
-  outline: none;
-  font-size: 13px;
-}
-
-.affiliate-add-task button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  border: none;
-  border-radius: 7px;
-  padding: 0 13px;
-  background: #2563eb;
-  color: #ffffff;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.affiliate-add-task button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.affiliate-task-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.affiliate-task {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 39px;
-  padding: 6px 9px;
-  border: 1px solid #50505b;
-  border-radius: 7px;
-  background: #30303a;
-}
-
-.affiliate-task > input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
-  accent-color: #10b981;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.affiliate-task-title {
-  flex: 1;
-  min-width: 0;
-  color: #f4f4f5;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.affiliate-task.completed .affiliate-task-title {
-  color: #a5a5b0;
-  text-decoration: line-through;
-}
-
-.affiliate-edit-input {
-  flex: 1;
-  min-width: 0;
+.affiliate-input-wrapper {
+  position: relative;
   width: 100%;
-  padding: 6px;
-  border: 1px solid #777;
-  border-radius: 5px;
-  background: #ffffff;
-  color: #222;
-  font-size: 12px;
 }
 
-.affiliate-task-actions {
-  display: flex;
-  gap: 5px;
-  flex-shrink: 0;
+.affiliate-input-wrapper input {
+  padding-right: 48px;
 }
 
-.affiliate-task-actions button {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: #c7c7d1;
-  cursor: pointer;
+.affiliate-input-suffix {
+  position: absolute;
+  top: 50%;
+  right: 15px;
+  transform: translateY(-50%);
+  color: #059669;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
 }
 
-.affiliate-task-actions button:hover {
-  background: #484854;
-  color: #ffffff;
-}
-
-.affiliate-empty-task {
-  padding: 15px;
-  color: #c1c1cc;
-  text-align: center;
-  font-size: 12px;
-}
-
-.affiliate-task-summary {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 20px;
-  margin-top: 15px;
-  padding-top: 12px;
-  border-top: 1px solid #50505b;
-  color: #d4d4dc;
-  font-size: 12px;
-}
-
-.affiliate-task-summary strong {
-  color: #ffffff;
-}
-
-@media (max-width: 600px) {
-  .affiliate-section {
-    padding: 14px;
-  }
-
-  .affiliate-enable-row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .affiliate-commission-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .affiliate-todo {
-    padding: 12px;
-  }
-
-  .affiliate-task {
-    flex-wrap: wrap;
-  }
-}
-
-/* Add New Affiliate Platform */
+/* =====================================
+   ADD NEW PLATFORM
+===================================== */
 
 .affiliate-add-platform {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 14px;
-  border: 1px solid #d9eee7;
-  border-radius: 12px;
-  background: #f7fffb;
+  gap: 12px;
+  margin-top: 13px;
+  padding: 15px;
+  background: #f0fbf5;
+  border: 1px solid #d8eee1;
+  border-radius: 11px;
 }
 
 .affiliate-add-platform input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 12px 14px;
-  border: 1px solid #d8e5df;
-  border-radius: 9px;
-  outline: none;
-  font-size: 14px;
-}
-
-.affiliate-add-platform input:focus {
-  border-color: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+  background: #ffffff;
 }
 
 .affiliate-platform-actions {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 9px;
 }
 
 .affiliate-platform-actions button {
@@ -363,21 +297,363 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 15px;
+  min-height: 36px;
+  padding: 8px 15px;
   border: none;
   border-radius: 8px;
-  background: #10b981;
-  color: white;
+  font-size: 12px;
+  font-weight: 650;
   cursor: pointer;
-  font-weight: 600;
+  transition: all 0.2s ease;
 }
 
-.affiliate-platform-actions button:last-child {
-  background: #f3eefe;
-  color: #7c3aed;
+.affiliate-add-btn {
+  color: #ffffff;
+  background: #10b981;
 }
 
-.affiliate-platform-actions button:disabled {
+.affiliate-add-btn:hover {
+  background: #059669;
+}
+
+.affiliate-add-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.affiliate-cancel-btn {
+  color: #64756b;
+  background: #e8efea;
+}
+
+.affiliate-cancel-btn:hover {
+  background: #dce8e0;
+}
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 700px) {
+
+  .affiliate-section {
+    padding: 17px;
+    border-radius: 14px;
+  }
+
+  .affiliate-section-heading h3 {
+    font-size: 17px;
+  }
+
+  .affiliate-enable-row {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .affiliate-toggle-group {
+    width: 100%;
+  }
+
+  .affiliate-toggle-group button {
+    flex: 1;
+  }
+
+  .affiliate-fields {
+    padding: 16px;
+  }
+
+  .affiliate-commission-grid {
+    grid-template-columns: 1fr;
+    gap: 17px;
+  }
+
+  .affiliate-commission-value {
+    grid-column: auto;
+  }
+
+}
+
+@media (max-width: 400px) {
+
+  .affiliate-section {
+    padding: 13px;
+  }
+
+  .affiliate-section-heading {
+    align-items: flex-start;
+  }
+
+  .affiliate-heading-icon {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+  }
+
+  .affiliate-platform-actions {
+    flex-wrap: wrap;
+  }
+
+}
+
+/* =====================================
+   IMPROVED AFFILIATE BUTTON DESIGN
+===================================== */
+
+/* YES / NO TOGGLE BUTTONS */
+
+.affiliate-toggle-group {
+  gap: 5px;
+  padding: 5px;
+  background: #edf7f1;
+  border: 1px solid #dcece2;
+  border-radius: 12px;
+}
+
+.affiliate-toggle-group button {
+  min-width: 75px;
+  min-height: 39px;
+  padding: 9px 20px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #64776c;
+  font-size: 13px;
+  font-weight: 650;
+  transition: all 0.25s ease;
+}
+
+.affiliate-toggle-group button:hover {
+  color: #047857;
+  background: #e0f7eb;
+}
+
+.affiliate-toggle-group button.selected {
+  color: #ffffff;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #059669;
+  box-shadow: 0 4px 10px rgba(16, 185, 129, 0.22);
+}
+
+.affiliate-toggle-group button:active {
+  transform: scale(0.96);
+}
+
+/* ADD NEW PLATFORM CONTAINER */
+
+.affiliate-add-platform {
+  gap: 13px;
+  margin-top: 14px;
+  padding: 17px;
+  background: linear-gradient(135deg, #f3fcf7, #f8fffb);
+  border: 1px solid #d9eee2;
+  border-radius: 12px;
+}
+
+/* ADD / CANCEL BUTTON CONTAINER */
+
+.affiliate-platform-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 3px;
+}
+
+/* COMMON BUTTON STYLE */
+
+.affiliate-platform-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 105px;
+  min-height: 40px;
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+/* ADD BUTTON */
+
+.affiliate-add-btn {
+  color: #ffffff;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #059669;
+  box-shadow: 0 3px 8px rgba(16, 185, 129, 0.17);
+}
+
+.affiliate-add-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #059669, #047857);
+  box-shadow: 0 5px 13px rgba(16, 185, 129, 0.25);
+  transform: translateY(-2px);
+}
+
+.affiliate-add-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.affiliate-add-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* CANCEL BUTTON */
+
+.affiliate-cancel-btn {
+  color: #64756b;
+  background: #ffffff;
+  border: 1px solid #dce8e0 !important;
+}
+
+.affiliate-cancel-btn:hover {
+  color: #dc2626;
+  background: #fff5f5;
+  border-color: #fecaca !important;
+  transform: translateY(-1px);
+}
+
+.affiliate-cancel-btn:active {
+  transform: scale(0.97);
+}
+
+/* KEYBOARD FOCUS */
+
+.affiliate-platform-actions button:focus-visible,
+.affiliate-toggle-group button:focus-visible {
+  outline: 3px solid rgba(16, 185, 129, 0.25);
+  outline-offset: 3px;
+}
+
+/* MOBILE RESPONSIVE */
+
+@media (max-width: 600px) {
+  .affiliate-platform-actions {
+    width: 100%;
+  }
+
+  .affiliate-platform-actions button {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* =====================================
+   AFFILIATE MARKETING - COLOUR DESIGN
+===================================== */
+
+.affiliate-section {
+  width: 100%;
+  padding: 26px;
+  margin-top: 22px;
+  background: linear-gradient(135deg, #f0fdf8 0%, #f5f3ff 100%);
+  border: 1px solid #a7f3d0;
+  border-radius: 18px;
+  box-sizing: border-box;
+  box-shadow: 0 5px 18px rgba(16, 185, 129, 0.10);
+}
+
+/* Section Heading */
+.affiliate-section h3,
+.affiliate-section h4 {
+  color: #047857;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+/* Labels */
+.affiliate-section label {
+  display: block;
+  color: #374151;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+/* Input and Select */
+.affiliate-section input,
+.affiliate-section select {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #d1fae5;
+  border-radius: 12px;
+  outline: none;
+  box-sizing: border-box;
+  font-size: 14px;
+  transition: all 0.25s ease;
+}
+
+/* Placeholder */
+.affiliate-section input::placeholder {
+  color: #9ca3af;
+}
+
+/* Focus Effect */
+.affiliate-section input:focus,
+.affiliate-section select:focus {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.13);
+  background: #ffffff;
+}
+
+/* Add New Platform Button */
+.affiliate-section .affiliate-add-platform,
+.affiliate-section .affiliate-add-btn {
+  width: 100%;
+  min-height: 44px;
+  margin: 5px 0 12px;
+  padding: 10px 16px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.affiliate-section .affiliate-add-platform:hover,
+.affiliate-section .affiliate-add-btn:hover {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgba(139, 92, 246, 0.2);
+}
+
+/* Add / Cancel Actions */
+.affiliate-section .affiliate-platform-actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.affiliate-section .affiliate-cancel-btn {
+  color: #6d28d9;
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+  .affiliate-section {
+    padding: 18px;
+  }
+
+  .affiliate-section input,
+  .affiliate-section select {
+    min-height: 48px;
+  }
 }

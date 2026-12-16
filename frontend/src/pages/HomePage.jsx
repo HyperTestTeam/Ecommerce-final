@@ -1,38 +1,36 @@
 
 import React, { useState, useEffect } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import "./HomePage.css";
 
 function HomePage() {
   const { t } = useTranslation();
-  const outletContext = useOutletContext() || {};
-  const {
-    addToCart,
-    toggleWishlist: contextToggleWishlist,
-    isInWishlist,
-  } = outletContext;
 
   const [current, setCurrent] = useState(0);
-  const [search] = useState("");
-  const [localWishlist, setLocalWishlist] = useState([]);
+  const [search, setSearch] = useState("");
+  const [cartCount, setCartCount] = useState(0);
+  const [wishlist, setWishlist] = useState([]);
   const [timeLeft, setTimeLeft] = useState(3600);
 
   const slides = [
     {
       title: t("discoverStyle"),
       description: t("heroDescription1"),
-      image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1200",
+      image:
+        "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1200",
     },
     {
       title: t("newSeason"),
       description: t("heroDescription2"),
-      image: "https://images.unsplash.com/photo-1445205170230-053b83016050?w=1200",
+      image:
+        "https://images.unsplash.com/photo-1445205170230-053b83016050?w=1200",
     },
     {
       title: t("styleSpeaks"),
       description: t("heroDescription3"),
-      image: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1200",
+      image:
+        "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1200",
     },
   ];
 
@@ -42,47 +40,55 @@ function HomePage() {
       name: t("classicTShirt"),
       price: 599,
       category: "Fashion",
-      image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600",
+      image:
+        "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600",
     },
     {
       id: 2,
       name: t("stylishSneakers"),
       price: 1299,
       category: "Footwear",
-      image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
+      image:
+        "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
     },
     {
       id: 3,
       name: t("premiumWatch"),
       price: 999,
       category: "Accessories",
-      image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600",
+      image:
+        "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600",
     },
     {
       id: 4,
       name: t("travelBackpack"),
       price: 1499,
       category: "Bags",
-      image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600",
+      image:
+        "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600",
     },
   ];
 
   const trendingCollections = [
     {
       name: t("everydayFashion"),
-      image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=700",
+      image:
+        "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=700",
     },
     {
       name: t("sneakerTrends"),
-      image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=700",
+      image:
+        "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=700",
     },
     {
       name: t("classicAccessories"),
-      image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700",
+      image:
+        "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=700",
     },
     {
       name: t("travelEssentials"),
-      image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=700",
+      image:
+        "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=700",
     },
   ];
 
@@ -98,6 +104,7 @@ function HomePage() {
     { ...products[2], oldPrice: 1299, discountKey: "limitedDeal" },
   ];
 
+  // HERO SLIDER
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrent((prev) => (prev + 1) % slides.length);
@@ -106,6 +113,7 @@ function HomePage() {
     return () => clearInterval(timer);
   }, [slides.length]);
 
+  // FLASH DEAL COUNTDOWN
   useEffect(() => {
     const timer = setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 3600));
@@ -114,6 +122,7 @@ function HomePage() {
     return () => clearInterval(timer);
   }, []);
 
+  // FORMAT COUNTDOWN
   const formatTime = () => {
     const hours = Math.floor(timeLeft / 3600);
     const minutes = Math.floor((timeLeft % 3600) / 60);
@@ -123,81 +132,84 @@ function HomePage() {
       .padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   };
 
+  // SEARCH FILTER
   const filteredProducts = products.filter((product) =>
     product.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  const toggleWishlist = (product) => {
-    if (contextToggleWishlist) {
-      contextToggleWishlist(product);
-      return;
-    }
-    setLocalWishlist((prev) =>
-      prev.includes(product.id)
-        ? prev.filter((item) => item !== product.id)
-        : [...prev, product.id]
+  // WISHLIST
+  const toggleWishlist = (id) => {
+    setWishlist((prev) =>
+      prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id]
     );
   };
 
+  // PRODUCT CARDS
   const renderProductCards = (items, showDiscount = false) =>
-    items.map((product) => {
-      const wishlisted = isInWishlist
-        ? isInWishlist(product)
-        : localWishlist.includes(product.id);
+    items.map((product) => (
+      <div
+        className="product-card"
+        key={`${product.id}-${product.discountKey || "regular"}`}
+      >
+        <div className="product-image">
+          <img src={product.image} alt={product.name} />
 
-      return (
-        <div
-          className="product-card"
-          key={`${product.id}-${product.discountKey || "regular"}`}
-        >
-          <div className="product-image">
-            <img src={product.image} alt={product.name} />
+          {showDiscount && (
+            <span className="deal-badge">
+              {t(product.discountKey)}
+            </span>
+          )}
+
+          <button
+            className="wishlist-btn"
+            onClick={() => toggleWishlist(product.id)}
+            aria-label={t("addToWishlist")}
+          >
+            {wishlist.includes(product.id) ? "♥" : "♡"}
+          </button>
+        </div>
+
+        <div className="product-info">
+          <span>{t(product.category.toLowerCase())}</span>
+
+          <h3>{product.name}</h3>
+
+          <p>
+            ₹{product.price.toLocaleString("en-IN")}
 
             {showDiscount && (
-              <span className="deal-badge">{t(product.discountKey)}</span>
+              <del>
+                {" "}₹{product.oldPrice.toLocaleString("en-IN")}
+              </del>
             )}
+          </p>
 
-            <button
-              className="wishlist-btn"
-              onClick={() => toggleWishlist(product)}
-              aria-label={t("addToWishlist")}
-            >
-              {wishlisted ? "♥" : "♡"}
-            </button>
-          </div>
-
-          <div className="product-info">
-            <span>{t(product.category.toLowerCase())}</span>
-
-            <h3>{product.name}</h3>
-
-            <p>
-              ₹{product.price.toLocaleString("en-IN")}
-              {showDiscount && (
-                <del> ₹{product.oldPrice.toLocaleString("en-IN")}</del>
-              )}
-            </p>
-
-            <button
-              className="add-cart-btn"
-              onClick={() => addToCart?.(product)}
-            >
-              {t("addToCart")} +
-            </button>
-          </div>
+          <button
+            className="add-cart-btn"
+            onClick={() => setCartCount((count) => count + 1)}
+          >
+            {t("addToCart")} +
+          </button>
         </div>
-      );
-    });
+      </div>
+    ));
 
   return (
     <div className="dashboard">
+
+      {/* PROMO BAR */}
       <div className="promo-bar">
         {t("freeDeliveryPromo")}
       </div>
 
+      {/* WELCOME SECTION */}
       <section className="welcome-section">
         <div className="welcome-text">
-          <span className="small-heading">{t("welcomeToZaylo")}</span>
+          <span className="small-heading">
+            {t("welcomeToZaylo")}
+          </span>
 
           <h1>
             {t("moreStyle")}
@@ -212,8 +224,12 @@ function HomePage() {
           </Link>
         </div>
 
+        {/* HERO CAROUSEL */}
         <div className="hero-carousel">
-          <img src={slides[current].image} alt={slides[current].title} />
+          <img
+            src={slides[current].image}
+            alt={slides[current].title}
+          />
 
           <div className="slide-content">
             <h2>{slides[current].title}</h2>
@@ -223,7 +239,9 @@ function HomePage() {
           <button
             className="slide-arrow previous"
             onClick={() =>
-              setCurrent((current - 1 + slides.length) % slides.length)
+              setCurrent(
+                (current - 1 + slides.length) % slides.length
+              )
             }
           >
             ❮
@@ -231,49 +249,63 @@ function HomePage() {
 
           <button
             className="slide-arrow next"
-            onClick={() => setCurrent((current + 1) % slides.length)}
+            onClick={() =>
+              setCurrent((current + 1) % slides.length)
+            }
           >
             ❯
           </button>
         </div>
       </section>
 
+      {/* CATEGORY SECTION */}
       <section className="category-section">
         <h2>{t("shopByCategory")}</h2>
 
         <div className="category-grid">
-          <Link to="/fashion" className="category-card fashion">
+          <Link to="/shop" className="category-card fashion">
             <h3>{t("fashion")}</h3>
           </Link>
 
-          <Link to="/footwear" className="category-card footwear">
+          <Link to="/shop" className="category-card footwear">
             <h3>{t("footwear")}</h3>
           </Link>
 
-          <Link to="/accessories" className="category-card accessories">
+          <Link to="/shop" className="category-card accessories">
             <h3>{t("accessories")}</h3>
           </Link>
 
-          <Link to="/accessories" className="category-card bags">
+          <Link to="/shop" className="category-card bags">
             <h3>{t("bags")}</h3>
           </Link>
         </div>
       </section>
 
+      {/* TRENDING COLLECTIONS */}
       <section className="trending-section">
         <div className="section-heading">
           <div>
-            <span className="small-heading">{t("explorePopular")}</span>
+            <span className="small-heading">
+              {t("explorePopular")}
+            </span>
+
             <h2>{t("trendingCollections")}</h2>
           </div>
 
-          <Link to="/trending">{t("exploreAll")} →</Link>
+          <Link to="/trending">
+            {t("exploreAll")} →
+          </Link>
         </div>
 
         <div className="trending-grid">
           {trendingCollections.map((item) => (
-            <Link to="/trending" className="trending-card" key={item.name}>
+            <Link
+              to="/trending"
+              className="trending-card"
+              key={item.name}
+            >
               <img src={item.image} alt={item.name} />
+
               <div>
                 <h3>{item.name}</h3>
                 <span>{t("exploreCollection")} →</span>
@@ -283,14 +315,20 @@ function HomePage() {
         </div>
       </section>
 
+      {/* TOP DEALS */}
       <section className="deals-section">
         <div className="section-heading">
           <div>
-            <span className="small-heading">{t("specialSavings")}</span>
+            <span className="small-heading">
+              {t("specialSavings")}
+            </span>
+
             <h2>{t("todaysTopDeals")}</h2>
           </div>
 
-          <Link to="/top-deals">{t("viewAll")} →</Link>
+          <Link to="/top-deals">
+            {t("viewAll")} →
+          </Link>
         </div>
 
         <div className="product-grid">
@@ -298,11 +336,16 @@ function HomePage() {
         </div>
       </section>
 
+      {/* FLASH DEALS */}
       <section className="flash-section">
         <div className="flash-heading">
           <div>
-            <span className="small-heading">{t("offersEndSoon")}</span>
+            <span className="small-heading">
+              {t("offersEndSoon")}
+            </span>
+
             <h2>⚡ {t("flashDeals")}</h2>
+
             <p>{t("flashDescription")}</p>
           </div>
 
@@ -321,27 +364,41 @@ function HomePage() {
         </div>
       </section>
 
+      {/* BEST SELLERS */}
       <section className="featured-section">
         <div className="section-heading">
           <div>
-            <span className="small-heading">{t("customerFavourites")}</span>
+            <span className="small-heading">
+              {t("customerFavourites")}
+            </span>
+
             <h2>{t("bestSellers")}</h2>
           </div>
 
-          <Link to="/best-sellers">{t("viewAll")} →</Link>
+          <Link to="/best-sellers">
+            {t("viewAll")} →
+          </Link>
         </div>
 
-        <p className="no-products">{t("bestSellersDescription")}</p>
+        <p className="no-products">
+          {t("bestSellersDescription")}
+        </p>
       </section>
 
+      {/* REGULAR PRODUCTS */}
       <section className="featured-section">
         <div className="section-heading">
           <div>
-            <span className="small-heading">{t("handpickedForYou")}</span>
+            <span className="small-heading">
+              {t("handpickedForYou")}
+            </span>
+
             <h2>{t("regularProducts")}</h2>
           </div>
 
-          <Link to="/shop">{t("shopAll")} →</Link>
+          <Link to="/shop">
+            {t("shopAll")} →
+          </Link>
         </div>
 
         <div className="product-grid">
@@ -349,10 +406,13 @@ function HomePage() {
         </div>
 
         {filteredProducts.length === 0 && (
-          <p className="no-products">{t("noMatchingProducts")}</p>
+          <p className="no-products">
+            {t("noMatchingProducts")}
+          </p>
         )}
       </section>
 
+      {/* NEW ARRIVALS */}
       <section className="arrival-banner">
         <div className="arrival-content">
           <span>{t("justArrived")}</span>
@@ -378,6 +438,7 @@ function HomePage() {
         </div>
       </section>
 
+      {/* BENEFITS */}
       <section className="benefits-section">
         <div>
           <span>🚚</span>
@@ -398,13 +459,18 @@ function HomePage() {
         </div>
       </section>
 
+      {/* DISCOUNT BANNER */}
       <section className="discount-banner">
         <div className="discount-content">
-          <span className="discount-label">{t("limitedTimeOffer")}</span>
+          <span className="discount-label">
+            {t("limitedTimeOffer")}
+          </span>
 
           <h2>{t("littleMoreStyle")}</h2>
 
-          <h1 className="savings-heading">{t("moreSavings")}</h1>
+          <h1 className="savings-heading">
+            {t("moreSavings")}
+          </h1>
 
           <p>{t("discountDescription")}</p>
 
@@ -414,10 +480,13 @@ function HomePage() {
         </div>
 
         <div className="discount-highlight">
-          <h2>{t("upTo")} 30% {t("off")}</h2>
+          <h2>
+            {t("upTo")} 30% {t("off")}
+          </h2>
         </div>
       </section>
 
+      {/* FOOTER */}
       <footer className="dashboard-footer">
         <div className="footer-image">
           <div className="footer-image-text">
@@ -425,7 +494,9 @@ function HomePage() {
 
             <p>{t("footerDescription")}</p>
 
-            <Link to="/shop">{t("exploreNow")} →</Link>
+            <Link to="/shop">
+              {t("exploreNow")} →
+            </Link>
           </div>
 
           <div className="footer-bottom">
@@ -437,6 +508,7 @@ function HomePage() {
           </div>
         </div>
       </footer>
+
     </div>
   );
 }

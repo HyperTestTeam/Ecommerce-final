@@ -19,10 +19,9 @@ import {
 } from "lucide-react";
 
 import i18n from "../i18n";
-import { API_BASE_URL } from "../utils/api.js";
 import "./SignupPage.css";
 
-const API_URL = `${API_BASE_URL}/users/register/`;
+const API_URL = "http://127.0.0.1:8000/api/users/register/";
 
 export default function SignupPage({ onSignup, onBack, notice }) {
   const navigate = useNavigate();
@@ -127,20 +126,10 @@ export default function SignupPage({ onSignup, onBack, notice }) {
         }),
       });
 
-      const responseText = await response.text();
-      let data = {};
-
-      try {
-        data = responseText ? JSON.parse(responseText) : {};
-      } catch {
-        console.error("Backend returned non-JSON response:", responseText);
-        throw new Error(
-          `${t("loginInvalidServerResponse")} HTTP Status: ${response.status}.`
-        );
-      }
+      const data = await response.json();
 
       if (!response.ok) {
-        const errorMessage = data.error || data.detail || data.message;
+        const errorMessage = data.error || data.detail;
 
         if (Array.isArray(errorMessage)) {
           throw new Error(errorMessage.join(" "));
