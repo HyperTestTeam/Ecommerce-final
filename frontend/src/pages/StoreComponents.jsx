@@ -17,6 +17,7 @@ import {
   Pencil,
   Upload,
   Images,
+  Clock,
 } from "lucide-react";
 
 import {
@@ -162,6 +163,101 @@ const getImages = (product) => {
 };
 
 // ==========================================
+// FLASH DEAL DATE & TIME HELPERS
+// ==========================================
+
+const getLocalDateTimeValue = (dateValue) => {
+  if (!dateValue) return "";
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  const offset = date.getTimezoneOffset() * 60000;
+
+  return new Date(date.getTime() - offset)
+    .toISOString()
+    .slice(0, 16);
+};
+
+const formatFlashDealDateTime = (dateValue) => {
+  if (!dateValue) return "";
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
+const getFlashDealState = (product) => {
+  if (!product?.is_flash_deal) return "disabled";
+
+  const start = product.flash_deal_start
+    ? new Date(product.flash_deal_start).getTime()
+    : NaN;
+
+  const end = product.flash_deal_end
+    ? new Date(product.flash_deal_end).getTime()
+    : NaN;
+
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+    return "incomplete";
+  }
+
+  const now = Date.now();
+
+  if (now < start) return "scheduled";
+  if (now >= end) return "expired";
+
+  return "active";
+};
+
+const getFlashDealStateFromForm = (form) => {
+  if (form.type !== "Flash Deal") return "disabled";
+
+  if (!form.flash_deal_start || !form.flash_deal_end) {
+    return "incomplete";
+  }
+
+  const start = new Date(form.flash_deal_start).getTime();
+  const end = new Date(form.flash_deal_end).getTime();
+
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
+    return "incomplete";
+  }
+
+  const now = Date.now();
+
+  if (now < start) return "scheduled";
+  if (now >= end) return "expired";
+
+  return "active";
+};
+
+const getFlashDealStatusLabel = (state) => {
+  switch (state) {
+    case "scheduled":
+      return "Scheduled";
+    case "active":
+      return "Active";
+    case "expired":
+      return "Expired";
+    case "incomplete":
+      return "Schedule incomplete";
+    default:
+      return "";
+  }
+};
+
+// ==========================================
 // PRODUCT TYPE MAPPING
 // ==========================================
 
@@ -196,13 +292,15 @@ const emptyProductForm = () => ({
   deletedImageIds: [],
   mrp: "",
   selling_price: "",
+  flash_deal_price: "",
+  flash_deal_start: "",
+  flash_deal_end: "",
   category: "Fashion",
   subcategory: "Men",
   stock: "",
   fabric_type: "",
   sizes: "",
   affiliate_marketing: "No",
-  product_url: "",
   affiliate_platform: "ZayloPe",
   commission_type: "Percentage",
   commission_value: "",
@@ -267,8 +365,10 @@ const normalizeProduct = (product) => ({
   stock: getStock(product),
   fabric_type:
     product.quality_fabric_type || product.fabric_type || "",
+  flash_deal_price: product.flash_deal_price ?? "",
+  flash_deal_start: product.flash_deal_start || "",
+  flash_deal_end: product.flash_deal_end || "",
   affiliate_marketing: product.affiliate_enabled ? "Yes" : "No",
-  product_url: product.product_url || "",
   affiliate_platform: product.affiliate_platform || "ZayloPe",
   commission_type: product.commission_type || "Percentage",
   commission_value: product.commission_value ?? "",
@@ -303,15 +403,18 @@ function buildProductFormData(form, productId) {
   const affiliateEnabled = form.affiliate_marketing === "Yes";
 
   data.append("affiliate_enabled", String(affiliateEnabled));
-  data.append(
-    "product_url",
-    affiliateEnabled ? form.product_url.trim() : ""
-  );
+
+  if (!productId || form.product_url !== undefined) {
+    data.append("product_url", (form.product_url || "").trim());
+  }
+
   data.append(
     "affiliate_platform",
     affiliateEnabled ? (form.affiliate_platform || "").trim() : ""
   );
+
   data.append("commission_type", form.commission_type || "Percentage");
+
   data.append(
     "commission_value",
     String(
@@ -327,6 +430,21 @@ function buildProductFormData(form, productId) {
   data.append("is_flash_deal", String(typeFlags.is_flash_deal));
   data.append("is_today_top_deal", String(typeFlags.is_today_top_deal));
   data.append("is_best_seller", String(typeFlags.is_best_seller));
+
+  // Flash Deal fields are separate from the normal selling price.
+  if (form.type === "Flash Deal") {
+    data.append("flash_deal_price", String(Number(form.flash_deal_price)));
+
+    data.append(
+      "flash_deal_start",
+      new Date(form.flash_deal_start).toISOString()
+    );
+
+    data.append(
+      "flash_deal_end",
+      new Date(form.flash_deal_end).toISOString()
+    );
+  }
 
   const imageUrls = (form.imageUrls || "")
     .split(/\r?\n|,/)
@@ -391,21 +509,46 @@ function validateProductForm(form, t) {
     return t("enterValidStockQuantity");
   }
 
+  // Flash Deal validation
+  if (form.type === "Flash Deal") {
+    const dealPrice = Number(form.flash_deal_price);
+
+    if (!Number.isFinite(dealPrice) || dealPrice <= 0) {
+      return "Please enter a valid Flash Deal price.";
+    }
+
+    if (dealPrice >= sellingPrice) {
+      return "Flash Deal price must be lower than the normal present price.";
+    }
+
+    if (!form.flash_deal_start) {
+      return "Please select Flash Deal start date and time.";
+    }
+
+    if (!form.flash_deal_end) {
+      return "Please select Flash Deal end date and time.";
+    }
+
+    const startDate = new Date(form.flash_deal_start);
+    const endDate = new Date(form.flash_deal_end);
+
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      Number.isNaN(endDate.getTime())
+    ) {
+      return "Please select valid Flash Deal dates and times.";
+    }
+
+    if (endDate.getTime() <= startDate.getTime()) {
+      return "Flash Deal end date and time must be after the start date and time.";
+    }
+
+    if (endDate.getTime() <= Date.now()) {
+      return "Flash Deal end date and time must be in the future.";
+    }
+  }
+
   if (form.affiliate_marketing === "Yes") {
-    if (!form.product_url.trim()) {
-      return t("enterAffiliateProductUrl");
-    }
-
-    try {
-      const parsedUrl = new URL(form.product_url);
-
-      if (!["http:", "https:"].includes(parsedUrl.protocol)) {
-        return t("affiliateUrlMustStartHttp");
-      }
-    } catch {
-      return t("enterValidAffiliateUrl");
-    }
-
     if (!form.affiliate_platform?.trim()) {
       return t("selectAffiliatePlatformError");
     }
@@ -575,6 +718,9 @@ function productToForm(product) {
     imageUrls: urlImages.join("\n"),
     mrp: String(getActualPrice(product) || ""),
     selling_price: String(getPrice(product) || ""),
+    flash_deal_price: String(product.flash_deal_price ?? ""),
+    flash_deal_start: getLocalDateTimeValue(product.flash_deal_start),
+    flash_deal_end: getLocalDateTimeValue(product.flash_deal_end),
     category: product.category || "Fashion",
     subcategory:
       product.subcategory ||
@@ -587,7 +733,6 @@ function productToForm(product) {
       ? product.sizes.join(", ")
       : product.sizes || "",
     affiliate_marketing: product.affiliate_enabled ? "Yes" : "No",
-    product_url: product.product_url || "",
     affiliate_platform: product.affiliate_platform || "ZayloPe",
     commission_type: product.commission_type || "Percentage",
     commission_value: product.commission_value ?? "",
@@ -650,6 +795,98 @@ function useProductFormHandlers(setForm, setError, t) {
     addImages,
     removeImage,
   };
+}
+
+// ==========================================
+// FLASH DEAL FORM FIELDS
+// ==========================================
+
+function FlashDealDateTimeField({ form, updateField }) {
+  if (form.type !== "Flash Deal") return null;
+
+  const state = getFlashDealStateFromForm(form);
+
+  return (
+    <div className="store-flash-deal-fields store-form-span-2">
+      <div className="store-flash-deal-heading">
+        <Clock size={20} />
+
+        <div>
+          <b>Flash Deal Schedule</b>
+          <small>
+            Set the special deal price and the exact time when the deal
+            starts and ends.
+          </small>
+        </div>
+      </div>
+
+      <label className="store-form-field">
+        <span>Flash Deal Price (₹) *</span>
+
+        <input
+          type="number"
+          name="flash_deal_price"
+          min="0.01"
+          step="0.01"
+          value={form.flash_deal_price || ""}
+          onChange={updateField}
+          placeholder="Enter Flash Deal price"
+          required
+        />
+
+        <small>
+          This price is separate from the normal present price.
+        </small>
+      </label>
+
+      <div className="store-flash-deal-date-grid">
+        <label className="store-form-field">
+          <span>Deal Start Date & Time *</span>
+
+          <input
+            type="datetime-local"
+            name="flash_deal_start"
+            value={form.flash_deal_start || ""}
+            onChange={updateField}
+            required
+          />
+        </label>
+
+        <label className="store-form-field">
+          <span>Deal End Date & Time *</span>
+
+          <input
+            type="datetime-local"
+            name="flash_deal_end"
+            value={form.flash_deal_end || ""}
+            min={form.flash_deal_start || undefined}
+            onChange={updateField}
+            required
+          />
+        </label>
+      </div>
+
+      <div className="store-flash-deal-preview">
+        <Clock size={14} />
+
+        <div>
+          <strong>{getFlashDealStatusLabel(state)}</strong>
+
+          {form.flash_deal_start && (
+            <small>
+              Starts: {formatFlashDealDateTime(form.flash_deal_start)}
+            </small>
+          )}
+
+          {form.flash_deal_end && (
+            <small>
+              Ends: {formatFlashDealDateTime(form.flash_deal_end)}
+            </small>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ==========================================
@@ -767,35 +1004,23 @@ function AffiliateMarketingFields({ form, setForm }) {
 
       {form.affiliate_marketing === "Yes" && (
         <>
-          <label className="store-form-field">
-            <span>{t("affiliateProductUrl")}</span>
-            <input
-              type="url"
-              name="product_url"
-              value={form.product_url || ""}
-              onChange={(event) =>
-                setForm((prev) => ({
-                  ...prev,
-                  product_url: event.target.value,
-                }))
-              }
-              placeholder={t("enterProductOrAffiliateLink")}
-            />
-            <small>{t("affiliateLinkHelp")}</small>
-          </label>
-
           <div className="store-form-field">
             <span>{t("affiliatePlatform")}</span>
 
             <select
               name="affiliate_platform"
               value={form.affiliate_platform || ""}
-              onChange={(event) =>
+              onChange={(event) => {
+                if (event.target.value === "__add_new_platform__") {
+                  setShowAddPlatform(true);
+                  return;
+                }
+
                 setForm((prev) => ({
                   ...prev,
                   affiliate_platform: event.target.value,
-                }))
-              }
+                }));
+              }}
             >
               <option value="">{t("selectAffiliatePlatform")}</option>
 
@@ -819,10 +1044,7 @@ function AffiliateMarketingFields({ form, setForm }) {
                   placeholder={t("enterNewPlatformName")}
                 />
 
-                <button
-                  type="button"
-                  onClick={handleAddPlatform}
-                >
+                <button type="button" onClick={handleAddPlatform}>
                   {t("addPlatform")}
                 </button>
 
@@ -991,6 +1213,11 @@ export function ProductDetailsForm({
               <ProductTypeOptions />
             </select>
           </label>
+
+          <FlashDealDateTimeField
+            form={form}
+            updateField={updateField}
+          />
 
           <label className="store-form-field">
             <span>{t("productName")} *</span>
@@ -1315,6 +1542,7 @@ export function AdminProductSubmissions({
         <div className="store-product-list">
           {products.map((product) => {
             const images = getImages(product);
+            const flashState = getFlashDealState(product);
 
             return (
               <article
@@ -1343,6 +1571,17 @@ export function AdminProductSubmissions({
                     {t("stock")}: {getStock(product)} ·{" "}
                     {t("imagesCount", { count: images.length })}
                   </small>
+
+                  {product.type === "Flash Deal" && (
+                    <small className="store-flash-deal-list-expiry">
+                      <Clock size={12} />
+                      {getFlashDealStatusLabel(flashState)}
+                      {product.flash_deal_start &&
+                        ` · Starts: ${formatFlashDealDateTime(product.flash_deal_start)}`}
+                      {product.flash_deal_end &&
+                        ` · Ends: ${formatFlashDealDateTime(product.flash_deal_end)}`}
+                    </small>
+                  )}
                 </div>
 
                 <span className="status-pill">
@@ -1370,6 +1609,8 @@ function AdminProductCard({
   const { t } = useTranslation();
   const discount = getDiscount(product);
   const images = getImages(product);
+  const flashDeal = product.type === "Flash Deal";
+  const flashState = getFlashDealState(product);
 
   return (
     <article className="admin-product-card">
@@ -1389,6 +1630,17 @@ function AdminProductCard({
         <span className="admin-product-type">
           {translateProductType(product.type, t)}
         </span>
+
+        {flashDeal && (
+          <span
+            className={`admin-flash-deal-expiry ${
+              flashState === "expired" ? "expired" : ""
+            }`}
+          >
+            <Clock size={12} />
+            {getFlashDealStatusLabel(flashState)}
+          </span>
+        )}
 
         {discount > 0 && (
           <span className="admin-product-discount">
@@ -1431,6 +1683,29 @@ function AdminProductCard({
             </del>
           )}
         </div>
+
+        {flashDeal && (
+          <div className="store-admin-flash-summary">
+            <small>
+              Flash Deal Price:{" "}
+              <strong>
+                ₹{Number(product.flash_deal_price || 0).toLocaleString("en-IN")}
+              </strong>
+            </small>
+
+            {product.flash_deal_start && (
+              <small>
+                Starts: {formatFlashDealDateTime(product.flash_deal_start)}
+              </small>
+            )}
+
+            {product.flash_deal_end && (
+              <small>
+                Ends: {formatFlashDealDateTime(product.flash_deal_end)}
+              </small>
+            )}
+          </div>
+        )}
 
         <div className="admin-product-meta">
           <span>
@@ -1602,6 +1877,11 @@ function EditProductModal({ product, onClose, onSave }) {
                 <ProductTypeOptions />
               </select>
             </label>
+
+            <FlashDealDateTimeField
+              form={form}
+              updateField={updateField}
+            />
 
             <label className="store-form-field">
               <span>{t("category")}</span>
@@ -2123,9 +2403,11 @@ export const CustomerProducts = () => {
       )}
     </section>
   );
-}
+};
 
-
+// ==========================================
+// EMPTY STATE
+// ==========================================
 
 export const EmptyState = ({ icon: Icon, title, detail }) => {
   return (
@@ -2138,6 +2420,10 @@ export const EmptyState = ({ icon: Icon, title, detail }) => {
     </div>
   );
 };
+
+// ==========================================
+// EDITABLE PROFILE
+// ==========================================
 
 export const EditableProfile = ({ user }) => {
   const [name, setName] = React.useState(user?.name || "");
@@ -2194,8 +2480,6 @@ export const EditableProfile = ({ user }) => {
     </div>
   );
 };
-
-
 
 export const CustomerProductsAdmin = () => {
   return <CustomerProducts />;

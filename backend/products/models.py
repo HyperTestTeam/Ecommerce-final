@@ -108,7 +108,12 @@ class Product(models.Model):
 
     affiliate_enabled = models.BooleanField(default=False)
 
-    product_url = models.URLField(blank=True)
+    product_url = models.URLField(
+        blank=True,
+        null=True,
+        default="",
+    )
+
 
     affiliate_platform = models.CharField(
         max_length=100,
@@ -218,6 +223,9 @@ class Product(models.Model):
     def clean(self):
 
         super().clean()
+
+        if self.product_url is None:
+            self.product_url = ""
 
         # Commission must not be negative
         if self.commission_value is not None:
