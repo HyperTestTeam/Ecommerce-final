@@ -1,8 +1,22 @@
 
-import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Link,
+  useNavigate,
+  useOutletContext,
+  useSearchParams,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { fetchProducts } from "../utils/store.js";
+import {
+  calculateDiscount,
+  getActualPrice,
+  getProductId,
+  getProductImages,
+  getProductName,
+  getProductPrice,
+  getProductStock,
+} from "../utils/productHelpers.js";
 import {
   ChevronLeft,
   ChevronRight,
@@ -24,60 +38,11 @@ const categories = [
 
 const PAGE_SIZE = 12;
 
-const getProductImages = (product) => {
-  const images = [];
-
-  if (product?.image && typeof product.image === "string") {
-    images.push(product.image);
-  }
-
-  if (Array.isArray(product?.images)) {
-    images.push(...product.images);
-  } else if (typeof product?.images === "string") {
-    images.push(...product.images.split(",").map((image) => image.trim()));
-  }
-
-  if (Array.isArray(product?.product_images)) {
-    product.product_images.forEach((item) => {
-      if (item?.image) images.push(item.image);
-    });
-  }
-
-  return [
-    ...new Set(
-      images.filter(
-        (image) => typeof image === "string" && image.trim() !== ""
-      )
-    ),
-  ];
-};
-
-const getProductPrice = (product) =>
-  Number(product?.selling_price ?? product?.present_price ?? 0);
-
-const getActualPrice = (product) =>
-  Number(product?.mrp ?? product?.actual_price ?? 0);
-
-const calculateDiscount = (price, oldPrice) => {
-  const current = Number(price);
-  const original = Number(oldPrice);
-
-  if (!original || original <= current) return 0;
-
-  return Math.round(((original - current) / original) * 100);
-};
-
-const getProductName = (product) =>
-  product?.product_name || product?.name || "Untitled Product";
-
 const getProductBrand = (product) =>
   product?.brand ||
   product?.quality_fabric_type ||
   product?.fabric_type ||
   "ZAYLO";
-
-const getProductStock = (product) =>
-  Number(product?.stock_quantity ?? product?.stock ?? 0);
 
 const getProductTag = (product, t) => {
   if (product?.is_flash_deal) return t("flashDealTag");
@@ -94,22 +59,34 @@ const normalizeProducts = (data) => {
   return [];
 };
 
-const ShopAll = () => {
+const ShopAll = ({ initialCategory = "All Categories" }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const outletContext = useOutletContext() || {};
+  const { addToCart } = outletContext;
+
+  const urlCategory = searchParams.get("category") || initialCategory;
+  const urlSearch = searchParams.get("search") || searchParams.get("q") || "";
+  const urlProduct = searchParams.get("product") || "";
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
-  const [selectedCategory, setSelectedCategory] =
-    useState("All Categories");
+  const selectedCategory = urlCategory || "All Categories";
 
   const [selectedBrand, setSelectedBrand] =
     useState("All brands");
 
   const [sortOrder, setSortOrder] = useState("featured");
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    if (urlProduct) {
+      navigate(`/product/${encodeURIComponent(urlProduct)}`, { replace: true });
+    }
+  }, [urlProduct, navigate]);
 
   useEffect(() => {
     let isMounted = true;
@@ -196,6 +173,23 @@ const ShopAll = () => {
       );
     }
 
+    if (urlSearch.trim()) {
+      const q = urlSearch.trim().toLowerCase();
+      result = result.filter((product) => {
+        const haystack = [
+          getProductName(product),
+          getProductBrand(product),
+          product?.category,
+          product?.subcategory,
+          product?.description,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(q);
+      });
+    }
+
     if (sortOrder === "low-high") {
       result.sort((a, b) => getProductPrice(a) - getProductPrice(b));
     } else if (sortOrder === "high-low") {
@@ -209,7 +203,7 @@ const ShopAll = () => {
     }
 
     return result;
-  }, [products, selectedCategory, selectedBrand, sortOrder]);
+  }, [products, selectedCategory, selectedBrand, urlSearch, sortOrder]);
 
   const totalPages = Math.max(
     1,
@@ -232,7 +226,15 @@ const ShopAll = () => {
   const resetPage = () => setCurrentPage(1);
 
   const handleCategoryChange = (category) => {
-    setSelectedCategory(category);
+    const nextParams = new URLSearchParams(searchParams);
+    if (category === "All Categories") {
+      nextParams.delete("category");
+      const query = nextParams.toString();
+      navigate(query ? `/shop?${query}` : "/shop", { replace: true });
+    } else {
+      nextParams.set("category", category);
+      setSearchParams(nextParams, { replace: true });
+    }
     resetPage();
   };
 
@@ -283,11 +285,16 @@ const ShopAll = () => {
       <div className="shop-all-header">
         <div className="header-text">
           <p className="eyebrow">
-            {t("theZayloEdit")} / {products.length} {t("products")}
+            {t("theZayloEdit")} / {filteredProducts.length} {t("products")}
           </p>
 
-          <h1>{t("shopAll")}</h1>
-
+          <h1>
+            {selectedCategory !== "All Categories"
+              ? t(categoryTranslationKeys[selectedCategory] || selectedCategory, {
+                  defaultValue: selectedCategory,
+                })
+              : t("shopAll")}
+          </h1>
         </div>
 
         <div className="header-controls">
@@ -375,9 +382,9 @@ const ShopAll = () => {
           <button
             className="clear-filters-btn"
             onClick={() => {
-              setSelectedCategory("All Categories");
               setSelectedBrand("All brands");
               setSortOrder("featured");
+              navigate("/shop", { replace: true });
               resetPage();
             }}
           >
@@ -414,17 +421,17 @@ const ShopAll = () => {
               const image = images[0];
               const soldOut = getProductStock(product) <= 0;
               const tag = getProductTag(product, t);
+              const productId = getProductId(product);
 
               return (
                 <article
                   className="product-card"
-                  key={
-                    product.product_id ||
-                    product.id ||
-                    `${name}-${index}`
-                  }
+                  key={productId || `${name}-${index}`}
                 >
-                  <div className="product-image-wrapper">
+                  <Link
+                    to={productId ? `/product/${encodeURIComponent(productId)}` : "/shop"}
+                    className="product-image-wrapper"
+                  >
                     {image ? (
                       <img
                         src={image}
@@ -454,7 +461,7 @@ const ShopAll = () => {
                         {t("soldOut")}
                       </span>
                     )}
-                  </div>
+                  </Link>
 
                   <div className="product-info">
                     <div className="brand-rating">
@@ -469,7 +476,11 @@ const ShopAll = () => {
                       )}
                     </div>
 
-                    <h3 className="product-name">{name}</h3>
+                    <Link
+                      to={productId ? `/product/${encodeURIComponent(productId)}` : "/shop"}
+                    >
+                      <h3 className="product-name">{name}</h3>
+                    </Link>
 
                     {product.description && (
                       <p className="shop-product-description">
@@ -494,6 +505,7 @@ const ShopAll = () => {
                         className="add-to-cart-btn"
                         type="button"
                         disabled={soldOut}
+                        onClick={() => addToCart?.(product)}
                         aria-label={`${t("addToCart")} ${name}`}
                         title={
                           soldOut
@@ -518,8 +530,9 @@ const ShopAll = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedCategory("All Categories");
                   setSelectedBrand("All brands");
+                  setSortOrder("featured");
+                  navigate("/shop", { replace: true });
                   resetPage();
                 }}
               >

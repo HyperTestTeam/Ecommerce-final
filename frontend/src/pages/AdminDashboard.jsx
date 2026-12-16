@@ -1,10 +1,14 @@
+
 import React, { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import "./AdminDashboard.css";
+
 
 import {
   ArrowRight,
   UserRound,
   ShieldCheck,
+  Megaphone,
   Boxes,
   Tags,
   Users,
@@ -26,10 +30,16 @@ import {
   Trash2,
   Send,
   Mail,
+  Image as ImageIcon,
+  MessageSquare,
   MessageSquareText,
+  Paperclip,
+  Truck,
 } from "lucide-react";
 
+import { API_BASE_URL, getAuthToken } from "../utils/api.js";
 import { fetchProducts } from "../utils/store.js";
+import AdminOrdersPanel from "./AdminOrdersPanel.jsx";
 
 import {
   Brand,
@@ -39,17 +49,12 @@ import {
   Stat,
 } from "./StoreComponents.jsx";
 
-const API_BASE_URL = "http://127.0.0.1:8000/api";
-
-const USERS_PER_PAGE = 10;
-const AFFILIATES_PER_PAGE = 10;
-const ENQUIRIES_PER_PAGE = 10;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 const getArray = (data) => {
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.results)) return data.results;
   if (Array.isArray(data?.users)) return data.users;
-  if (Array.isArray(data?.affiliates)) return data.affiliates;
   return [];
 };
 
@@ -97,6 +102,18 @@ const isSeller = (user) => {
   );
 };
 
+const isAffiliate = (user) => {
+  const role = getUserRole(user);
+
+  return (
+    role === "affiliate" ||
+    role === "affiliater" ||
+    role === "affiliate marketer" ||
+    user.is_affiliate === true ||
+    user.is_affiliater === true
+  );
+};
+
 const getCustomerName = (customer) =>
   customer.name ||
   customer.full_name ||
@@ -119,22 +136,22 @@ const readResponse = async (response) => {
   }
 };
 
-const formatUserDate = (dateValue) => {
-  if (!dateValue) return "N/A";
-
-  const date = new Date(dateValue);
-
-  if (Number.isNaN(date.getTime())) return "N/A";
-
-  return date.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-};
-
 function AdminDashboard({ user, onLogout }) {
-  const [active, setActive] = useState("Dashboard");
+  const navigate = useNavigate();
+
+  const location = useLocation();
+
+  const [active, setActive] = useState(
+    location.state?.activeSection || "Dashboard"
+  );
+
+  useEffect(() => {
+    if (location.state?.activeSection) {
+      setActive(location.state.activeSection);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
+
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const [productsList, setProductsList] = useState([]);
@@ -146,27 +163,11 @@ function AdminDashboard({ user, onLogout }) {
   const [productsError, setProductsError] = useState("");
   const [usersError, setUsersError] = useState("");
 
-  // AFFILIATER STATE
-
-  const [affiliatesList, setAffiliatesList] = useState([]);
-  const [affiliatesLoading, setAffiliatesLoading] = useState(true);
-  const [affiliatesError, setAffiliatesError] = useState("");
-  const [affiliatesMessage, setAffiliatesMessage] = useState("");
-  const [syncingAffiliates, setSyncingAffiliates] = useState(false);
-  const [affiliatesSearch, setAffiliatesSearch] = useState("");
-  const [affiliatesPage, setAffiliatesPage] = useState(1);
-
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchNotice, setSearchNotice] = useState("");
 
-  // USERS SEARCH AND PAGINATION
-
-  const [usersSearch, setUsersSearch] = useState("");
-  const [usersPage, setUsersPage] = useState(1);
-
-  // NOTIFICATION STATE
-
+  // NOTIFICATIONS
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationFilter, setNotificationFilter] = useState("all");
@@ -174,50 +175,46 @@ function AdminDashboard({ user, onLogout }) {
   const [notificationError, setNotificationError] = useState("");
   const [notificationMessage, setNotificationMessage] = useState("");
 
+  // ANNOUNCEMENT
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementText, setAnnouncementText] = useState("");
   const [announcementRecipient, setAnnouncementRecipient] = useState("all");
+  const [announcementImage, setAnnouncementImage] = useState(null);
   const [sendingAnnouncement, setSendingAnnouncement] = useState(false);
 
-  // CUSTOMER ENQUIRIES STATE
+  // SUCCESS POPUP
+  const [successPopup, setSuccessPopup] = useState("");
 
-  const [customerEnquiries, setCustomerEnquiries] = useState([]);
-  const [enquiriesLoading, setEnquiriesLoading] = useState(false);
-  const [enquiriesError, setEnquiriesError] = useState("");
-  const [enquiriesMessage, setEnquiriesMessage] = useState("");
-
-  const [enquirySearch, setEnquirySearch] = useState("");
-  const [enquiryStatusFilter, setEnquiryStatusFilter] = useState("all");
-  const [enquiryUpdating, setEnquiryUpdating] = useState(null);
-  const [enquiryReplies, setEnquiryReplies] = useState({});
-
-  // CUSTOMER ENQUIRIES PAGINATION AND MESSAGE DROPDOWN
-
-  const [enquiriesPage, setEnquiriesPage] = useState(1);
-  const [expandedMessageId, setExpandedMessageId] = useState(null);
+  // PRIVATE IMAGE CHAT
+  const [selectedChatUser, setSelectedChatUser] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const [chatText, setChatText] = useState("");
+  const [chatImage, setChatImage] = useState(null);
 
   const adminUser = {
     name: user?.name || user?.full_name || "Administrator",
     email: user?.email || "admin@zaylo.com",
   };
 
-  // SIDEBAR NAVIGATION
-
   const nav = [
     { name: "Dashboard", icon: LayoutDashboard },
     { name: "Product Details", icon: Plus },
     { name: "Products", icon: Boxes },
+    { name: "Orders & Shipments", icon: Truck },
     { name: "Requests", icon: ClipboardList },
-    { name: "Customer Enquiries", icon: MessageSquareText },
     { name: "Categories", icon: Tags },
     { name: "Total Users", icon: Users },
-    { name: "Affiliaters", icon: Handshake },
+    { name: "Customer Enquiries", icon: MessageSquareText },
+    { name: "Image Chat", icon: MessageSquare },
     { name: "Notifications", icon: Bell },
     { name: "Profile", icon: UserRound },
   ];
 
   const getAuthHeaders = () => {
-    const token = sessionStorage.getItem("zaylo_access_token");
+    const token = getAuthToken();
 
     if (!token) {
       throw new Error("Access token missing. Please login again.");
@@ -229,8 +226,19 @@ function AdminDashboard({ user, onLogout }) {
     };
   };
 
-  // LOAD PRODUCTS
+  // CUSTOMER ENQUIRIES
+  const [customerEnquiries, setCustomerEnquiries] = useState([]);
+  const [enquiriesLoading, setEnquiriesLoading] = useState(false);
+  const [enquiriesError, setEnquiriesError] = useState("");
+  const [enquiriesMessage, setEnquiriesMessage] = useState("");
+  const [enquirySearch, setEnquirySearch] = useState("");
+  const [enquiryStatusFilter, setEnquiryStatusFilter] = useState("all");
+  const [enquiryUpdating, setEnquiryUpdating] = useState(null);
+  const [enquiryReplies, setEnquiryReplies] = useState({});
+  const [enquiriesPage, setEnquiriesPage] = useState(1);
+  const [expandedMessageId, setExpandedMessageId] = useState(null);
 
+  // LOAD PRODUCTS
   const loadProducts = async () => {
     setProductsLoading(true);
     setProductsError("");
@@ -247,8 +255,7 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // LOAD REGISTERED USERS
-
+  // LOAD USERS
   const loadUsers = async () => {
     setUsersLoading(true);
     setUsersError("");
@@ -267,8 +274,7 @@ function AdminDashboard({ user, onLogout }) {
         );
       }
 
-      setUsersList(getArray(result));
-      setUsersPage(1);
+      setUsersList(Array.isArray(result.users) ? result.users : []);
     } catch (error) {
       console.error("Users API Error:", error);
       setUsersError(error.message || "Unable to load users.");
@@ -278,84 +284,7 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // LOAD AFFILIATERS FROM SEPARATE DJANGO APP
-
-  const loadAffiliates = async () => {
-    setAffiliatesLoading(true);
-    setAffiliatesError("");
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/affiliaters/`, {
-        method: "GET",
-        headers: getAuthHeaders(),
-      });
-
-      const result = await readResponse(response);
-
-      if (!response.ok) {
-        throw new Error(
-          getErrorMessage(
-            result,
-            `Affiliaters API failed: ${response.status}`
-          )
-        );
-      }
-
-      setAffiliatesList(getArray(result));
-      setAffiliatesPage(1);
-    } catch (error) {
-      console.error("Affiliaters API Error:", error);
-      setAffiliatesError(
-        error.message || "Unable to load affiliate registrations."
-      );
-      setAffiliatesList([]);
-    } finally {
-      setAffiliatesLoading(false);
-    }
-  };
-
-  // SYNC AFFILIATERS FROM SOURCE APPLICATION
-
-  const syncAffiliates = async () => {
-    setSyncingAffiliates(true);
-    setAffiliatesError("");
-    setAffiliatesMessage("");
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/affiliaters/sync/`, {
-        method: "POST",
-        headers: {
-          ...getAuthHeaders(),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({}),
-      });
-
-      const result = await readResponse(response);
-
-      if (!response.ok) {
-        throw new Error(
-          getErrorMessage(result, "Unable to sync affiliate registrations.")
-        );
-      }
-
-      setAffiliatesMessage(
-        result.message || "Affiliate registrations synced successfully."
-      );
-
-      await loadAffiliates();
-    } catch (error) {
-      console.error("Affiliaters Sync Error:", error);
-      setAffiliatesError(
-        error.message || "Unable to sync affiliate registrations."
-      );
-    } finally {
-      setSyncingAffiliates(false);
-    }
-  };
-
-  // LOAD ADMIN NOTIFICATIONS
-
+  // LOAD NOTIFICATIONS
   const loadNotifications = async (filter = "all") => {
     setNotificationLoading(true);
     setNotificationError("");
@@ -383,6 +312,7 @@ function AdminDashboard({ user, onLogout }) {
       setNotifications(
         Array.isArray(result.notifications) ? result.notifications : []
       );
+
       setUnreadCount(Number(result.unread_count || 0));
     } catch (error) {
       console.error("Notifications API Error:", error);
@@ -392,154 +322,7 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // LOAD CUSTOMER ENQUIRIES
-
-  const loadCustomerEnquiries = async () => {
-    setEnquiriesLoading(true);
-    setEnquiriesError("");
-
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/users/admin/enquiries/`,
-        {
-          method: "GET",
-          headers: getAuthHeaders(),
-        }
-      );
-
-      const result = await readResponse(response);
-
-      if (!response.ok) {
-        throw new Error(
-          getErrorMessage(result, "Unable to load customer enquiries.")
-        );
-      }
-
-      const enquiryList = Array.isArray(result.enquiries)
-        ? result.enquiries
-        : [];
-
-      setCustomerEnquiries(enquiryList);
-
-      setEnquiryReplies((previous) => {
-        const updatedReplies = { ...previous };
-
-        enquiryList.forEach((enquiry) => {
-          if (updatedReplies[enquiry.id] === undefined) {
-            updatedReplies[enquiry.id] = enquiry.admin_reply || "";
-          }
-        });
-
-        return updatedReplies;
-      });
-    } catch (error) {
-      console.error("Customer Enquiries API Error:", error);
-      setEnquiriesError(error.message || "Unable to load enquiries.");
-    } finally {
-      setEnquiriesLoading(false);
-    }
-  };
-
-  // UPDATE CUSTOMER ENQUIRY
-
-  const updateCustomerEnquiry = async (enquiryId, updates) => {
-    setEnquiryUpdating(enquiryId);
-    setEnquiriesError("");
-    setEnquiriesMessage("");
-
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/users/admin/enquiries/${enquiryId}/`,
-        {
-          method: "PATCH",
-          headers: {
-            ...getAuthHeaders(),
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(updates),
-        }
-      );
-
-      const result = await readResponse(response);
-
-      if (!response.ok) {
-        throw new Error(
-          getErrorMessage(result, "Unable to update enquiry.")
-        );
-      }
-
-      setEnquiriesMessage("Customer enquiry updated successfully.");
-
-      await loadCustomerEnquiries();
-    } catch (error) {
-      console.error("Update Enquiry Error:", error);
-      setEnquiriesError(error.message || "Unable to update enquiry.");
-    } finally {
-      setEnquiryUpdating(null);
-    }
-  };
-
-  // FILTER CUSTOMER ENQUIRIES
-
-  const filteredCustomerEnquiries = useMemo(() => {
-    const query = normalizeSearch(enquirySearch);
-
-    return customerEnquiries.filter((enquiry) => {
-      const matchesStatus =
-        enquiryStatusFilter === "all" ||
-        enquiry.status === enquiryStatusFilter;
-
-      const searchableText = [
-        enquiry.customer_name,
-        enquiry.customer_email,
-        enquiry.enquiry_type,
-        enquiry.subject,
-        enquiry.message,
-        enquiry.status,
-      ]
-        .filter(Boolean)
-        .join(" ");
-
-      const matchesQuery =
-        !query || matchesSearch(searchableText, query);
-
-      return matchesStatus && matchesQuery;
-    });
-  }, [customerEnquiries, enquirySearch, enquiryStatusFilter]);
-
-  // CUSTOMER ENQUIRIES PAGINATION
-
-  const totalEnquiryPages = Math.ceil(
-    filteredCustomerEnquiries.length / ENQUIRIES_PER_PAGE
-  );
-
-  const currentEnquiriesPage = Math.min(
-    enquiriesPage,
-    Math.max(totalEnquiryPages, 1)
-  );
-
-  const paginatedCustomerEnquiries = useMemo(() => {
-    const startIndex =
-      (currentEnquiriesPage - 1) * ENQUIRIES_PER_PAGE;
-
-    return filteredCustomerEnquiries.slice(
-      startIndex,
-      startIndex + ENQUIRIES_PER_PAGE
-    );
-  }, [filteredCustomerEnquiries, currentEnquiriesPage]);
-
-  const firstEnquiryIndex =
-    filteredCustomerEnquiries.length === 0
-      ? 0
-      : (currentEnquiriesPage - 1) * ENQUIRIES_PER_PAGE + 1;
-
-  const lastEnquiryIndex = Math.min(
-    currentEnquiriesPage * ENQUIRIES_PER_PAGE,
-    filteredCustomerEnquiries.length
-  );
-
-  // MARK NOTIFICATION READ / UNREAD
-
+  // UPDATE NOTIFICATION READ STATUS
   const updateNotification = async (notificationId, isRead) => {
     setNotificationError("");
     setNotificationMessage("");
@@ -566,14 +349,16 @@ function AdminDashboard({ user, onLogout }) {
       }
 
       await loadNotifications(notificationFilter);
+      setNotificationMessage("Notification updated successfully.");
     } catch (error) {
       console.error("Update Notification Error:", error);
-      setNotificationError(error.message || "Unable to update notification.");
+      setNotificationError(
+        error.message || "Unable to update notification."
+      );
     }
   };
 
   // DELETE NOTIFICATION
-
   const deleteNotification = async (notificationId) => {
     setNotificationError("");
     setNotificationMessage("");
@@ -596,15 +381,41 @@ function AdminDashboard({ user, onLogout }) {
       }
 
       await loadNotifications(notificationFilter);
-      setNotificationMessage("Notification deleted.");
+      setNotificationMessage("Notification deleted successfully.");
     } catch (error) {
       console.error("Delete Notification Error:", error);
       setNotificationError(error.message || "Unable to delete notification.");
     }
   };
 
-  // SEND ANNOUNCEMENT TO CUSTOMERS
+  // SELECT ANNOUNCEMENT IMAGE
+  const handleAnnouncementImage = (event) => {
+    const file = event.target.files?.[0];
 
+    if (!file) {
+      setAnnouncementImage(null);
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      setNotificationError("Please select a valid image.");
+      event.target.value = "";
+      setAnnouncementImage(null);
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      setNotificationError("Image must be smaller than 5 MB.");
+      event.target.value = "";
+      setAnnouncementImage(null);
+      return;
+    }
+
+    setNotificationError("");
+    setAnnouncementImage(file);
+  };
+
+  // SEND ANNOUNCEMENT WITH IMAGE
   const sendAnnouncement = async (event) => {
     event.preventDefault();
 
@@ -619,23 +430,54 @@ function AdminDashboard({ user, onLogout }) {
     setSendingAnnouncement(true);
     setNotificationError("");
     setNotificationMessage("");
+    setSuccessPopup("");
 
     try {
-      const payload = { title, message };
+      const formData = new FormData();
+      formData.append("title", title);
+      formData.append("message", message);
 
-      if (announcementRecipient !== "all") {
-        payload.recipient_ids = [Number(announcementRecipient)];
+      if (
+        announcementRecipient === "customers" ||
+        announcementRecipient === "affiliates"
+      ) {
+        const selectedUsers =
+          announcementRecipient === "customers"
+            ? customersList
+            : affiliatesList.filter(
+                (affiliate) =>
+                  !affiliate.is_staff &&
+                  !affiliate.is_superuser &&
+                  affiliate.is_active !== false
+              );
+
+        if (selectedUsers.length === 0) {
+          setNotificationError(
+            announcementRecipient === "customers"
+              ? "No active customers found."
+              : "No active affiliates found."
+          );
+          setSendingAnnouncement(false);
+          return;
+        }
+
+        selectedUsers.forEach((selectedUser) => {
+          formData.append("recipient_ids", selectedUser.id);
+        });
+      } else if (announcementRecipient !== "all") {
+        formData.append("recipient_ids", announcementRecipient);
+      }
+
+      if (announcementImage) {
+        formData.append("image", announcementImage);
       }
 
       const response = await fetch(
         `${API_BASE_URL}/users/notifications/send/`,
         {
           method: "POST",
-          headers: {
-            ...getAuthHeaders(),
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
+          headers: getAuthHeaders(),
+          body: formData,
         }
       );
 
@@ -647,12 +489,19 @@ function AdminDashboard({ user, onLogout }) {
         );
       }
 
+      const recipientCount =
+        result.recipients_count ?? result.sent_count ?? 0;
+
       setAnnouncementTitle("");
       setAnnouncementText("");
       setAnnouncementRecipient("all");
+      setAnnouncementImage(null);
 
-      setNotificationMessage(
-        `Announcement sent successfully to ${result.recipients_count ?? "the selected"} customer(s).`
+      const imageInput = document.getElementById("announcement-image");
+      if (imageInput) imageInput.value = "";
+
+      setSuccessPopup(
+        `Announcement sent successfully to ${recipientCount} user(s)!`
       );
 
       await loadNotifications(notificationFilter);
@@ -664,12 +513,242 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // INITIAL DATA LOAD
+// LOAD CUSTOMER ENQUIRIES
+const loadCustomerEnquiries = async () => {
+  setEnquiriesLoading(true);
+  setEnquiriesError("");
 
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/users/admin/enquiries/`,
+      {
+        method: "GET",
+        headers: getAuthHeaders(),
+      }
+    );
+
+    const result = await readResponse(response);
+
+    if (!response.ok) {
+      throw new Error(
+        getErrorMessage(result, "Unable to load customer enquiries.")
+      );
+    }
+
+    const enquiryList = Array.isArray(result)
+      ? result
+      : result.enquiries || result.results || [];
+
+    setCustomerEnquiries(enquiryList);
+
+    setEnquiryReplies(
+      Object.fromEntries(
+        enquiryList.map((item) => [
+          item.id,
+          item.admin_reply || "",
+        ])
+      )
+    );
+  } catch (error) {
+    console.error("Customer Enquiries Error:", error);
+    setEnquiriesError(
+      error.message || "Unable to load customer enquiries."
+    );
+  } finally {
+    setEnquiriesLoading(false);
+  }
+};
+
+// UPDATE CUSTOMER ENQUIRY
+
+const updateCustomerEnquiry = async (enquiryId, updates) => {
+  setEnquiryUpdating(enquiryId);
+  setEnquiriesError("");
+  setEnquiriesMessage("");
+
+  try {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new Error("Please login again.");
+    }
+
+    const response = await fetch(
+      `${API_BASE_URL}/users/admin/enquiries/${enquiryId}/`,
+      {
+        method: "PATCH",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(updates),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.error || result.detail || "Unable to update enquiry."
+      );
+    }
+
+    if (updates.admin_reply !== undefined) {
+      if (result.notification_created) {
+        setEnquiriesMessage(
+          "Reply saved successfully! Customer notification created."
+        );
+      } else {
+        setEnquiriesMessage(
+          "Reply saved, but no new notification was created."
+        );
+      }
+    } else {
+      setEnquiriesMessage("Enquiry status updated successfully.");
+    }
+
+    await loadCustomerEnquiries();
+
+  } catch (error) {
+    console.error("Customer Enquiry Update:", error);
+    setEnquiriesError(error.message);
+  } finally {
+    setEnquiryUpdating(null);
+  }
+};
+
+  // LOAD CHAT MESSAGES
+  const loadChatMessages = async (userId, showLoader = true) => {
+    if (!userId) return;
+
+    if (showLoader) setChatLoading(true);
+    setChatError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/users/chat/${userId}/`,
+        {
+          method: "GET",
+          headers: getAuthHeaders(),
+        }
+      );
+
+      const result = await readResponse(response);
+
+      if (!response.ok) {
+        throw new Error(
+          getErrorMessage(result, "Unable to load chat messages.")
+        );
+      }
+
+      setChatMessages(Array.isArray(result) ? result : result.messages || []);
+    } catch (error) {
+      console.error("Chat Loading Error:", error);
+      setChatError(error.message || "Unable to load messages.");
+    } finally {
+      if (showLoader) setChatLoading(false);
+    }
+  };
+
+  // OPEN A USER CONVERSATION
+  const openChat = async (customer) => {
+    setSelectedChatUser(customer);
+    setChatMessages([]);
+    setChatText("");
+    setChatImage(null);
+    setChatError("");
+
+    await loadChatMessages(customer.id);
+  };
+
+  // SELECT CHAT IMAGE
+  const handleChatImage = (event) => {
+    const file = event.target.files?.[0];
+
+    if (!file) {
+      setChatImage(null);
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      setChatError("Please select a valid image.");
+      event.target.value = "";
+      setChatImage(null);
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      setChatError("Image must be smaller than 5 MB.");
+      event.target.value = "";
+      setChatImage(null);
+      return;
+    }
+
+    setChatError("");
+    setChatImage(file);
+  };
+
+  // SEND CHAT MESSAGE OR IMAGE
+  const sendChatMessage = async (event) => {
+    event.preventDefault();
+
+    if (!selectedChatUser) return;
+
+    const message = chatText.trim();
+
+    if (!message && !chatImage) {
+      setChatError("Please type a message or select an image.");
+      return;
+    }
+
+    setChatSending(true);
+    setChatError("");
+
+    try {
+      const formData = new FormData();
+      formData.append("message", message);
+
+      if (chatImage) {
+        formData.append("image", chatImage);
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/users/chat/${selectedChatUser.id}/`,
+        {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: formData,
+        }
+      );
+
+      const result = await readResponse(response);
+
+      if (!response.ok) {
+        throw new Error(
+          getErrorMessage(result, "Unable to send message.")
+        );
+      }
+
+      setChatText("");
+      setChatImage(null);
+
+      const imageInput = document.getElementById("admin-chat-image");
+      if (imageInput) imageInput.value = "";
+
+      await loadChatMessages(selectedChatUser.id, false);
+    } catch (error) {
+      console.error("Send Chat Message Error:", error);
+      setChatError(error.message || "Unable to send message.");
+    } finally {
+      setChatSending(false);
+    }
+  };
+
+  // INITIAL LOAD
   useEffect(() => {
     loadProducts();
     loadUsers();
-    loadAffiliates();
     loadNotifications("all");
   }, []);
 
@@ -680,13 +759,26 @@ function AdminDashboard({ user, onLogout }) {
   }, [active, notificationFilter]);
 
   useEffect(() => {
-    if (active === "Customer Enquiries") {
+    if (
+      active === "Customer Enquiries" ||
+      active === "Customer Enquiry"
+    ) {
       loadCustomerEnquiries();
     }
   }, [active]);
 
-  // CATEGORIES
+  // REFRESH OPEN CHAT
+  useEffect(() => {
+    if (active !== "Image Chat" || !selectedChatUser) return;
 
+    const interval = window.setInterval(() => {
+      loadChatMessages(selectedChatUser.id, false);
+    }, 5000);
+
+    return () => window.clearInterval(interval);
+  }, [active, selectedChatUser]);
+
+  // CATEGORIES
   const categoriesList = useMemo(() => {
     const categories = productsList
       .map((product) => product.category)
@@ -697,7 +789,6 @@ function AdminDashboard({ user, onLogout }) {
   }, [productsList]);
 
   // DASHBOARD DATA
-
   const outOfStockProducts = useMemo(
     () => productsList.filter(isProductOutOfStock),
     [productsList]
@@ -705,6 +796,24 @@ function AdminDashboard({ user, onLogout }) {
 
   const sellersList = useMemo(
     () => usersList.filter(isSeller),
+    [usersList]
+  );
+
+  const affiliatesList = useMemo(
+    () => usersList.filter(isAffiliate),
+    [usersList]
+  );
+
+  const customersList = useMemo(
+    () =>
+      usersList.filter(
+        (customer) =>
+          !customer.is_staff &&
+          !customer.is_superuser &&
+          customer.is_active !== false &&
+          !isAffiliate(customer) &&
+          !isSeller(customer)
+      ),
     [usersList]
   );
 
@@ -719,136 +828,6 @@ function AdminDashboard({ user, onLogout }) {
     [productsList]
   );
 
-  // FILTERED AFFILIATERS
-
-  const filteredAffiliates = useMemo(() => {
-    const query = normalizeSearch(affiliatesSearch);
-
-    if (!query) return affiliatesList;
-
-    return affiliatesList.filter((affiliate) =>
-      matchesSearch(
-        [
-          affiliate.full_name,
-          affiliate.name,
-          affiliate.email,
-          affiliate.mobile_number,
-          affiliate.phone,
-          affiliate.phone_number,
-          affiliate.gender,
-          affiliate.source_applicant_id,
-          affiliate.id,
-        ]
-          .filter(Boolean)
-          .join(" "),
-        query
-      )
-    );
-  }, [affiliatesList, affiliatesSearch]);
-
-  // AFFILIATERS PAGINATION
-
-  const totalAffiliatePages = Math.ceil(
-    filteredAffiliates.length / AFFILIATES_PER_PAGE
-  );
-
-  const currentAffiliatePage = Math.min(
-    affiliatesPage,
-    Math.max(totalAffiliatePages, 1)
-  );
-
-  const paginatedAffiliates = useMemo(() => {
-    const startIndex =
-      (currentAffiliatePage - 1) * AFFILIATES_PER_PAGE;
-
-    return filteredAffiliates.slice(
-      startIndex,
-      startIndex + AFFILIATES_PER_PAGE
-    );
-  }, [filteredAffiliates, currentAffiliatePage]);
-
-  const firstAffiliateIndex =
-    filteredAffiliates.length === 0
-      ? 0
-      : (currentAffiliatePage - 1) * AFFILIATES_PER_PAGE + 1;
-
-  const lastAffiliateIndex = Math.min(
-    currentAffiliatePage * AFFILIATES_PER_PAGE,
-    filteredAffiliates.length
-  );
-
-  const verifiedAffiliateEmails = affiliatesList.filter(
-    (affiliate) => affiliate.email_verified === true
-  ).length;
-
-  const verifiedAffiliateMobiles = affiliatesList.filter(
-    (affiliate) => affiliate.mobile_verified === true
-  ).length;
-
-  // FILTERED USERS
-
-  const filteredUsers = useMemo(() => {
-    const query = normalizeSearch(usersSearch);
-
-    if (!query) return usersList;
-
-    return usersList.filter((customer) => {
-      const searchableText = [
-        getCustomerName(customer),
-        customer.email,
-        customer.username,
-        customer.phone,
-        customer.phone_number,
-        customer.mobile,
-        customer.mobile_number,
-        getUserRole(customer),
-        customer.id,
-      ]
-        .filter(Boolean)
-        .join(" ");
-
-      return matchesSearch(searchableText, query);
-    });
-  }, [usersList, usersSearch]);
-
-  // USERS PAGINATION
-
-  const totalUsersPages = Math.ceil(
-    filteredUsers.length / USERS_PER_PAGE
-  );
-
-  const currentUsersPage = Math.min(
-    usersPage,
-    Math.max(totalUsersPages, 1)
-  );
-
-  const paginatedUsers = useMemo(() => {
-    const startIndex = (currentUsersPage - 1) * USERS_PER_PAGE;
-
-    return filteredUsers.slice(
-      startIndex,
-      startIndex + USERS_PER_PAGE
-    );
-  }, [filteredUsers, currentUsersPage]);
-
-  const firstUserIndex =
-    filteredUsers.length === 0
-      ? 0
-      : (currentUsersPage - 1) * USERS_PER_PAGE + 1;
-
-  const lastUserIndex = Math.min(
-    currentUsersPage * USERS_PER_PAGE,
-    filteredUsers.length
-  );
-
-  const activeUsersCount = usersList.filter(
-    (customer) => customer.is_active !== false
-  ).length;
-
-  const inactiveUsersCount = usersList.filter(
-    (customer) => customer.is_active === false
-  ).length;
-
   const closeMobileMenu = (name) => {
     setActive(name);
     setMobileOpen(false);
@@ -858,13 +837,8 @@ function AdminDashboard({ user, onLogout }) {
     await Promise.all([
       loadProducts(),
       loadUsers(),
-      loadAffiliates(),
       loadNotifications("all"),
     ]);
-
-    if (active === "Customer Enquiries") {
-      await loadCustomerEnquiries();
-    }
   };
 
   const handleProductSubmitted = async () => {
@@ -872,8 +846,7 @@ function AdminDashboard({ user, onLogout }) {
     setActive("Products");
   };
 
-  // ADMIN NAVBAR SEARCH
-
+  // ADMIN SEARCH
   const searchResults = useMemo(() => {
     const query = normalizeSearch(searchQuery);
 
@@ -938,11 +911,24 @@ function AdminDashboard({ user, onLogout }) {
       "Dashboard",
       LayoutDashboard,
       [
-        "admin", "overview", "total products", "categories",
-        "total users", "registered accounts", "out of stock",
-        "sellers", "affiliates", "recent products", "store activity",
-        "store health", "refresh dashboard", "sales", "revenue",
-        "pending requests", "inventory status", "quick actions",
+        "admin",
+        "overview",
+        "total products",
+        "categories",
+        "total users",
+        "registered accounts",
+        "out of stock",
+        "sellers",
+        "affiliates",
+        "recent products",
+        "store activity",
+        "store health",
+        "refresh dashboard",
+        "sales",
+        "revenue",
+        "pending requests",
+        "inventory status",
+        "quick actions",
       ]
     );
 
@@ -952,11 +938,22 @@ function AdminDashboard({ user, onLogout }) {
       "Product Details",
       Plus,
       [
-        "add product", "create product", "new product",
-        "product name", "selling price", "description", "brand",
-        "product image", "upload image", "stock quantity",
-        "availability", "product category", "subcategory",
-        "product specifications", "save product", "submit product",
+        "add product",
+        "create product",
+        "new product",
+        "product name",
+        "selling price",
+        "description",
+        "brand",
+        "product image",
+        "upload image",
+        "stock quantity",
+        "availability",
+        "product category",
+        "subcategory",
+        "product specifications",
+        "save product",
+        "submit product",
       ]
     );
 
@@ -966,9 +963,14 @@ function AdminDashboard({ user, onLogout }) {
       "Products",
       Boxes,
       [
-        "all products", "product list", "manage products",
-        "edit product", "delete product", "update product",
-        "inventory", "customer products",
+        "all products",
+        "product list",
+        "manage products",
+        "edit product",
+        "delete product",
+        "update product",
+        "inventory",
+        "customer products",
       ]
     );
 
@@ -978,22 +980,12 @@ function AdminDashboard({ user, onLogout }) {
       "Requests",
       ClipboardList,
       [
-        "product activity", "product requests", "submissions",
-        "product submissions", "pending requests", "approval",
-      ]
-    );
-
-    addResult(
-      "Customer Enquiries",
-      "View customer questions and support requests",
-      "Customer Enquiries",
-      MessageSquareText,
-      [
-        "customer enquiries", "customer enquiry",
-        "customer messages", "help center", "contact form",
-        "support requests", "customer support", "general enquiry",
-        "order related", "payment issue", "return refund",
-        "delivery issue",
+        "product activity",
+        "product requests",
+        "submissions",
+        "product submissions",
+        "pending requests",
+        "approval",
       ]
     );
 
@@ -1003,31 +995,74 @@ function AdminDashboard({ user, onLogout }) {
       "Categories",
       Tags,
       [
-        "all categories", "store categories", "product categories",
-        "category list", "category management", "browse categories",
+        "all categories",
+        "store categories",
+        "product categories",
+        "category list",
+        "category management",
+        "browse categories",
       ]
     );
 
     addResult(
       "Affiliaters",
       "View registered affiliate accounts",
-      "Affiliaters",
+      "Total Users",
       Handshake,
       [
-        "affiliater", "affiliaters", "affiliate", "affiliates",
-        "affiliate users", "affiliate accounts", "affiliate marketers",
+        "affiliater",
+        "affiliaters",
+        "affiliate",
+        "affiliates",
+        "affiliate users",
+        "affiliate accounts",
+        "affiliate marketers",
       ]
     );
 
     addResult(
       "Notifications",
-      "View alerts and send announcements to customers",
+      "View alerts and send announcements to users",
       "Notifications",
       Bell,
       [
-        "notification", "notifications", "alerts", "unread",
-        "read", "announcements", "send announcement",
-        "customer message", "registration alert",
+        "notification",
+        "notifications",
+        "alerts",
+        "unread",
+        "read",
+        "announcements",
+        "send announcement",
+        "customer message",
+        "registration alert",
+        "announcement history",
+        "sent announcements",
+      ]
+    );
+
+    addResult(
+      "Image Chat",
+      "Send and receive private messages and images",
+      "Image Chat",
+      MessageSquare,
+      ["chat", "messages", "private chat", "send image", "receive image"]
+    );
+
+    addResult(
+      "Customer Enquiries",
+      "View customer messages and respond to enquiries",
+      "Customer Enquiries",
+      MessageSquareText,
+      [
+        "customer enquiry",
+        "customer enquiries",
+        "customer message",
+        "help",
+        "support",
+        "admin reply",
+        "save reply",
+        "pending enquiries",
+        "resolved enquiries",
       ]
     );
 
@@ -1037,8 +1072,12 @@ function AdminDashboard({ user, onLogout }) {
       "Profile",
       UserRound,
       [
-        "administrator profile", "admin profile", "admin name",
-        "admin email", "access level", "account details",
+        "administrator profile",
+        "admin profile",
+        "admin name",
+        "admin email",
+        "access level",
+        "account details",
         "personal details",
       ]
     );
@@ -1081,47 +1120,6 @@ function AdminDashboard({ user, onLogout }) {
           value: "Total Users",
           icon: Users,
           userId: customer.id,
-        });
-      }
-    });
-
-    // SEARCH INDIVIDUAL AFFILIATERS
-
-    affiliatesList.forEach((affiliate) => {
-      const affiliateName =
-        affiliate.full_name || affiliate.name || "Affiliate";
-
-      const email = affiliate.email || "";
-      const phone =
-        affiliate.mobile_number ||
-        affiliate.phone ||
-        affiliate.phone_number ||
-        "";
-
-      const searchableText = [
-        affiliateName,
-        email,
-        phone,
-        affiliate.gender,
-        affiliate.source_applicant_id,
-        affiliate.id,
-      ]
-        .filter(Boolean)
-        .join(" ");
-
-      if (matchesSearch(searchableText, query)) {
-        const descriptionParts = ["Registered affiliater"];
-
-        if (email) descriptionParts.push(email);
-        if (phone) descriptionParts.push(phone);
-
-        results.push({
-          title: affiliateName,
-          description: descriptionParts.join(" · "),
-          type: "affiliate",
-          value: "Affiliaters",
-          icon: Handshake,
-          affiliateId: affiliate.id || affiliate.source_applicant_id,
         });
       }
     });
@@ -1170,15 +1168,7 @@ function AdminDashboard({ user, onLogout }) {
     });
 
     return results.slice(0, 15);
-  }, [
-    searchQuery,
-    productsList,
-    usersList,
-    affiliatesList,
-    categoriesList,
-  ]);
-
-  // SELECT SEARCH RESULT
+  }, [searchQuery, productsList, usersList, categoriesList]);
 
   const handleSearchSelect = (result) => {
     setSearchQuery("");
@@ -1186,16 +1176,6 @@ function AdminDashboard({ user, onLogout }) {
     setSearchNotice("");
     setMobileOpen(false);
     setActive(result.value);
-
-    if (result.type === "user") {
-      setUsersSearch(result.title);
-      setUsersPage(1);
-    }
-
-    if (result.type === "affiliate") {
-      setAffiliatesSearch(result.title);
-      setAffiliatesPage(1);
-    }
   };
 
   const handleSearchSubmit = (event) => {
@@ -1208,8 +1188,6 @@ function AdminDashboard({ user, onLogout }) {
       setSearchOpen(false);
     }
   };
-
-  // NOTIFICATION DATE FORMAT
 
   const formatNotificationDate = (dateValue) => {
     if (!dateValue) return "Date unavailable";
@@ -1227,17 +1205,97 @@ function AdminDashboard({ user, onLogout }) {
     });
   };
 
-  // ADMIN DASHBOARD UI
+  const formatChatDate = (dateValue) => {
+    if (!dateValue) return "";
+
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
 
   return (
     <div className="admin-shell">
+      {/* SUCCESS POPUP */}
+      {successPopup && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-label="Announcement sent successfully"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9999,
+            background: "rgba(0,0,0,0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+          }}
+        >
+          <div
+            style={{
+              background: "#fff",
+              color: "#172033",
+              borderRadius: "18px",
+              padding: "32px",
+              width: "100%",
+              maxWidth: "420px",
+              textAlign: "center",
+              boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
+            }}
+          >
+            <div
+              style={{
+                width: "58px",
+                height: "58px",
+                borderRadius: "50%",
+                background: "#dcfce7",
+                color: "#15803d",
+                display: "grid",
+                placeItems: "center",
+                margin: "0 auto 16px",
+              }}
+            >
+              <Check size={30} />
+            </div>
+
+            <h2 style={{ margin: "0 0 10px" }}>Notification Sent!</h2>
+
+            <p style={{ margin: "0 0 22px", lineHeight: 1.6 }}>
+              {successPopup}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setSuccessPopup("")}
+              style={{
+                border: 0,
+                borderRadius: "9px",
+                padding: "11px 28px",
+                background: "#087f75",
+                color: "#fff",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+
       <header className="admin-top">
         <div className="admin-brand">
           <Brand light />
           <span>ADMIN CONSOLE</span>
         </div>
-
-        {/* ADMIN SEARCH BAR */}
 
         <div className="admin-search-wrapper">
           <form className="admin-search" onSubmit={handleSearchSubmit}>
@@ -1285,9 +1343,9 @@ function AdminDashboard({ user, onLogout }) {
 
           {searchOpen && searchQuery.trim() && (
             <div className="admin-search-results">
-              {(usersLoading || affiliatesLoading) && (
+              {usersLoading && (
                 <div className="admin-search-empty">
-                  <span>Loading registered accounts...</span>
+                  <span>Loading registered users...</span>
                 </div>
               )}
 
@@ -1299,7 +1357,7 @@ function AdminDashboard({ user, onLogout }) {
                     <button
                       type="button"
                       className="admin-search-result"
-                      key={`${result.title}-${result.value}-${result.userId || result.affiliateId || index}`}
+                      key={`${result.title}-${result.value}-${result.userId || index}`}
                       onClick={() => handleSearchSelect(result)}
                     >
                       <span className="admin-search-result-icon">
@@ -1315,7 +1373,7 @@ function AdminDashboard({ user, onLogout }) {
                     </button>
                   );
                 })
-              ) : !usersLoading && !affiliatesLoading ? (
+              ) : !usersLoading ? (
                 <div className="admin-search-empty">
                   <Search size={20} />
                   <b>No results found</b>
@@ -1406,21 +1464,13 @@ function AdminDashboard({ user, onLogout }) {
                 type="button"
                 className="dashboard-refresh"
                 onClick={refreshDashboard}
-                disabled={
-                  productsLoading ||
-                  usersLoading ||
-                  affiliatesLoading
-                }
+                disabled={productsLoading || usersLoading}
                 title="Refresh Dashboard Data"
               >
                 <RefreshCw
                   size={15}
                   className={
-                    productsLoading ||
-                    usersLoading ||
-                    affiliatesLoading
-                      ? "refresh-spinning"
-                      : ""
+                    productsLoading || usersLoading ? "refresh-spinning" : ""
                   }
                 />
                 Refresh
@@ -1431,7 +1481,6 @@ function AdminDashboard({ user, onLogout }) {
           </div>
 
           {/* DASHBOARD */}
-
           {active === "Dashboard" && (
             <>
               <div className="stats-grid">
@@ -1500,15 +1549,11 @@ function AdminDashboard({ user, onLogout }) {
                   icon={Handshake}
                   label="Affiliaters"
                   value={
-                    affiliatesLoading
+                    usersLoading
                       ? "..."
                       : affiliatesList.length.toLocaleString("en-IN")
                   }
-                  change={
-                    affiliatesError
-                      ? "Unable to load affiliaters"
-                      : "Registered affiliate accounts"
-                  }
+                  change="Registered affiliate accounts"
                 />
               </div>
 
@@ -1606,9 +1651,7 @@ function AdminDashboard({ user, onLogout }) {
 
                   <div className="health-foot">
                     <span>Affiliaters</span>
-                    <b>
-                      {affiliatesLoading ? "..." : affiliatesList.length}
-                    </b>
+                    <b>{usersLoading ? "..." : affiliatesList.length}</b>
                   </div>
                 </section>
               </div>
@@ -1616,7 +1659,6 @@ function AdminDashboard({ user, onLogout }) {
           )}
 
           {/* PRODUCT DETAILS */}
-
           {active === "Product Details" && (
             <ProductDetailsForm
               user={adminUser}
@@ -1625,413 +1667,15 @@ function AdminDashboard({ user, onLogout }) {
             />
           )}
 
-          {/* EXISTING PRODUCT REQUESTS */}
-
+          {/* REQUESTS */}
           {active === "Requests" && (
             <AdminProductSubmissions title="Product Activity" />
           )}
 
-          {/* CUSTOMER ENQUIRIES */}
-
-          {active === "Customer Enquiries" && (
-            <section className="admin-panel full-panel customer-enquiries-panel">
-              <div className="panel-heading">
-                <div>
-                  <span className="eyebrow">CUSTOMER SUPPORT</span>
-                  <h2>Customer Enquiries</h2>
-                  <p>
-                    View and respond to enquiries submitted through the Help Center.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={loadCustomerEnquiries}
-                  disabled={enquiriesLoading}
-                >
-                  <RefreshCw
-                    size={15}
-                    className={enquiriesLoading ? "refresh-spinning" : ""}
-                  />
-                  Refresh
-                </button>
-              </div>
-
-              {enquiriesError && (
-                <div className="notification-alert notification-alert-error">
-                  {enquiriesError}
-                </div>
-              )}
-
-              {enquiriesMessage && (
-                <div className="notification-alert notification-alert-success">
-                  {enquiriesMessage}
-                </div>
-              )}
-
-              {/* ENQUIRY STATISTICS */}
-
-              <div className="users-stats">
-                <div className="users-stat-card">
-                  <span>Total Enquiries</span>
-                  <strong>{customerEnquiries.length}</strong>
-                  <small>All customer enquiries</small>
-                </div>
-
-                <div className="users-stat-card">
-                  <span>Pending</span>
-                  <strong className="users-inactive-number">
-                    {
-                      customerEnquiries.filter(
-                        (item) => item.status === "Pending"
-                      ).length
-                    }
-                  </strong>
-                  <small>Waiting for response</small>
-                </div>
-
-                <div className="users-stat-card">
-                  <span>Resolved</span>
-                  <strong className="users-active-number">
-                    {
-                      customerEnquiries.filter(
-                        (item) => item.status === "Resolved"
-                      ).length
-                    }
-                  </strong>
-                  <small>Successfully resolved</small>
-                </div>
-              </div>
-
-              {/* SEARCH AND FILTER */}
-
-              <div className="users-toolbar">
-                <div className="users-search-box">
-                  <Search size={18} />
-
-                  <input
-                    type="search"
-                    placeholder="Search name, email, subject or message..."
-                    value={enquirySearch}
-                    onChange={(event) => {
-                      setEnquirySearch(event.target.value);
-                      setEnquiriesPage(1);
-                      setExpandedMessageId(null);
-                    }}
-                  />
-
-                  {enquirySearch && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEnquirySearch("");
-                        setEnquiriesPage(1);
-                        setExpandedMessageId(null);
-                      }}
-                      aria-label="Clear enquiry search"
-                    >
-                      <X size={16} />
-                    </button>
-                  )}
-                </div>
-
-                <select
-                  value={enquiryStatusFilter}
-                  onChange={(event) => {
-                    setEnquiryStatusFilter(event.target.value);
-                    setEnquiriesPage(1);
-                    setExpandedMessageId(null);
-                  }}
-                >
-                  <option value="all">All Status</option>
-                  <option value="Pending">Pending</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Resolved">Resolved</option>
-                  <option value="Rejected">Rejected</option>
-                </select>
-
-                <span className="users-result-count">
-                  {filteredCustomerEnquiries.length} enquiries found
-                </span>
-              </div>
-
-              {/* ENQUIRY LIST */}
-
-              {enquiriesLoading ? (
-                <div className="users-empty-state">
-                  <RefreshCw size={25} className="refresh-spinning" />
-                  <p>Loading customer enquiries...</p>
-                </div>
-              ) : filteredCustomerEnquiries.length === 0 ? (
-                <div className="users-empty-state">
-                  <MessageSquareText size={35} />
-                  <h3>No Enquiries Found</h3>
-                  <p>
-                    {enquirySearch || enquiryStatusFilter !== "all"
-                      ? "No enquiries match your search or selected filter."
-                      : "Customer enquiries submitted through Help Center will appear here."}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="customer-enquiries-list">
-                    {paginatedCustomerEnquiries.map((enquiry) => (
-                      <article
-                        className="customer-enquiry-card"
-                        key={enquiry.id}
-                      >
-                        <div className="customer-enquiry-header">
-                          <div className="customer-enquiry-user">
-                            <span className="users-table-avatar">
-                              {(enquiry.customer_name || "C")
-                                .charAt(0)
-                                .toUpperCase()}
-                            </span>
-
-                            <div>
-                              <strong>{enquiry.customer_name}</strong>
-                              <small>{enquiry.customer_email}</small>
-                            </div>
-                          </div>
-
-                          <span
-                            className={`status-pill ${
-                              enquiry.status === "Resolved"
-                                ? "status-available"
-                                : enquiry.status === "Rejected"
-                                  ? "status-out-stock"
-                                  : "status-pending"
-                            }`}
-                          >
-                            {enquiry.status}
-                          </span>
-                        </div>
-
-                        <div className="customer-enquiry-details">
-                          <div>
-                            <span>ENQUIRY TYPE</span>
-                            <strong>{enquiry.enquiry_type}</strong>
-                          </div>
-
-                          <div>
-                            <span>SUBJECT</span>
-                            <strong>{enquiry.subject}</strong>
-                          </div>
-
-                          <div>
-                            <span>SUBMITTED DATE</span>
-                            <strong>
-                              {formatNotificationDate(enquiry.created_at)}
-                            </strong>
-                          </div>
-                        </div>
-
-                        {/* CUSTOMER MESSAGE DROPDOWN */}
-
-                        <div className="customer-enquiry-message">
-                          <span>CUSTOMER MESSAGE</span>
-
-                          <p
-                            className={
-                              expandedMessageId === enquiry.id
-                                ? "enquiry-message-expanded"
-                                : "enquiry-message-collapsed"
-                            }
-                          >
-                            {enquiry.message || "No message provided."}
-                          </p>
-
-                          {enquiry.message &&
-                            enquiry.message.length > 120 && (
-                              <button
-                                type="button"
-                                className="enquiry-message-toggle"
-                                onClick={() =>
-                                  setExpandedMessageId((previous) =>
-                                    previous === enquiry.id
-                                      ? null
-                                      : enquiry.id
-                                  )
-                                }
-                              >
-                                {expandedMessageId === enquiry.id
-                                  ? "Hide Message"
-                                  : "View Full Message"}
-
-                                <ChevronRight
-                                  size={15}
-                                  className={
-                                    expandedMessageId === enquiry.id
-                                      ? "enquiry-chevron-expanded"
-                                      : ""
-                                  }
-                                />
-                              </button>
-                            )}
-                        </div>
-
-                        {/* ADMIN STATUS AND REPLY */}
-
-                        <div className="customer-enquiry-admin">
-                          <label htmlFor={`enquiry-status-${enquiry.id}`}>
-                            Update Status
-                          </label>
-
-                          <select
-                            id={`enquiry-status-${enquiry.id}`}
-                            value={enquiry.status}
-                            disabled={enquiryUpdating === enquiry.id}
-                            onChange={(event) =>
-                              updateCustomerEnquiry(enquiry.id, {
-                                status: event.target.value,
-                              })
-                            }
-                          >
-                            <option value="Pending">Pending</option>
-                            <option value="In Progress">In Progress</option>
-                            <option value="Resolved">Resolved</option>
-                            <option value="Rejected">Rejected</option>
-                          </select>
-
-                          <label htmlFor={`enquiry-reply-${enquiry.id}`}>
-                            Admin Reply
-                          </label>
-
-                          <textarea
-                            id={`enquiry-reply-${enquiry.id}`}
-                            rows={3}
-                            placeholder="Write a reply to this customer..."
-                            value={
-                              enquiryReplies[enquiry.id] ??
-                              enquiry.admin_reply ??
-                              ""
-                            }
-                            onChange={(event) =>
-                              setEnquiryReplies((previous) => ({
-                                ...previous,
-                                [enquiry.id]: event.target.value,
-                              }))
-                            }
-                          />
-
-                          <button
-                            type="button"
-                            className="announcement-send-btn"
-                            disabled={enquiryUpdating === enquiry.id}
-                            onClick={() =>
-                              updateCustomerEnquiry(enquiry.id, {
-                                admin_reply:
-                                  enquiryReplies[enquiry.id] ??
-                                  enquiry.admin_reply ??
-                                  "",
-                              })
-                            }
-                          >
-                            <Send size={15} />
-                            {enquiryUpdating === enquiry.id
-                              ? "Saving..."
-                              : "Save Reply"}
-                          </button>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-
-                  {/* CUSTOMER ENQUIRIES PAGINATION */}
-
-                  {filteredCustomerEnquiries.length > ENQUIRIES_PER_PAGE && (
-                    <div className="users-pagination enquiry-pagination">
-                      <div className="users-pagination-info">
-                        Showing <strong>{firstEnquiryIndex}</strong> to{" "}
-                        <strong>{lastEnquiryIndex}</strong> of{" "}
-                        <strong>{filteredCustomerEnquiries.length}</strong>{" "}
-                        enquiries
-                      </div>
-
-                      <div className="users-pagination-controls">
-                        <button
-                          type="button"
-                          className="users-page-btn"
-                          disabled={currentEnquiriesPage === 1}
-                          onClick={() => {
-                            setEnquiriesPage((page) =>
-                              Math.max(1, page - 1)
-                            );
-                            setExpandedMessageId(null);
-                          }}
-                        >
-                          Previous
-                        </button>
-
-                        {Array.from(
-                          { length: totalEnquiryPages },
-                          (_, index) => index + 1
-                        )
-                          .filter(
-                            (page) =>
-                              page === 1 ||
-                              page === totalEnquiryPages ||
-                              Math.abs(page - currentEnquiriesPage) <= 1
-                          )
-                          .map((page, index, pages) => {
-                            const previousPage = pages[index - 1];
-
-                            return (
-                              <React.Fragment key={page}>
-                                {previousPage &&
-                                  page - previousPage > 1 && (
-                                    <span className="users-page-dots">
-                                      ...
-                                    </span>
-                                  )}
-
-                                <button
-                                  type="button"
-                                  className={`users-page-number ${
-                                    currentEnquiriesPage === page
-                                      ? "active"
-                                      : ""
-                                  }`}
-                                  onClick={() => {
-                                    setEnquiriesPage(page);
-                                    setExpandedMessageId(null);
-                                  }}
-                                >
-                                  {page}
-                                </button>
-                              </React.Fragment>
-                            );
-                          })}
-
-                        <button
-                          type="button"
-                          className="users-page-btn"
-                          disabled={
-                            currentEnquiriesPage === totalEnquiryPages
-                          }
-                          onClick={() => {
-                            setEnquiriesPage((page) =>
-                              Math.min(totalEnquiryPages, page + 1)
-                            );
-                            setExpandedMessageId(null);
-                          }}
-                        >
-                          Next
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </section>
-          )}
-
           {/* PRODUCTS */}
-
           {active === "Products" && <CustomerProductsAdmin />}
 
           {/* CATEGORIES */}
-
           {active === "Categories" && (
             <section className="admin-panel full-panel">
               <h2>Store Categories</h2>
@@ -2056,614 +1700,907 @@ function AdminDashboard({ user, onLogout }) {
             </section>
           )}
 
-          {/* AFFILIATERS */}
-
-          {active === "Affiliaters" && (
-            <section className="admin-panel full-panel users-management-panel">
-              <div className="users-header">
-                <div>
-                  <span className="eyebrow">AFFILIATE MANAGEMENT</span>
-                  <h2>Registered Affiliaters</h2>
-                  <p>
-                    View and monitor affiliate registrations received from the
-                    affiliate registration application.
-                  </p>
-                </div>
-
-                <div className="users-total-badge">
-                  <Handshake size={19} />
-                  <div>
-                    <strong>{affiliatesList.length}</strong>
-                    <small>Total Affiliaters</small>
-                  </div>
-                </div>
-              </div>
-
-              <div className="users-toolbar">
-                <div className="users-search-box">
-                  <Search size={19} />
-
-                  <input
-                    type="search"
-                    placeholder="Search name, email, mobile or gender..."
-                    value={affiliatesSearch}
-                    onChange={(event) => {
-                      setAffiliatesSearch(event.target.value);
-                      setAffiliatesPage(1);
-                    }}
-                  />
-
-                  {affiliatesSearch && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAffiliatesSearch("");
-                        setAffiliatesPage(1);
-                      }}
-                      aria-label="Clear affiliate search"
-                    >
-                      <X size={17} />
-                    </button>
-                  )}
-                </div>
-
-                <span className="users-result-count">
-                  {filteredAffiliates.length} affiliaters found
-                </span>
-
-                <button
-                  type="button"
-                  className="dashboard-refresh"
-                  onClick={syncAffiliates}
-                  disabled={syncingAffiliates}
-                >
-                  <RefreshCw
-                    size={15}
-                    className={
-                      syncingAffiliates ? "refresh-spinning" : ""
-                    }
-                  />
-                  {syncingAffiliates ? "Syncing..." : "Sync Affiliates"}
-                </button>
-
-                <button
-                  type="button"
-                  className="dashboard-refresh"
-                  onClick={loadAffiliates}
-                  disabled={affiliatesLoading}
-                >
-                  <RefreshCw
-                    size={15}
-                    className={
-                      affiliatesLoading ? "refresh-spinning" : ""
-                    }
-                  />
-                  Refresh
-                </button>
-              </div>
-
-              {affiliatesMessage && (
-                <div className="notification-alert notification-alert-success">
-                  {affiliatesMessage}
-                </div>
-              )}
-
-              {affiliatesError && (
-                <div className="notification-alert notification-alert-error">
-                  {affiliatesError}
-                </div>
-              )}
-
-              <div className="users-stats">
-                <div className="users-stat-card">
-                  <span>Total Affiliaters</span>
-                  <strong>{affiliatesList.length}</strong>
-                  <small>All affiliate registrations</small>
-                </div>
-
-                <div className="users-stat-card">
-                  <span>Email Verified</span>
-                  <strong className="users-active-number">
-                    {verifiedAffiliateEmails}
-                  </strong>
-                  <small>Verified email addresses</small>
-                </div>
-
-                <div className="users-stat-card">
-                  <span>Mobile Verified</span>
-                  <strong className="users-active-number">
-                    {verifiedAffiliateMobiles}
-                  </strong>
-                  <small>Verified mobile numbers</small>
-                </div>
-              </div>
-
-              {affiliatesLoading ? (
-                <div className="users-empty-state">
-                  <RefreshCw size={25} className="refresh-spinning" />
-                  <p>Loading affiliate registrations...</p>
-                </div>
-              ) : filteredAffiliates.length === 0 ? (
-                <div className="users-empty-state">
-                  <Handshake size={35} />
-                  <h3>No Affiliaters Found</h3>
-                  <p>
-                    {affiliatesError
-                      ? "Unable to retrieve affiliate registrations. Check the API and try again."
-                      : affiliatesSearch
-                        ? "No affiliate registrations match your search."
-                        : "Affiliate registrations synced from the source application will appear here."}
-                  </p>
-
-                  {affiliatesError && (
-                    <button type="button" onClick={loadAffiliates}>
-                      Try Again
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <div className="users-table-wrapper">
-                    <table className="users-table">
-                      <thead>
-                        <tr>
-                          <th>AFFILIATE</th>
-                          <th>EMAIL ADDRESS</th>
-                          <th>MOBILE NUMBER</th>
-                          <th>GENDER</th>
-                          <th>EMAIL VERIFICATION</th>
-                          <th>MOBILE VERIFICATION</th>
-                          <th>REGISTERED DATE</th>
-                        </tr>
-                      </thead>
-
-                      <tbody>
-                        {paginatedAffiliates.map((affiliate) => {
-                          const affiliateName =
-                            affiliate.full_name ||
-                            affiliate.name ||
-                            "Affiliate";
-
-                          const mobile =
-                            affiliate.mobile_number ||
-                            affiliate.phone ||
-                            affiliate.phone_number ||
-                            "N/A";
-
-                          const emailVerified =
-                            affiliate.email_verified === true;
-
-                          const mobileVerified =
-                            affiliate.mobile_verified === true;
-
-                          return (
-                            <tr
-                              key={
-                                affiliate.id ||
-                                affiliate.source_applicant_id ||
-                                affiliate.email
-                              }
-                            >
-                              <td>
-                                <div className="users-table-profile">
-                                  <span className="users-table-avatar">
-                                    {affiliateName.charAt(0).toUpperCase()}
-                                  </span>
-
-                                  <div>
-                                    <strong>{affiliateName}</strong>
-                                    <small>
-                                      ID: #
-                                      {affiliate.source_applicant_id ||
-                                        affiliate.id ||
-                                        "N/A"}
-                                    </small>
-                                  </div>
-                                </div>
-                              </td>
-
-                              <td>
-                                <span className="users-email">
-                                  {affiliate.email || "N/A"}
-                                </span>
-                              </td>
-
-                              <td>
-                                <span className="users-phone">{mobile}</span>
-                              </td>
-
-                              <td>{affiliate.gender || "N/A"}</td>
-
-                              <td>
-                                <span
-                                  className={`users-status-badge ${
-                                    emailVerified ? "active" : "inactive"
-                                  }`}
-                                >
-                                  <i></i>
-                                  {emailVerified
-                                    ? "Verified"
-                                    : "Not Verified"}
-                                </span>
-                              </td>
-
-                              <td>
-                                <span
-                                  className={`users-status-badge ${
-                                    mobileVerified ? "active" : "inactive"
-                                  }`}
-                                >
-                                  <i></i>
-                                  {mobileVerified
-                                    ? "Verified"
-                                    : "Not Verified"}
-                                </span>
-                              </td>
-
-                              <td>
-                                <span className="users-joined-date">
-                                  {formatUserDate(
-                                    affiliate.source_created_at ||
-                                      affiliate.created_at ||
-                                      affiliate.synced_at
-                                  )}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* AFFILIATERS PAGINATION */}
-
-                  {filteredAffiliates.length > AFFILIATES_PER_PAGE && (
-                    <div className="users-pagination">
-                      <div className="users-pagination-info">
-                        Showing <strong>{firstAffiliateIndex}</strong> to{" "}
-                        <strong>{lastAffiliateIndex}</strong> of{" "}
-                        <strong>{filteredAffiliates.length}</strong> affiliaters
-                      </div>
-
-                      <div className="users-pagination-controls">
-                        <button
-                          type="button"
-                          className="users-page-btn"
-                          disabled={currentAffiliatePage === 1}
-                          onClick={() =>
-                            setAffiliatesPage((page) =>
-                              Math.max(1, page - 1)
-                            )
-                          }
-                        >
-                          Previous
-                        </button>
-
-                        {Array.from(
-                          { length: totalAffiliatePages },
-                          (_, index) => index + 1
-                        )
-                          .filter(
-                            (page) =>
-                              page === 1 ||
-                              page === totalAffiliatePages ||
-                              Math.abs(page - currentAffiliatePage) <= 1
-                          )
-                          .map((page, index, pages) => {
-                            const previousPage = pages[index - 1];
-
-                            return (
-                              <React.Fragment key={page}>
-                                {previousPage &&
-                                  page - previousPage > 1 && (
-                                    <span className="users-page-dots">
-                                      ...
-                                    </span>
-                                  )}
-
-                                <button
-                                  type="button"
-                                  className={`users-page-number ${
-                                    currentAffiliatePage === page
-                                      ? "active"
-                                      : ""
-                                  }`}
-                                  onClick={() => setAffiliatesPage(page)}
-                                >
-                                  {page}
-                                </button>
-                              </React.Fragment>
-                            );
-                          })}
-
-                        <button
-                          type="button"
-                          className="users-page-btn"
-                          disabled={
-                            currentAffiliatePage === totalAffiliatePages
-                          }
-                          onClick={() =>
-                            setAffiliatesPage((page) =>
-                              Math.min(totalAffiliatePages, page + 1)
-                            )
-                          }
-                        >
-                          Next
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </section>
-          )}
-
           {/* TOTAL USERS */}
-
           {active === "Total Users" && (
-            <section className="admin-panel full-panel users-management-panel">
-              <div className="users-header">
-                <div>
-                  <span className="eyebrow">USER MANAGEMENT</span>
-                  <h2>Registered Users</h2>
-                  <p>Manage and monitor all registered ZAYLO accounts.</p>
-                </div>
-
-                <div className="users-total-badge">
-                  <Users size={19} />
-                  <div>
-                    <strong>{usersList.length}</strong>
-                    <small>Total Users</small>
-                  </div>
-                </div>
-              </div>
-
-              <div className="users-stats">
-                <div className="users-stat-card">
-                  <span>Total Registered</span>
-                  <strong>{usersList.length}</strong>
-                  <small>All registered accounts</small>
-                </div>
-
-                <div className="users-stat-card">
-                  <span>Active Users</span>
-                  <strong className="users-active-number">
-                    {activeUsersCount}
-                  </strong>
-                  <small>Active accounts</small>
-                </div>
-
-                <div className="users-stat-card">
-                  <span>Inactive Users</span>
-                  <strong className="users-inactive-number">
-                    {inactiveUsersCount}
-                  </strong>
-                  <small>Inactive accounts</small>
-                </div>
-              </div>
-
-              <div className="users-toolbar">
-                <div className="users-search-box">
-                  <Search size={19} />
-
-                  <input
-                    type="search"
-                    placeholder="Search by name, email, phone or role..."
-                    value={usersSearch}
-                    onChange={(event) => {
-                      setUsersSearch(event.target.value);
-                      setUsersPage(1);
-                    }}
-                  />
-
-                  {usersSearch && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setUsersSearch("");
-                        setUsersPage(1);
-                      }}
-                      aria-label="Clear user search"
-                    >
-                      <X size={17} />
-                    </button>
-                  )}
-                </div>
-
-                <span className="users-result-count">
-                  {filteredUsers.length} users found
-                </span>
-              </div>
+            <section className="admin-panel full-panel">
+              <h2>Registered Users</h2>
 
               {usersLoading ? (
-                <div className="users-empty-state">
-                  <RefreshCw size={25} className="refresh-spinning" />
-                  <p>Loading registered users...</p>
-                </div>
+                <p className="panel-muted">Loading registered users...</p>
               ) : usersError ? (
-                <div className="users-empty-state users-error-state">
-                  <PackageX size={30} />
-                  <p>{usersError}</p>
-
-                  <button type="button" onClick={loadUsers}>
-                    Try Again
-                  </button>
-                </div>
-              ) : filteredUsers.length === 0 ? (
-                <div className="users-empty-state">
-                  <Users size={35} />
-                  <h3>No Users Found</h3>
-                  <p>
-                    {usersSearch
-                      ? "No users match your search."
-                      : "No registered users available."}
-                  </p>
-                </div>
+                <p className="panel-muted">{usersError}</p>
+              ) : usersList.length === 0 ? (
+                <p className="panel-muted">No registered users found.</p>
               ) : (
-                <>
-                  <div className="users-table-wrapper">
-                    <table className="users-table">
-                      <thead>
-                        <tr>
-                          <th>USER</th>
-                          <th>EMAIL ADDRESS</th>
-                          <th>PHONE NUMBER</th>
-                          <th>ROLE</th>
-                          <th>JOINED DATE</th>
-                          <th>STATUS</th>
-                        </tr>
-                      </thead>
+                usersList.map((customer) => (
+                  <div className="request-item" key={customer.id}>
+                    <span className="request-icon">
+                      <UserRound size={17} />
+                    </span>
 
-                      <tbody>
-                        {paginatedUsers.map((customer) => {
-                          const customerName = getCustomerName(customer);
+                    <div>
+                      <b>{getCustomerName(customer)}</b>
+                      <small>{customer.email || "No email available"}</small>
 
-                          const phone =
-                            customer.phone ||
+                      {(customer.phone ||
+                        customer.phone_number ||
+                        customer.mobile ||
+                        customer.mobile_number) && (
+                        <small>
+                          Phone:{" "}
+                          {customer.phone ||
                             customer.phone_number ||
                             customer.mobile ||
-                            customer.mobile_number ||
-                            "N/A";
+                            customer.mobile_number}
+                        </small>
+                      )}
 
-                          const role = getUserRole(customer) || "customer";
-                          const isActive = customer.is_active !== false;
-
-                          return (
-                            <tr key={customer.id}>
-                              <td>
-                                <div className="users-table-profile">
-                                  <span className="users-table-avatar">
-                                    {customerName.charAt(0).toUpperCase()}
-                                  </span>
-
-                                  <div>
-                                    <strong>{customerName}</strong>
-                                    <small>ID: #{customer.id ?? "N/A"}</small>
-                                  </div>
-                                </div>
-                              </td>
-
-                              <td>
-                                <span className="users-email">
-                                  {customer.email || "N/A"}
-                                </span>
-                              </td>
-
-                              <td>
-                                <span className="users-phone">{phone}</span>
-                              </td>
-
-                              <td>
-                                <span
-                                  className={`users-role-badge ${role.toLowerCase().replace(/\s+/g, "-")}`}
-                                >
-                                  {role.charAt(0).toUpperCase() + role.slice(1)}
-                                </span>
-                              </td>
-
-                              <td>
-                                <span className="users-joined-date">
-                                  {formatUserDate(
-                                    customer.date_joined ||
-                                    customer.created_at ||
-                                    customer.created_on
-                                  )}
-                                </span>
-                              </td>
-
-                              <td>
-                                <span
-                                  className={`users-status-badge ${
-                                    isActive ? "active" : "inactive"
-                                  }`}
-                                >
-                                  <i></i>
-                                  {isActive ? "Active" : "Inactive"}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* USERS PAGINATION */}
-
-                  <div className="users-pagination">
-                    <div className="users-pagination-info">
-                      Showing <strong>{firstUserIndex}</strong> to{" "}
-                      <strong>{lastUserIndex}</strong> of{" "}
-                      <strong>{filteredUsers.length}</strong> users
+                      <small>
+                        Role: {getUserRole(customer) || "Customer"}
+                      </small>
                     </div>
 
-                    <div className="users-pagination-controls">
-                      <button
-                        type="button"
-                        className="users-page-btn"
-                        disabled={currentUsersPage === 1}
-                        onClick={() =>
-                          setUsersPage((page) => Math.max(1, page - 1))
-                        }
-                      >
-                        Previous
-                      </button>
-
-                      {Array.from(
-                        { length: totalUsersPages },
-                        (_, index) => index + 1
-                      )
-                        .filter(
-                          (page) =>
-                            page === 1 ||
-                            page === totalUsersPages ||
-                            Math.abs(page - currentUsersPage) <= 1
-                        )
-                        .map((page, index, pages) => {
-                          const previousPage = pages[index - 1];
-
-                          return (
-                            <React.Fragment key={page}>
-                              {previousPage &&
-                                page - previousPage > 1 && (
-                                  <span className="users-page-dots">...</span>
-                                )}
-
-                              <button
-                                type="button"
-                                className={`users-page-number ${
-                                  currentUsersPage === page ? "active" : ""
-                                }`}
-                                onClick={() => setUsersPage(page)}
-                              >
-                                {page}
-                              </button>
-                            </React.Fragment>
-                          );
-                        })}
-
-                      <button
-                        type="button"
-                        className="users-page-btn"
-                        disabled={currentUsersPage === totalUsersPages}
-                        onClick={() =>
-                          setUsersPage((page) =>
-                            Math.min(totalUsersPages, page + 1)
-                          )
-                        }
-                      >
-                        Next
-                      </button>
-                    </div>
+                    <span className="status-pill">
+                      {customer.is_active ? "Active" : "Inactive"}
+                    </span>
                   </div>
-                </>
+                ))
               )}
             </section>
           )}
 
-          {/* NOTIFICATIONS */}
+          {/* PRIVATE IMAGE CHAT */}
+          {active === "Image Chat" && (
+            <section
+              className="admin-panel full-panel"
+              style={{ padding: "22px" }}
+            >
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">PRIVATE COMMUNICATION</span>
+                  <h2>Admin and User Chat</h2>
+                  <p className="panel-muted">
+                    Select a registered user to send and receive messages and
+                    images.
+                  </p>
+                </div>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    loadUsers();
+                    if (selectedChatUser) {
+                      loadChatMessages(selectedChatUser.id);
+                    }
+                  }}
+                >
+                  <RefreshCw size={15} /> Refresh
+                </button>
+              </div>
+
+              {usersError && (
+                <div className="notification-alert notification-alert-error">
+                  {usersError}
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "minmax(220px, 0.75fr) minmax(0, 1.6fr)",
+                  gap: "18px",
+                  minHeight: "520px",
+                }}
+                className="admin-chat-layout"
+              >
+                <div
+                  style={{
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "12px",
+                    overflow: "hidden",
+                    background: "#fff",
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: "16px",
+                      borderBottom: "1px solid #e5e7eb",
+                      fontWeight: 700,
+                    }}
+                  >
+                    Registered Users ({usersList.length})
+                  </div>
+
+                  <div style={{ maxHeight: "460px", overflowY: "auto" }}>
+                    {usersLoading ? (
+                      <p style={{ padding: "16px" }}>Loading users...</p>
+                    ) : usersList.filter(
+                        (customer) =>
+                          !customer.is_staff &&
+                          !customer.is_superuser
+                      ).length === 0 ? (
+                      <p style={{ padding: "16px", color: "#64748b" }}>
+                        No registered users found.
+                      </p>
+                    ) : (
+                      usersList
+                        .filter(
+                          (customer) =>
+                            !customer.is_staff &&
+                            !customer.is_superuser
+                        )
+                        .map((customer) => {
+                          const isSelected =
+                            selectedChatUser?.id === customer.id;
+
+                          return (
+                            <button
+                              type="button"
+                              key={customer.id}
+                              onClick={() => openChat(customer)}
+                              style={{
+                                width: "100%",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "12px",
+                                padding: "14px",
+                                textAlign: "left",
+                                border: 0,
+                                borderBottom: "1px solid #f1f5f9",
+                                background: isSelected ? "#ecfdf5" : "#fff",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <span
+                                style={{
+                                  width: "40px",
+                                  height: "40px",
+                                  flexShrink: 0,
+                                  borderRadius: "50%",
+                                  display: "grid",
+                                  placeItems: "center",
+                                  background: "#d1fae5",
+                                  color: "#047857",
+                                  fontWeight: 800,
+                                }}
+                              >
+                                {getCustomerName(customer)
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </span>
+
+                              <span
+                                style={{
+                                  display: "flex",
+                                  flexDirection: "column",
+                                  minWidth: 0,
+                                  gap: "4px",
+                                }}
+                              >
+                                <b
+                                  style={{
+                                    color: "#172033",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                  }}
+                                >
+                                  {getCustomerName(customer)}
+                                </b>
+                                <small
+                                  style={{
+                                    color: "#64748b",
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                  }}
+                                >
+                                  {customer.email || customer.username || "User"}
+                                </small>
+                              </span>
+                            </button>
+                          );
+                        })
+                    )}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    minWidth: 0,
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "12px",
+                    overflow: "hidden",
+                    background: "#f8fafc",
+                  }}
+                >
+                  {selectedChatUser ? (
+                    <>
+                      <div
+                        style={{
+                          padding: "14px 18px",
+                          background: "#fff",
+                          borderBottom: "1px solid #e5e7eb",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: "40px",
+                            height: "40px",
+                            borderRadius: "50%",
+                            display: "grid",
+                            placeItems: "center",
+                            background: "#d1fae5",
+                            color: "#047857",
+                            fontWeight: 800,
+                          }}
+                        >
+                          {getCustomerName(selectedChatUser)
+                            .charAt(0)
+                            .toUpperCase()}
+                        </span>
+
+                        <div>
+                          <b style={{ color: "#172033" }}>
+                            {getCustomerName(selectedChatUser)}
+                          </b>
+                          <small
+                            style={{
+                              display: "block",
+                              color: "#64748b",
+                            }}
+                          >
+                            Private conversation
+                          </small>
+                        </div>
+                      </div>
+
+                      {chatError && (
+                        <div
+                          style={{
+                            padding: "10px 14px",
+                            color: "#b91c1c",
+                            background: "#fef2f2",
+                            fontSize: "13px",
+                          }}
+                        >
+                          {chatError}
+                        </div>
+                      )}
+
+                      <div
+                        style={{
+                          flex: 1,
+                          minHeight: "300px",
+                          maxHeight: "430px",
+                          overflowY: "auto",
+                          padding: "18px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "12px",
+                        }}
+                      >
+                        {chatLoading ? (
+                          <p style={{ textAlign: "center", color: "#64748b" }}>
+                            Loading conversation...
+                          </p>
+                        ) : chatMessages.length === 0 ? (
+                          <div
+                            style={{
+                              textAlign: "center",
+                              margin: "auto",
+                              color: "#64748b",
+                            }}
+                          >
+                            <MessageSquare
+                              size={34}
+                              style={{ marginBottom: "10px" }}
+                            />
+                            <p>No messages yet.</p>
+                            <small>Send a message or image to start chatting.</small>
+                          </div>
+                        ) : (
+                          chatMessages.map((item) => {
+                            const isAdminMessage =
+                              Number(item.sender_id) !==
+                              Number(selectedChatUser.id);
+
+                            return (
+                              <div
+                                key={item.id}
+                                style={{
+                                  alignSelf: isAdminMessage
+                                    ? "flex-end"
+                                    : "flex-start",
+                                  maxWidth: "80%",
+                                  minWidth: "100px",
+                                  padding: "11px 13px",
+                                  borderRadius: isAdminMessage
+                                    ? "14px 14px 3px 14px"
+                                    : "14px 14px 14px 3px",
+                                  background: isAdminMessage
+                                    ? "#d1fae5"
+                                    : "#fff",
+                                  color: "#172033",
+                                  boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                                  overflowWrap: "anywhere",
+                                }}
+                              >
+                                {item.message && (
+                                  <p
+                                    style={{
+                                      margin: 0,
+                                      whiteSpace: "pre-wrap",
+                                    }}
+                                  >
+                                    {item.message}
+                                  </p>
+                                )}
+
+                                {item.image && (
+                                  <a
+                                    href={item.image}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ display: "block", marginTop: "7px" }}
+                                  >
+                                    <img
+                                      src={item.image}
+                                      alt="Chat attachment"
+                                      style={{
+                                        display: "block",
+                                        maxWidth: "230px",
+                                        maxHeight: "220px",
+                                        objectFit: "contain",
+                                        borderRadius: "8px",
+                                      }}
+                                    />
+                                  </a>
+                                )}
+
+                                <small
+                                  style={{
+                                    display: "block",
+                                    marginTop: "7px",
+                                    textAlign: "right",
+                                    color: "#64748b",
+                                    fontSize: "10px",
+                                  }}
+                                >
+                                  {formatChatDate(item.created_at)}
+                                  {isAdminMessage ? " · You" : " · User"}
+                                </small>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {chatImage && (
+                        <div
+                          style={{
+                            padding: "8px 14px",
+                            background: "#fff",
+                            borderTop: "1px solid #e5e7eb",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                          }}
+                        >
+                          <ImageIcon size={17} />
+                          <span
+                            style={{
+                              fontSize: "13px",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                            }}
+                          >
+                            {chatImage.name}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setChatImage(null);
+                              const input =
+                                document.getElementById("admin-chat-image");
+                              if (input) input.value = "";
+                            }}
+                            style={{
+                              marginLeft: "auto",
+                              border: 0,
+                              background: "transparent",
+                              cursor: "pointer",
+                            }}
+                            aria-label="Remove selected image"
+                          >
+                            <X size={17} />
+                          </button>
+                        </div>
+                      )}
+
+                      <form
+                        onSubmit={sendChatMessage}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "9px",
+                          padding: "12px",
+                          background: "#fff",
+                          borderTop: "1px solid #e5e7eb",
+                        }}
+                      >
+                        <label
+                          htmlFor="admin-chat-image"
+                          title="Attach image"
+                          style={{
+                            display: "grid",
+                            placeItems: "center",
+                            width: "42px",
+                            height: "42px",
+                            flexShrink: 0,
+                            borderRadius: "9px",
+                            background: "#ecfdf5",
+                            color: "#047857",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Paperclip size={19} />
+                        </label>
+
+                        <input
+                          id="admin-chat-image"
+                          type="file"
+                          accept="image/*"
+                          onChange={handleChatImage}
+                          style={{ display: "none" }}
+                        />
+
+                        <input
+                          type="text"
+                          value={chatText}
+                          onChange={(event) =>
+                            setChatText(event.target.value)
+                          }
+                          placeholder="Type your message..."
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            height: "42px",
+                            border: "1px solid #dbe2ea",
+                            borderRadius: "9px",
+                            padding: "0 12px",
+                            outline: "none",
+                          }}
+                        />
+
+                        <button
+                          type="submit"
+                          disabled={chatSending || (!chatText.trim() && !chatImage)}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "7px",
+                            height: "42px",
+                            padding: "0 15px",
+                            border: 0,
+                            borderRadius: "9px",
+                            background: "#087f75",
+                            color: "#fff",
+                            fontWeight: 700,
+                            cursor: chatSending ? "wait" : "pointer",
+                            opacity:
+                              chatSending || (!chatText.trim() && !chatImage)
+                                ? 0.6
+                                : 1,
+                          }}
+                        >
+                          <Send size={16} />
+                          {chatSending ? "Sending" : "Send"}
+                        </button>
+                      </form>
+
+                      <small
+                        style={{
+                          padding: "0 14px 10px",
+                          background: "#fff",
+                          color: "#64748b",
+                        }}
+                      >
+                        Images up to 5 MB are supported.
+                      </small>
+                    </>
+                  ) : (
+                    <div
+                      style={{
+                        flex: 1,
+                        display: "grid",
+                        placeItems: "center",
+                        padding: "25px",
+                        textAlign: "center",
+                        color: "#64748b",
+                      }}
+                    >
+                      <div>
+                        <MessageSquare
+                          size={45}
+                          style={{ marginBottom: "12px" }}
+                        />
+                        <h3 style={{ color: "#172033" }}>
+                          Select a user to start chatting
+                        </h3>
+                        <p>
+                          Choose a registered user from the list to send and
+                          receive messages and images.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          
+        {/* CUSTOMER ENQUIRIES */}
+        {(active === "Customer Enquiries" || active === "Customer Enquiry") && (
+          <section className="admin-panel full-panel customer-enquiries-page">
+            <div className="panel-heading enquiry-page-heading">
+              <div>
+                <span className="eyebrow">CUSTOMER SUPPORT</span>
+                <h2>Customer Enquiries</h2>
+                <p className="panel-muted">
+                  View and respond to enquiries submitted through the Help Center.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={loadCustomerEnquiries}
+                disabled={enquiriesLoading}
+              >
+                <RefreshCw
+                  size={15}
+                  className={enquiriesLoading ? "refresh-spinning" : ""}
+                />
+                Refresh
+              </button>
+            </div>
+
+            {enquiriesError && (
+              <div className="notification-alert notification-alert-error">
+                {enquiriesError}
+              </div>
+            )}
+
+            {enquiriesMessage && (
+              <div className="notification-alert notification-alert-success">
+                {enquiriesMessage}
+              </div>
+            )}
+
+            {/* SUMMARY CARDS */}
+            <div className="enquiry-summary-grid">
+              <div className="enquiry-summary-card total">
+                <div className="enquiry-summary-icon">
+                  <MessageSquareText size={21} />
+                </div>
+                <span>Total Enquiries</span>
+                <h2>{customerEnquiries.length}</h2>
+                <p>All customer enquiries</p>
+              </div>
+
+              <div className="enquiry-summary-card pending">
+                <div className="enquiry-summary-icon">
+                  <BellRing size={21} />
+                </div>
+                <span>Pending</span>
+                <h2>
+                  {customerEnquiries.filter(
+                    (item) => String(item.status || "pending").toLowerCase() === "pending"
+                  ).length}
+                </h2>
+                <p>Waiting for response</p>
+              </div>
+
+              <div className="enquiry-summary-card resolved">
+                <div className="enquiry-summary-icon">
+                  <Check size={21} />
+                </div>
+                <span>Resolved</span>
+                <h2>
+                  {customerEnquiries.filter(
+                    (item) => String(item.status || "").toLowerCase() === "resolved"
+                  ).length}
+                </h2>
+                <p>Successfully resolved</p>
+              </div>
+            </div>
+
+            {/* SEARCH AND FILTERS */}
+            <div className="enquiry-toolbar">
+              <input
+                type="search"
+                placeholder="Search customer, email or subject..."
+                value={enquirySearch}
+                onChange={(event) => {
+                  setEnquirySearch(event.target.value);
+                  setEnquiriesPage(1);
+                }}
+              />
+
+              <select
+                value={enquiryStatusFilter}
+                onChange={(event) => {
+                  setEnquiryStatusFilter(event.target.value);
+                  setEnquiriesPage(1);
+                }}
+              >
+                <option value="all">All Enquiries</option>
+                <option value="pending">Pending</option>
+                <option value="in_progress">In Progress</option>
+                <option value="resolved">Resolved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+
+            {enquiriesLoading ? (
+              <p className="panel-muted">Loading customer enquiries...</p>
+            ) : (
+              <>
+                {(() => {
+                  const filteredEnquiries = customerEnquiries.filter((item) => {
+                    const searchText = [
+                      item.customer_name,
+                      item.customer_email,
+                      item.subject,
+                      item.message,
+                      item.enquiry_type,
+                    ]
+                      .join(" ")
+                      .toLowerCase();
+
+                    const matchesQuery = searchText.includes(
+                      enquirySearch.toLowerCase().trim()
+                    );
+
+                    const matchesStatus =
+                      enquiryStatusFilter === "all" ||
+                      String(item.status || "pending").toLowerCase() ===
+                        enquiryStatusFilter;
+
+                    return matchesQuery && matchesStatus;
+                  });
+
+                  const pageSize = 6;
+                  const totalPages = Math.max(
+                    1,
+                    Math.ceil(filteredEnquiries.length / pageSize)
+                  );
+
+                  const currentPage = Math.min(enquiriesPage, totalPages);
+
+                  const paginatedEnquiries = filteredEnquiries.slice(
+                    (currentPage - 1) * pageSize,
+                    currentPage * pageSize
+                  );
+
+                  return (
+                    <>
+                      <div className="enquiry-count">
+                        <span>
+                          <strong>{filteredEnquiries.length}</strong> enquiries found
+                        </span>
+                        <span>
+                          Total: <strong>{customerEnquiries.length}</strong>
+                        </span>
+                      </div>
+
+                      {filteredEnquiries.length === 0 ? (
+                        <div className="notification-empty">
+                          <MessageSquareText size={30} />
+                          <h3>No customer enquiries found</h3>
+                          <p>Customer messages will appear here.</p>
+                        </div>
+                      ) : (
+                        <div className="customer-enquiry-list">
+                          {paginatedEnquiries.map((item) => {
+                            const customerName = item.customer_name || "Customer";
+                            const status = String(
+                              item.status || "pending"
+                            ).toLowerCase();
+
+                            const statusLabel = {
+                              pending: "Pending",
+                              in_progress: "In Progress",
+                              resolved: "Resolved",
+                              rejected: "Rejected",
+                            }[status] || item.status || "Pending";
+
+                            return (
+                              <article
+                                className="customer-enquiry-card"
+                                key={item.id}
+                              >
+                                {/* CUSTOMER HEADER */}
+                                <div className="enquiry-card-header">
+                                  <div className="enquiry-customer-info">
+                                    <div className="enquiry-customer-avatar">
+                                      {customerName.charAt(0).toUpperCase()}
+                                    </div>
+
+                                    <div className="enquiry-customer-details">
+                                      <h3>{customerName}</h3>
+                                      <p>
+                                        {item.customer_email || "No email available"}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  <span className={`enquiry-status ${status}`}>
+                                    {statusLabel}
+                                  </span>
+                                </div>
+
+                                {/* ENQUIRY DETAILS */}
+                                <div className="enquiry-details">
+                                  <div className="enquiry-detail-item">
+                                    <span>ENQUIRY TYPE</span>
+                                    <strong>
+                                      {item.enquiry_type || "General Enquiry"}
+                                    </strong>
+                                  </div>
+
+                                  <div className="enquiry-detail-item">
+                                    <span>SUBJECT</span>
+                                    <strong>
+                                      {item.subject || "Customer Enquiry"}
+                                    </strong>
+                                  </div>
+
+                                  <div className="enquiry-detail-item">
+                                    <span>SUBMITTED DATE</span>
+                                    <strong>
+                                      {formatNotificationDate(item.created_at)}
+                                    </strong>
+                                  </div>
+                                </div>
+
+                                {/* CUSTOMER MESSAGE */}
+                                <div className="enquiry-message">
+                                  <strong>CUSTOMER MESSAGE</strong>
+                                  <p>
+                                    {expandedMessageId === item.id
+                                      ? item.message
+                                      : `${String(item.message || "").slice(0, 220)}${
+                                          String(item.message || "").length > 220
+                                            ? "..."
+                                            : ""
+                                        }`}
+                                  </p>
+
+                                  {String(item.message || "").length > 220 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedMessageId(
+                                          expandedMessageId === item.id
+                                            ? null
+                                            : item.id
+                                        )
+                                      }
+                                    >
+                                      {expandedMessageId === item.id
+                                        ? "Show Less"
+                                        : "Read More"}
+                                    </button>
+                                  )}
+                                </div>
+
+                                {/* STATUS AND REPLY */}
+                                <div className="enquiry-reply-area">
+                                  <div className="enquiry-control-group">
+                                    <label htmlFor={`status-${item.id}`}>
+                                      Update Status
+                                    </label>
+
+                                    <select
+                                      id={`status-${item.id}`}
+                                      value={status}
+                                      onChange={(event) =>
+                                        updateCustomerEnquiry(item.id, {
+                                          status: event.target.value,
+                                        })
+                                      }
+                                      disabled={enquiryUpdating === item.id}
+                                    >
+                                      <option value="pending">Pending</option>
+                                      <option value="in_progress">In Progress</option>
+                                      <option value="resolved">Resolved</option>
+                                      <option value="rejected">Rejected</option>
+                                    </select>
+                                  </div>
+
+                                  <div className="enquiry-control-group">
+                                    <label htmlFor={`reply-${item.id}`}>
+                                      Admin Reply
+                                    </label>
+
+                                    <textarea
+                                      id={`reply-${item.id}`}
+                                      rows={3}
+                                      placeholder="Write your reply to the customer..."
+                                      value={enquiryReplies[item.id] ?? ""}
+                                      onChange={(event) =>
+                                        setEnquiryReplies((previous) => ({
+                                          ...previous,
+                                          [item.id]: event.target.value,
+                                        }))
+                                      }
+                                    />
+                                  </div>
+
+                                  <div className="enquiry-actions">
+                                    <button
+                                      type="button"
+                                      disabled={
+                                        enquiryUpdating === item.id ||
+                                        !(enquiryReplies[item.id] || "").trim()
+                                      }
+                                      onClick={() =>
+                                        updateCustomerEnquiry(item.id, {
+                                          admin_reply: enquiryReplies[item.id].trim(),
+                                        })
+                                      }
+                                    >
+                                      <Send size={15} />
+                                      {enquiryUpdating === item.id
+                                        ? "Saving..."
+                                        : "Save Reply"}
+                                    </button>
+                                  </div>
+                                </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {totalPages > 1 && (
+                        <div className="enquiry-pagination">
+                          <button
+                            type="button"
+                            disabled={currentPage === 1}
+                            onClick={() => setEnquiriesPage(currentPage - 1)}
+                          >
+                            Previous
+                          </button>
+
+                          <span>
+                            Page {currentPage} of {totalPages}
+                          </span>
+
+                          <button
+                            type="button"
+                            disabled={currentPage === totalPages}
+                            onClick={() => setEnquiriesPage(currentPage + 1)}
+                          >
+                            Next
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </>
+            )}
+          </section>
+        )}
+
+          {/* NOTIFICATIONS */}
           {active === "Notifications" && (
             <div className="notifications-page">
               <section className="notification-summary">
@@ -2676,7 +2613,7 @@ function AdminDashboard({ user, onLogout }) {
                   <h2>Notifications Center</h2>
                   <p>
                     View customer activity alerts and send announcements to
-                    your customers.
+                    your customers and affiliates.
                   </p>
                 </div>
 
@@ -2699,13 +2636,13 @@ function AdminDashboard({ user, onLogout }) {
               )}
 
               {/* SEND ANNOUNCEMENT */}
-
               <section className="admin-panel announcement-panel">
                 <div className="panel-heading">
                   <div>
                     <span className="eyebrow">CUSTOMER COMMUNICATION</span>
                     <h2>Send an Announcement</h2>
                   </div>
+
                   <span className="announcement-heading-icon">
                     <Mail size={20} />
                   </span>
@@ -2732,7 +2669,7 @@ function AdminDashboard({ user, onLogout }) {
 
                   <textarea
                     id="announcement-message"
-                    placeholder="Write your announcement for customers..."
+                    placeholder="Write your announcement..."
                     value={announcementText}
                     onChange={(event) =>
                       setAnnouncementText(event.target.value)
@@ -2750,7 +2687,13 @@ function AdminDashboard({ user, onLogout }) {
                       setAnnouncementRecipient(event.target.value)
                     }
                   >
-                    <option value="all">All Customers</option>
+                    <option value="all">
+                      All Active Users (Customers and Affiliates)
+                    </option>
+
+                    <option value="customers">All Customers</option>
+
+                    <option value="affiliates">All Affiliates</option>
 
                     {usersList
                       .filter(
@@ -2767,11 +2710,54 @@ function AdminDashboard({ user, onLogout }) {
                       ))}
                   </select>
 
+                  <label htmlFor="announcement-image">
+                    Attach Image (Optional)
+                  </label>
+
+                  <div className="announcement-image-upload">
+                    <label htmlFor="announcement-image">
+                      Upload Image
+                    </label>
+
+                    <input
+                      id="announcement-image"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAnnouncementImage}
+                    />
+
+                    {announcementImage && (
+                      <div className="announcement-image-selected">
+                        <ImageIcon size={16} />
+                        <span>{announcementImage.name}</span>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAnnouncementImage(null);
+                            const input = document.getElementById(
+                              "announcement-image"
+                            );
+                            if (input) input.value = "";
+                          }}
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
+                    )}
+
+                    <small>Image formats supported. Maximum size: 5 MB.</small>
+                  </div>
+
                   <div className="announcement-form-footer">
                     <small>
                       {announcementRecipient === "all"
-                        ? "This announcement will be sent to all eligible customers."
-                        : "This announcement will be sent to the selected customer."}
+                        ? "The announcement will be sent to all active customers and affiliates."
+                        : announcementRecipient === "customers"
+                          ? `The announcement will be sent to ${customersList.length} active customers.`
+                          : announcementRecipient === "affiliates"
+                            ? `The announcement will be sent to ${affiliatesList.filter((affiliate) => !affiliate.is_staff && !affiliate.is_superuser && affiliate.is_active !== false).length} active affiliates.`
+                            : "The announcement will be sent to the selected user."}
                     </small>
 
                     <button
@@ -2789,7 +2775,6 @@ function AdminDashboard({ user, onLogout }) {
               </section>
 
               {/* NOTIFICATION INBOX */}
-
               <section className="admin-panel notification-inbox-panel">
                 <div className="panel-heading notification-inbox-heading">
                   <div>
@@ -2827,6 +2812,7 @@ function AdminDashboard({ user, onLogout }) {
                       onClick={() => setNotificationFilter(filter.value)}
                     >
                       {filter.label}
+
                       {filter.value === "unread" && unreadCount > 0 && (
                         <span>{unreadCount}</span>
                       )}
@@ -2879,6 +2865,7 @@ function AdminDashboard({ user, onLogout }) {
                         <div className="notification-item-content">
                           <div className="notification-item-top">
                             <h3>{item.title}</h3>
+
                             {!item.is_read && (
                               <span className="notification-new-label">
                                 New
@@ -2888,6 +2875,27 @@ function AdminDashboard({ user, onLogout }) {
 
                           <p>{item.message}</p>
 
+                          {item.image && (
+                            <a
+                              href={item.image}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="notification-image-link"
+                            >
+                              <img
+                                src={item.image}
+                                alt="Notification attachment"
+                                style={{
+                                  maxWidth: "180px",
+                                  maxHeight: "140px",
+                                  objectFit: "cover",
+                                  borderRadius: "8px",
+                                  marginTop: "10px",
+                                }}
+                              />
+                            </a>
+                          )}
+
                           <div className="notification-item-meta">
                             <span>
                               {String(item.type || "system").replace(
@@ -2895,7 +2903,9 @@ function AdminDashboard({ user, onLogout }) {
                                 (letter) => letter.toUpperCase()
                               )}
                             </span>
+
                             <span>•</span>
+
                             <span>
                               {formatNotificationDate(item.created_at)}
                             </span>
@@ -2940,11 +2950,25 @@ function AdminDashboard({ user, onLogout }) {
                   </div>
                 )}
               </section>
+
+              <div className="sent-history-button-wrapper">
+                <button
+                  type="button"
+                  className="sent-history-navigation-btn"
+                  onClick={() => navigate("/admin/notifications/history")}
+                >
+                  <Megaphone size={17} />
+                  Sent Announcement History
+                  <ArrowRight size={16} />
+                </button>
+              </div>
             </div>
           )}
 
-          {/* PROFILE */}
+          {/* ORDERS & SHIPMENTS */}
+          {active === "Orders & Shipments" && <AdminOrdersPanel />}
 
+          {/* PROFILE */}
           {active === "Profile" && (
             <section className="admin-panel full-panel">
               <h2>Administrator Profile</h2>
@@ -2969,6 +2993,22 @@ function AdminDashboard({ user, onLogout }) {
           )}
         </main>
       </div>
+
+      <style>{`
+        @media (max-width: 760px) {
+          .admin-chat-layout {
+            grid-template-columns: 1fr !important;
+          }
+
+          .sent-history-button-container {
+            justify-content: stretch !important;
+          }
+
+          .sent-history-button-container button {
+            width: 100%;
+          }
+        }
+      `}</style>
     </div>
   );
 }

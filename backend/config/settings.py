@@ -16,7 +16,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Load environment variables from backend/.env
 load_dotenv(BASE_DIR / ".env")
-
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 # ==========================================
 # SECURITY SETTINGS
@@ -31,7 +31,6 @@ DEBUG = os.getenv(
     "DEBUG",
     "False" if os.getenv("RENDER") else "True"
 ).lower() == "true"
-
 
 ALLOWED_HOSTS = [
     "localhost",
@@ -75,8 +74,6 @@ INSTALLED_APPS = [
     # ZAYLO applications
     "products",
     "users",
-    'affiliaters',
-    "translations_api"
 ]
 
 
@@ -86,15 +83,15 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
 
-    # CORS middleware must be at the top
-    "corsheaders.middleware.CorsMiddleware",
-
     "django.middleware.security.SecurityMiddleware",
 
     # Static file serving
     "whitenoise.middleware.WhiteNoiseMiddleware",
 
     "django.contrib.sessions.middleware.SessionMiddleware",
+
+    # CORS middleware - must be before CommonMiddleware
+    "corsheaders.middleware.CorsMiddleware",
 
     "django.middleware.common.CommonMiddleware",
 
@@ -105,7 +102,6 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
 
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-
 ]
 
 
@@ -114,30 +110,26 @@ MIDDLEWARE = [
 # ==========================================
 
 CORS_ALLOWED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "http://localhost:5174,"
+        "http://127.0.0.1:5174,"
+        "https://hyper-test-venu.vercel.app",
+    ).split(",")
+    if origin.strip()
+]
 
-    # Vite development server
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-
-    # Current frontend port
-    "http://localhost:5174",
-    "http://127.0.0.1:5174",
-
-    # Production frontend
-    "https://hyper-test-venu.vercel.app",
-
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://.*\.vercel\.app$",
+    r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOW_ALL_ORIGINS = False
-
-# Allow headers required by React API requests
-from corsheaders.defaults import default_headers
-
-CORS_ALLOW_HEADERS = list(default_headers) + [
-    "authorization",
-]
 
 
 # ==========================================
@@ -145,15 +137,18 @@ CORS_ALLOW_HEADERS = list(default_headers) + [
 # ==========================================
 
 CSRF_TRUSTED_ORIGINS = [
-
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-
-    "http://localhost:5174",
-    "http://127.0.0.1:5174",
-
-    "https://hyper-test-venu.vercel.app",
-
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CSRF_TRUSTED_ORIGINS",
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "http://localhost:5174,"
+        "http://127.0.0.1:5174,"
+        "https://hyper-test-venu.vercel.app,"
+        "https://*.vercel.app,"
+        "https://*.onrender.com",
+    ).split(",")
+    if origin.strip()
 ]
 
 
@@ -358,24 +353,3 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 # ==========================================
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-
-# =========================================================
-# ZAYLOPE AFFILIATE MEMBERS API
-# =========================================================
-
-ZAYLOPE_AFFILIATE_API_URL = os.getenv(
-    "ZAYLOPE_AFFILIATE_API_URL",
-    "http://127.0.0.1:8000/api/v1/applicants/affiliate-members/export/"
-)
-
-ZAYLOPE_AFFILIATE_API_KEY = os.getenv(
-    "ZAYLOPE_AFFILIATE_API_KEY",
-    ""
-)
-
-ZAYLOPE_AFFILIATE_API_TIMEOUT = int(
-    os.getenv("ZAYLOPE_AFFILIATE_API_TIMEOUT", "20")
-)
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")

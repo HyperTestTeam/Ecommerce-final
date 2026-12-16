@@ -7,14 +7,6 @@ from .models import Product, ProductImage
 
 
 # ==========================================
-# IMAGE CONFIGURATION
-# ==========================================
-
-MIN_PRODUCT_IMAGES = 3
-MAX_PRODUCT_IMAGES = 6
-
-
-# ==========================================
 # PRODUCT IMAGE SERIALIZER
 # ==========================================
 
@@ -51,6 +43,7 @@ class ProductSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    # Original uploaded image files
     image_files = serializers.ListField(
         child=serializers.ImageField(),
         write_only=True,
@@ -58,6 +51,7 @@ class ProductSerializer(serializers.ModelSerializer):
         allow_empty=True
     )
 
+    # Image URLs
     image_urls = serializers.CharField(
         write_only=True,
         required=False,
@@ -83,9 +77,9 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
 
-        # ----------------------------------
+        # ==================================
         # PRICE VALIDATION
-        # ----------------------------------
+        # ==================================
 
         mrp = attrs.get(
             "mrp",
@@ -116,13 +110,18 @@ class ProductSerializer(serializers.ModelSerializer):
                     )
                 })
 
-        # ----------------------------------
+        # ==================================
         # AFFILIATE VALIDATION
-        # ----------------------------------
+        # ==================================
 
         affiliate_enabled = attrs.get(
             "affiliate_enabled",
             getattr(self.instance, "affiliate_enabled", False)
+        )
+
+        product_url = attrs.get(
+            "product_url",
+            getattr(self.instance, "product_url", "")
         )
 
         affiliate_platform = attrs.get(
@@ -142,6 +141,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
         errors = {}
 
+        # Validate commission type and amount
         if commission_value is not None:
 
             if commission_value < Decimal("0"):
@@ -157,9 +157,13 @@ class ProductSerializer(serializers.ModelSerializer):
                     "Percentage commission cannot exceed 100%."
                 )
 
+        # Affiliate-specific required fields
         if affiliate_enabled:
 
-            # Product URL is no longer required.
+            if not product_url:
+                errors["product_url"] = (
+                    "Affiliate product URL is required."
+                )
 
             if not affiliate_platform:
                 errors["affiliate_platform"] = (
@@ -174,38 +178,26 @@ class ProductSerializer(serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
 
-        # ----------------------------------
+        # ==================================
         # IMAGE VALIDATION
-        # ----------------------------------
+        # ==================================
 
         image_files = attrs.get("image_files", [])
 
         image_urls_provided = "image_urls" in attrs
+        image_urls = attrs.get("image_urls", None)
 
-        raw_image_urls = attrs.get("image_urls", None)
-
+        # Convert URLs into a list
         if image_urls_provided:
 
-            if isinstance(raw_image_urls, list):
-                image_urls = raw_image_urls
-            else:
-                image_urls = str(
-                    raw_image_urls or ""
-                ).replace("\n", ",").split(",")
-
             image_urls = [
-                str(url).strip()
-                for url in image_urls
-                if str(url).strip()
+                url.strip()
+                for url in image_urls.replace("\n", ",").split(",")
+                if url.strip()
             ]
 
             attrs["image_urls"] = image_urls
 
-        else:
-
-            image_urls = []
-
-        # Existing image counts
         existing_uploaded_count = 0
         existing_url_count = 0
 
@@ -221,42 +213,30 @@ class ProductSerializer(serializers.ModelSerializer):
                 if url.strip()
             ])
 
-        # Calculate final image count
-        if self.instance:
+        total_images = (
+            existing_uploaded_count
+            + existing_url_count
+            + len(image_files)
+        )
 
-            total_images = (
-                existing_uploaded_count
-                + len(image_files)
-                + (
-                    len(image_urls)
-                    if image_urls_provided
-                    else existing_url_count
-                )
-            )
+        # If new URLs are provided, replace old URL count
+        if image_urls_provided:
 
-        else:
+            total_images -= existing_url_count
+            total_images += len(image_urls)
 
-            total_images = (
-                len(image_files)
-                + len(image_urls)
-            )
-
-        if total_images < MIN_PRODUCT_IMAGES:
+        # Minimum 3 images for new products
+        if not self.instance and total_images < 3:
 
             raise serializers.ValidationError({
-                "images": (
-                    f"At least {MIN_PRODUCT_IMAGES} "
-                    "product images are required."
-                )
+                "images": "At least 3 product images are required."
             })
 
-        if total_images > MAX_PRODUCT_IMAGES:
+        # Maximum 6 images
+        if total_images > 6:
 
             raise serializers.ValidationError({
-                "images": (
-                    f"Maximum {MAX_PRODUCT_IMAGES} "
-                    "product images are allowed."
-                )
+                "images": "Maximum 6 product images are allowed."
             })
 
         return attrs
@@ -277,12 +257,13 @@ class ProductSerializer(serializers.ModelSerializer):
             []
         )
 
+        # Store URLs in existing images field
         validated_data["images"] = ",".join(image_urls)
 
-        product = Product.objects.create(
-            **validated_data
-        )
+        # Create product
+        product = Product.objects.create(**validated_data)
 
+        # Save original uploaded image files
         for image_file in image_files:
 
             ProductImage.objects.create(
@@ -308,16 +289,20 @@ class ProductSerializer(serializers.ModelSerializer):
             None
         )
 
+        # Update normal product fields
         for attr, value in validated_data.items():
 
             setattr(instance, attr, value)
 
+        # Update image URLs only if provided
         if image_urls is not None:
 
             instance.images = ",".join(image_urls)
 
         instance.save()
 
+        # Add new uploaded images
+        # Existing uploaded images are preserved
         for image_file in image_files:
 
             ProductImage.objects.create(

@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Flame,
@@ -11,10 +11,9 @@ import {
   Tag,
   Sparkles,
 } from "lucide-react";
+import { resolveMediaUrl } from "../utils/api.js";
 import { fetchTodayTopDeals } from "../utils/store.js";
 import "./TodayTopDeals.css";
-
-const API_BASE = "http://127.0.0.1:8000";
 
 const getProductImage = (product) => {
   const image =
@@ -23,17 +22,13 @@ const getProductImage = (product) => {
     product.image ||
     "";
 
-  if (!image) return "";
-
-  if (image.startsWith("http") || image.startsWith("data:")) {
-    return image;
-  }
-
-  return `${API_BASE}${image.startsWith("/") ? "" : "/"}${image}`;
+  return resolveMediaUrl(image);
 };
 
 function TodayTopDeals() {
   const { t } = useTranslation();
+  const outletContext = useOutletContext() || {};
+  const { addToCart } = outletContext;
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,6 +81,11 @@ function TodayTopDeals() {
   const handleAddToCart = (product) => {
     if (Number(product.stock_quantity || 0) <= 0) {
       alert(t("productCurrentlySoldOut"));
+      return;
+    }
+
+    if (addToCart) {
+      addToCart(product);
       return;
     }
 

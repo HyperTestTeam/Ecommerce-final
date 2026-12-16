@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 
+import { API_BASE_URL } from "../utils/api.js";
 import "./HelpCenter.css";
 
 function HelpCenter() {
@@ -38,10 +39,6 @@ function HelpCenter() {
   const [enquiryType, setEnquiryType] = useState("General Enquiry");
   const [enquiryMessage, setEnquiryMessage] = useState("");
 
-  const [submitting, setSubmitting] = useState(false);
-  const [submitMessage, setSubmitMessage] = useState("");
-  const [submitError, setSubmitError] = useState(false);
-
   const [currentUser] = useState(() => {
     try {
       return (
@@ -51,10 +48,6 @@ function HelpCenter() {
       return {};
     }
   });
-
-  // ==========================================
-  // HELP TOPICS
-  // ==========================================
 
   const helpTopics = [
     {
@@ -95,10 +88,6 @@ function HelpCenter() {
     },
   ];
 
-  // ==========================================
-  // FAQ DATA
-  // ==========================================
-
   const faqs = [
     {
       question: t("faqTrackQuestion"),
@@ -126,10 +115,6 @@ function HelpCenter() {
     },
   ];
 
-  // ==========================================
-  // ENQUIRY OPTIONS
-  // ==========================================
-
   const enquiryOptions = [
     { value: "General Enquiry", label: t("generalEnquiry") },
     { value: "Order Related", label: t("orderRelated") },
@@ -141,19 +126,11 @@ function HelpCenter() {
     { value: "Other", label: t("other") },
   ];
 
-  // ==========================================
-  // FILTER FAQ
-  // ==========================================
-
   const filteredFaqs = faqs.filter((faq) =>
     `${faq.question} ${faq.answer}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
-
-  // ==========================================
-  // NEWSLETTER
-  // ==========================================
 
   const handleSubscribe = (e) => {
     e.preventDefault();
@@ -164,62 +141,38 @@ function HelpCenter() {
     setEmail("");
   };
 
-  // ==========================================
-  // OPEN CONTACT FORM
-  // ==========================================
-
   const openContactForm = () => {
-    setSubmitMessage("");
-    setSubmitError(false);
     setShowContactForm(true);
   };
 
-  // ==========================================
-  // CLOSE CONTACT FORM
-  // ==========================================
-
   const closeContactForm = () => {
-    if (submitting) return;
-
     setShowContactForm(false);
-    setSubmitMessage("");
-    setSubmitError(false);
   };
 
-  // ==========================================
-  // SUBMIT ENQUIRY TO DJANGO BACKEND
-  // ==========================================
-
+  
   const handleEnquirySubmit = async (e) => {
     e.preventDefault();
 
     if (!enquirySubject.trim() || !enquiryMessage.trim()) {
-      setSubmitError(true);
-      setSubmitMessage(t("fillAllEnquiryDetails"));
+      alert(t("fillAllEnquiryDetails"));
       return;
     }
 
     if (!currentUser.id || !currentUser.email) {
-      setSubmitError(true);
-      setSubmitMessage(t("loginToSubmitEnquiry"));
+      alert(t("loginToSubmitEnquiry"));
       return;
     }
 
     const token = sessionStorage.getItem("zaylo_access_token");
 
     if (!token) {
-      setSubmitError(true);
-      setSubmitMessage("Please login again to submit your enquiry.");
+      alert("Your login session has expired. Please log in again.");
       return;
     }
 
     try {
-      setSubmitting(true);
-      setSubmitMessage("");
-      setSubmitError(false);
-
       const response = await fetch(
-        "http://127.0.0.1:8000/api/users/enquiries/",
+        `${API_BASE_URL}/users/enquiries/`,
         {
           method: "POST",
           headers: {
@@ -234,59 +187,31 @@ function HelpCenter() {
         }
       );
 
-      const result = await response.json().catch(() => ({}));
+      const data = await response.json();
 
       if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          throw new Error(
-            "Your login session is invalid. Please login again."
-          );
-        }
-
-        const errorText =
-          result.detail ||
-          result.message ||
-          (typeof result === "object"
-            ? Object.values(result).flat().join(" ")
-            : "");
-
         throw new Error(
-          errorText || "Unable to submit enquiry. Please try again."
+          data.error || data.detail || "Unable to submit your enquiry."
         );
       }
 
-      setSubmitError(false);
-      setSubmitMessage(
-        "Your enquiry has been submitted successfully! Our support team will contact you soon."
-      );
+      alert("Your enquiry has been submitted successfully!");
 
       setEnquirySubject("");
       setEnquiryType("General Enquiry");
       setEnquiryMessage("");
+      setShowContactForm(false);
 
     } catch (error) {
-      console.error("Enquiry submission error:", error);
-
-      setSubmitError(true);
-      setSubmitMessage(
-        error.message || "Something went wrong. Please try again."
-      );
-    } finally {
-      setSubmitting(false);
+      console.error("Customer enquiry submission error:", error);
+      alert(error.message || "Unable to connect to the backend.");
     }
   };
 
-  // ==========================================
-  // COMPONENT UI
-  // ==========================================
 
   return (
     <div className="help-page">
-
-      {/* ======================================
-          CONTACT FORM POPUP
-      ====================================== */}
-
+      {/* CONTACT FORM POPUP */}
       {showContactForm && (
         <div
           className="contact-modal-overlay"
@@ -309,16 +234,12 @@ function HelpCenter() {
                 type="button"
                 onClick={closeContactForm}
                 aria-label={t("closeContactForm")}
-                disabled={submitting}
               >
                 <X size={22} />
               </button>
             </div>
 
             <form onSubmit={handleEnquirySubmit}>
-
-              {/* USER NAME */}
-
               <label>{t("yourName")}</label>
 
               <input
@@ -327,8 +248,6 @@ function HelpCenter() {
                 placeholder={t("loginToViewName")}
                 readOnly
               />
-
-              {/* USER EMAIL */}
 
               <label>{t("emailAddress")}</label>
 
@@ -339,26 +258,18 @@ function HelpCenter() {
                 readOnly
               />
 
-              {/* ENQUIRY TYPE */}
-
               <label>{t("enquiryType")}</label>
 
               <select
                 value={enquiryType}
                 onChange={(e) => setEnquiryType(e.target.value)}
-                disabled={submitting}
               >
                 {enquiryOptions.map((option) => (
-                  <option
-                    key={option.value}
-                    value={option.value}
-                  >
+                  <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
               </select>
-
-              {/* SUBJECT */}
 
               <label>{t("subject")}</label>
 
@@ -368,11 +279,7 @@ function HelpCenter() {
                 value={enquirySubject}
                 onChange={(e) => setEnquirySubject(e.target.value)}
                 required
-                maxLength={200}
-                disabled={submitting}
               />
-
-              {/* MESSAGE */}
 
               <label>{t("yourMessage")}</label>
 
@@ -382,67 +289,30 @@ function HelpCenter() {
                 onChange={(e) => setEnquiryMessage(e.target.value)}
                 rows={5}
                 required
-                maxLength={5000}
-                disabled={submitting}
               />
-
-              {/* SUCCESS / ERROR MESSAGE */}
-
-              {submitMessage && (
-                <div
-                  style={{
-                    padding: "12px 15px",
-                    marginTop: "12px",
-                    marginBottom: "12px",
-                    borderRadius: "10px",
-                    fontSize: "14px",
-                    lineHeight: "1.5",
-                    background: submitError ? "#fff0f0" : "#e9fff4",
-                    color: submitError ? "#dc2626" : "#047857",
-                    border: submitError
-                      ? "1px solid #fecaca"
-                      : "1px solid #a7f3d0",
-                  }}
-                  role="status"
-                >
-                  {submitMessage}
-                </div>
-              )}
-
-              {/* SUBMIT BUTTON */}
 
               <button
                 type="submit"
                 className="contact-submit-btn"
-                disabled={submitting}
               >
-                {submitting
-                  ? "Submitting..."
-                  : t("submitRequest")}
-
-                {!submitting && <ArrowRight size={18} />}
+                {t("submitRequest")}
+                <ArrowRight size={18} />
               </button>
-
             </form>
           </div>
         </div>
       )}
 
-      {/* ======================================
-          HERO SECTION
-      ====================================== */}
-
+      {/* HERO SECTION */}
       <section className="help-hero">
         <div className="help-hero-content">
-
           <span className="help-label">
             <Headphones size={19} />
             {t("helpCenter")}
           </span>
 
           <h1>
-            {t("howCanWe")} <span>{t("help")}</span>{" "}
-            {t("youQuestion")}
+            {t("howCanWe")} <span>{t("help")}</span> {t("youQuestion")}
           </h1>
 
           <p>{t("helpHeroDescription")}</p>
@@ -466,11 +336,9 @@ function HelpCenter() {
               {t("search")}
             </button>
           </form>
-
         </div>
 
         <div className="help-hero-art">
-
           <div className="help-chat-bubble">
             {t("wereHere")}
             <br />
@@ -489,16 +357,11 @@ function HelpCenter() {
 
           <Sparkles className="help-sparkle sparkle-one" />
           <Sparkles className="help-sparkle sparkle-two" />
-
         </div>
       </section>
 
-      {/* ======================================
-          QUICK HELP
-      ====================================== */}
-
+      {/* QUICK HELP */}
       <section className="help-section">
-
         <div className="help-section-heading">
           <h2>
             <i />
@@ -512,7 +375,6 @@ function HelpCenter() {
         </div>
 
         <div className="quick-help-grid">
-
           {helpTopics.map((item) => {
             const Icon = item.icon;
 
@@ -547,23 +409,16 @@ function HelpCenter() {
               </button>
             );
           })}
-
         </div>
       </section>
 
-      {/* ======================================
-          FAQ + CONTACT
-      ====================================== */}
-
+      {/* FAQ + CONTACT */}
       <section
         className="help-main-grid"
         id="help-faq"
       >
-
         {/* FAQ SECTION */}
-
         <div className="help-faq-section">
-
           <div className="help-section-heading">
             <h2>
               <i />
@@ -576,7 +431,6 @@ function HelpCenter() {
           </div>
 
           <div className="help-faq-list">
-
             {filteredFaqs.length ? (
               filteredFaqs.map((faq, index) => (
                 <div
@@ -611,16 +465,12 @@ function HelpCenter() {
                 <span>{t("tryAnotherKeyword")}</span>
               </div>
             )}
-
           </div>
         </div>
 
         {/* CONTACT SECTION */}
-
         <aside className="help-contact-card">
-
           <div className="help-contact-content">
-
             <span className="help-contact-label">
               {t("stillNeedHelp")}
             </span>
@@ -677,13 +527,10 @@ function HelpCenter() {
 
               <ChevronRight size={19} />
             </button>
-
           </div>
 
           {/* CONTACT ART */}
-
           <div className="help-contact-art">
-
             <div className="support-headset">
               <Headphones size={54} />
             </div>
@@ -698,29 +545,22 @@ function HelpCenter() {
             />
 
             <Sparkles className="support-star" />
-
           </div>
         </aside>
-
       </section>
 
-      {/* ======================================
-          NEWSLETTER
-      ====================================== */}
-
+      {/* NEWSLETTER */}
       <section className="help-newsletter">
-
         <div className="newsletter-intro">
-
           <span className="newsletter-megaphone">
             <Megaphone size={39} />
           </span>
 
           <div>
             <h2>{t("joinZayloFamily")}</h2>
+
             <p>{t("newsletterDescription")}</p>
           </div>
-
         </div>
 
         <form
@@ -753,15 +593,10 @@ function HelpCenter() {
           <span>▶</span>
           <span>𝕏</span>
         </div>
-
       </section>
 
-      {/* ======================================
-          FOOTER
-      ====================================== */}
-
+      {/* FOOTER */}
       <footer className="help-footer">
-
         <span>
           © {new Date().getFullYear()} ZayloPe.
           {` ${t("allRightsReserved")}`}
@@ -771,9 +606,7 @@ function HelpCenter() {
           {t("madeWithCare")}
           <span className="footer-heart"> ♥</span>
         </span>
-
       </footer>
-
     </div>
   );
 }

@@ -2,8 +2,9 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { Globe } from "lucide-react";
+import { API_BASE_URL } from "../utils/api.js";
 
-const API_URL = "http://127.0.0.1:8000/api/users/language/";
+const API_URL = `${API_BASE_URL}/users/language/`;
 
 function LanguageSelector() {
   const { i18n, t } = useTranslation();

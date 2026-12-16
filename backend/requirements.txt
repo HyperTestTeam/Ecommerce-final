@@ -9,3 +9,4 @@ PyMySQL
 cryptography
 gunicorn
 whitenoise
+requests

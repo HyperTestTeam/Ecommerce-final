@@ -1,7 +1,8 @@
 
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { resolveMediaUrl } from "../utils/api.js";
 import { fetchTrendingProducts } from "../utils/store.js";
 import {
   ShoppingBag,
@@ -9,8 +10,6 @@ import {
   ArrowRight,
 } from "lucide-react";
 import "./TrendingNow.css";
-
-const API_BASE = "http://127.0.0.1:8000";
 
 const getProductName = (product) =>
   product.product_name || product.name || "ZAYLO Product";
@@ -30,18 +29,7 @@ const getProductImages = (product) => {
 
   return images
     .filter(Boolean)
-    .map((image) => {
-      if (typeof image !== "string") return "";
-
-      if (
-        image.startsWith("http") ||
-        image.startsWith("data:")
-      ) {
-        return image;
-      }
-
-      return `${API_BASE}${image.startsWith("/") ? "" : "/"}${image}`;
-    })
+    .map((image) => resolveMediaUrl(image))
     .filter(Boolean);
 };
 
@@ -61,6 +49,8 @@ const isPublished = (product) => {
 function TrendingNow() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const outletContext = useOutletContext() || {};
+  const { addToCart } = outletContext;
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -115,11 +105,12 @@ function TrendingNow() {
       return;
     }
 
-    alert(
-      t("productSelected", {
-        name: getProductName(product),
-      })
-    );
+    if (addToCart) {
+      addToCart(product);
+      return;
+    }
+
+    navigate("/login");
   };
 
   const formatPrice = (price) =>
