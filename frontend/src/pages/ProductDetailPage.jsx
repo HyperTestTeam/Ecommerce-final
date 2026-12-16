@@ -24,6 +24,7 @@ function ProductDetailPage() {
 
   const [product, setProduct] = useState(null);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [selectedSize, setSelectedSize] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -36,6 +37,7 @@ function ProductDetailPage() {
         setLoading(true);
         setError("");
         setSelectedImage(0);
+        setSelectedSize(""); // reset size when product changes
 
         let data = null;
         try {
@@ -50,7 +52,18 @@ function ProductDetailPage() {
           }
         }
 
-        if (active) setProduct(data);
+        if (active) {
+          setProduct(data);
+
+          // Auto-select first size if available
+          const sizes = data?.sizes;
+          if (sizes) {
+            const sizeList = Array.isArray(sizes) ? sizes : [sizes];
+            if (sizeList.length > 0) {
+              setSelectedSize(String(sizeList[0]));
+            }
+          }
+        }
       } catch (err) {
         if (active) {
           setError(err?.message || "Unable to load product details.");
@@ -118,9 +131,31 @@ function ProductDetailPage() {
   const soldOut = stock <= 0;
   const wishlisted = isInWishlist ? isInWishlist(product) : false;
 
+  // Normalize sizes to array
+  const sizeOptions = product.sizes
+    ? Array.isArray(product.sizes)
+      ? product.sizes.map(String)
+      : [String(product.sizes)]
+    : [];
+
+  const hasSizes = sizeOptions.length > 0;
+
   const handleAddToCart = () => {
     if (soldOut) return;
-    addToCart?.(product);
+
+    if (hasSizes && !selectedSize) {
+      setNotice(
+        t("selectSize", { defaultValue: "Please select a size" })
+      );
+      return;
+    }
+
+    // Pass selected size with the product
+    const productToAdd = hasSizes
+      ? { ...product, selectedSize }
+      : product;
+
+    addToCart?.(productToAdd);
     setNotice(t("productAdded", { defaultValue: "Product added to cart" }));
   };
 
@@ -199,6 +234,40 @@ function ProductDetailPage() {
               <p className="product-detail-desc">{product.description}</p>
             )}
 
+            {/* Dynamic Size Selection */}
+            {hasSizes && (
+              <div className="product-detail-size-selector">
+                <div className="product-detail-size-header">
+                  <small>{t("size", { defaultValue: "Size" })}</small>
+                  {selectedSize && (
+                    <span className="selected-size-label">
+                      {t("selected", { defaultValue: "Selected" })}:{" "}
+                      <strong>{selectedSize}</strong>
+                    </span>
+                  )}
+                </div>
+
+                <div className="product-detail-size-options">
+                  {sizeOptions.map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      className={`product-detail-size-btn ${
+                        selectedSize === size ? "active" : ""
+                      }`}
+                      onClick={() => {
+                        setSelectedSize(size);
+                        setNotice(""); // clear previous notice
+                      }}
+                      disabled={soldOut}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="product-detail-specs">
               <div>
                 <small>Brand</small>
@@ -214,23 +283,13 @@ function ProductDetailPage() {
                   <span>{product.quality_fabric_type}</span>
                 </div>
               )}
-              {product.sizes && (
-                <div>
-                  <small>{t("size", { defaultValue: "Sizes" })}</small>
-                  <span>
-                    {Array.isArray(product.sizes)
-                      ? product.sizes.join(", ")
-                      : product.sizes}
-                  </span>
-                </div>
-              )}
             </div>
 
             <div className="product-detail-actions">
               <button
                 type="button"
                 className="zaylo-primary-cta"
-                disabled={soldOut}
+                disabled={soldOut || (hasSizes && !selectedSize)}
                 onClick={handleAddToCart}
               >
                 <ShoppingCart size={18} />
