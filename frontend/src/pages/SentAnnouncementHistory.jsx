@@ -12,7 +12,11 @@ import {
   Inbox,
 } from "lucide-react";
 
-import { API_BASE_URL, getAuthToken } from "../utils/api.js";
+import {
+  API_BASE_URL,
+  fetchWithTimeout,
+  getAuthToken,
+} from "../utils/api.js";
 import "./SentAnnouncementHistory.css";
 
 const API = `${API_BASE_URL}/users/notifications/`;
@@ -84,8 +88,13 @@ function SentAnnouncementHistory({ user }) {
 
   const t = TEXT[language] || TEXT.en;
 
+  const isAdmin =
+    String(user?.role || "").toLowerCase() === "admin" ||
+    user?.is_staff === true ||
+    user?.is_superuser === true;
+
   const [announcements, setAnnouncements] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(isAdmin);
   const [error, setError] = useState("");
 
   const getHeaders = () => {
@@ -93,11 +102,6 @@ function SentAnnouncementHistory({ user }) {
 
     return token ? { Authorization: `Bearer ${token}` } : {};
   };
-
-  const isAdmin =
-    String(user?.role || "").toLowerCase() === "admin" ||
-    user?.is_staff === true ||
-    user?.is_superuser === true;
 
   const handleBack = () => {
     navigate("/admin", {
@@ -110,7 +114,7 @@ function SentAnnouncementHistory({ user }) {
     setError("");
 
     try {
-      const response = await fetch(`${API}sent/?language=${language}`, {
+      const response = await fetchWithTimeout(`${API}sent/?language=${language}`, {
         headers: getHeaders(),
       });
 
@@ -134,10 +138,36 @@ function SentAnnouncementHistory({ user }) {
   };
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchHistory();
-    }
-  }, [language, isAdmin]);
+    if (!isAdmin) return undefined;
+    let active = true;
+    const token = getAuthToken();
+
+    fetchWithTimeout(`${API}sent/?language=${language}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(t.failed);
+        return response.json();
+      })
+      .then((data) => {
+        if (!active) return;
+        setAnnouncements(
+          Array.isArray(data)
+            ? data
+            : data.announcements || data.notifications || []
+        );
+      })
+      .catch((err) => {
+        if (active) setError(err.message || t.failed);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [language, isAdmin, t.failed]);
 
   const handleDelete = async (id) => {
     if (!window.confirm(t.confirm)) return;
