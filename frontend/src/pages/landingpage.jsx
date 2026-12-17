@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import "./landingpage.css";
-import TrendingNow from "./TrendingNow";
 
 const slides = [
   "/slide%201.png",
@@ -305,9 +304,6 @@ function LandingPage() {
             </div>
           </div>
         </section>
-
-        {/* TRENDING PRODUCTS */}
-        <TrendingNow />
 
         {/* SHOP BY CATEGORY */}
         <section className="shop-categories" id="categories">

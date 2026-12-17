@@ -20,11 +20,7 @@ import {
   ChevronUp,
   CheckCircle2,
 } from "lucide-react";
-import {
-  API_BASE_URL,
-  fetchWithTimeout,
-  getAuthToken,
-} from "../utils/api.js";
+import { API_BASE_URL, getAuthToken } from "../utils/api.js";
 import "./Notifications.css";
 
 const API = `${API_BASE_URL}/users/notifications/`;
@@ -237,7 +233,7 @@ const getHeaders = (includeJson = true) => {
     setError("");
 
     try {
-      const response = await fetchWithTimeout(
+      const response = await fetch(
         `${API}?filter=all&language=${language}`,
         { headers: getHeaders() }
       );

@@ -1,4 +1,4 @@
-import { API_BASE_URL, fetchWithTimeout, getAuthToken } from "./api.js";
+import { API_BASE_URL, getAuthToken } from "./api.js";
 
 const LOCAL_ORDERS_KEY = "zaylo_orders";
 
@@ -152,7 +152,7 @@ export async function fetchUserProfileForOrder() {
   const savedGender = localStorage.getItem("zaylo_user_gender") || "";
 
   try {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/users/profile/`, {
+    const response = await fetch(`${API_BASE_URL}/users/profile/`, {
       headers: authHeaders(false),
     });
 
@@ -197,7 +197,7 @@ export async function updateUserProfile(updates) {
   };
 
   try {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/users/profile/`, {
+    const response = await fetch(`${API_BASE_URL}/users/profile/`, {
       method: "PATCH",
       headers: authHeaders(true),
       body: JSON.stringify({
@@ -259,7 +259,7 @@ export async function updateUserProfile(updates) {
  */
 export async function createRazorpayTestOrder(amount) {
   try {
-    const response = await fetchWithTimeout(
+    const response = await fetch(
       `${API_BASE_URL}/users/orders/razorpay-config/`,
       {
         method: "POST",
@@ -321,7 +321,7 @@ export function loadRazorpayScript() {
  */
 export async function createOrder(payload) {
   try {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/users/orders/`, {
+    const response = await fetch(`${API_BASE_URL}/users/orders/`, {
       method: "POST",
       headers: authHeaders(true),
       body: JSON.stringify(payload),
@@ -373,7 +373,7 @@ export async function fetchUserOrders() {
   const sessionUser = getSessionUser();
 
   try {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/users/orders/`, {
+    const response = await fetch(`${API_BASE_URL}/users/orders/`, {
       headers: authHeaders(false),
     });
 
@@ -407,7 +407,7 @@ export async function fetchUserOrders() {
  */
 export async function fetchAdminOrders() {
   try {
-    const response = await fetchWithTimeout(`${API_BASE_URL}/users/admin/orders/`, {
+    const response = await fetch(`${API_BASE_URL}/users/admin/orders/`, {
       headers: authHeaders(false),
     });
 
@@ -433,7 +433,7 @@ export async function fetchAdminOrders() {
  */
 export async function updateOrderShipment(orderId, updates) {
   try {
-    const response = await fetchWithTimeout(
+    const response = await fetch(
       `${API_BASE_URL}/users/admin/orders/${orderId}/`,
       {
         method: "PATCH",

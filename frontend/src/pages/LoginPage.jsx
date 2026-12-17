@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -17,11 +17,7 @@ import {
 } from "lucide-react";
 
 import i18n from "../i18n";
-import {
-  API_BASE_URL,
-  fetchWithTimeout,
-  warmUpBackend,
-} from "../utils/api.js";
+import { API_BASE_URL } from "../utils/api.js";
 import "./LoginPage.css";
 
 const API_URL = `${API_BASE_URL}/users/login/`;
@@ -33,10 +29,6 @@ export default function LoginPage({ onSignin, onBack, notice }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
-
-  useEffect(() => {
-    warmUpBackend();
-  }, []);
 
   const signupEmail = location.state?.email || "";
   const signupNotice = location.state?.notice || "";
@@ -103,21 +95,17 @@ export default function LoginPage({ onSignin, onBack, notice }) {
     try {
       setLoading(true);
 
-      const response = await fetchWithTimeout(
-        API_URL,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            email,
-            password,
-          }),
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
         },
-        30000
-      );
+        body: JSON.stringify({
+          email,
+          password,
+        }),
+      });
 
       const responseText = await response.text();
 
@@ -183,18 +171,45 @@ export default function LoginPage({ onSignin, onBack, notice }) {
       localStorage.setItem("access", data.access);
       localStorage.setItem("refresh", data.refresh);
 
-      // APPLY SAVED LANGUAGE WITHOUT BLOCKING LOGIN NAVIGATION
+      // GET SAVED LANGUAGE FROM BACKEND
       let savedLanguage = data.language;
+
+      if (!["en", "te", "hi"].includes(savedLanguage)) {
+        try {
+          const languageResponse = await fetch(LANGUAGE_API_URL, {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${data.access}`,
+            },
+          });
+
+          if (languageResponse.ok) {
+            const languageData = await languageResponse.json();
+
+            savedLanguage = languageData.language;
+          }
+        } catch (languageError) {
+          console.error(
+            "Unable to retrieve saved language:",
+            languageError
+          );
+        }
+      }
+
+      // FALLBACK TO LOCAL LANGUAGE
       if (!["en", "te", "hi"].includes(savedLanguage)) {
         savedLanguage = localStorage.getItem("zaylo_language") || "en";
       }
 
-      i18n.changeLanguage(savedLanguage).catch(() => {});
+      // APPLY SAVED LANGUAGE
+      await i18n.changeLanguage(savedLanguage);
+
       localStorage.setItem("zaylo_language", savedLanguage);
 
-      fetchWithTimeout(
-        LANGUAGE_API_URL,
-        {
+      // UPDATE LANGUAGE ON BACKEND
+      try {
+        await fetch(LANGUAGE_API_URL, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -203,9 +218,13 @@ export default function LoginPage({ onSignin, onBack, notice }) {
           body: JSON.stringify({
             language: savedLanguage,
           }),
-        },
-        10000
-      ).catch(() => {});
+        });
+      } catch (languageError) {
+        console.error(
+          "Language preference update error:",
+          languageError
+        );
+      }
 
       // LOGIN SUCCESS
       if (typeof onSignin !== "function") {
@@ -223,9 +242,7 @@ export default function LoginPage({ onSignin, onBack, notice }) {
     } catch (err) {
       console.error("Login error:", err);
 
-      if (err?.isTimeout) {
-        setError(err.message);
-      } else if (err instanceof TypeError) {
+      if (err instanceof TypeError) {
         setError(t("loginServerConnectionError"));
       } else {
         setError(err.message || t("loginFailed"));
@@ -252,18 +269,14 @@ export default function LoginPage({ onSignin, onBack, notice }) {
 
     try {
       setLoading(true);
-      const response = await fetchWithTimeout(
-        FORGOT_PASSWORD_URL,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({ email }),
+      const response = await fetch(FORGOT_PASSWORD_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
         },
-        25000
-      );
+        body: JSON.stringify({ email }),
+      });
 
       if (response.status === 404 && !(await response.clone().text()).includes("No active account")) {
         throw new Error(
@@ -283,9 +296,7 @@ export default function LoginPage({ onSignin, onBack, notice }) {
           : data.message || "Enter your verification code or registered phone number to reset password."
       );
     } catch (err) {
-      if (err?.isTimeout) {
-        setError(err.message);
-      } else if (err instanceof TypeError) {
+      if (err instanceof TypeError) {
         setError(t("loginServerConnectionError"));
       } else {
         setError(err.message || "Unable to send reset code.");
@@ -320,23 +331,19 @@ export default function LoginPage({ onSignin, onBack, notice }) {
 
     try {
       setLoading(true);
-      const response = await fetchWithTimeout(
-        RESET_PASSWORD_URL,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            email,
-            otp: resetOtp.trim(),
-            phone: resetPhone.trim(),
-            new_password: newPassword,
-          }),
+      const response = await fetch(RESET_PASSWORD_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
         },
-        25000
-      );
+        body: JSON.stringify({
+          email,
+          otp: resetOtp.trim(),
+          phone: resetPhone.trim(),
+          new_password: newPassword,
+        }),
+      });
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -355,9 +362,7 @@ export default function LoginPage({ onSignin, onBack, notice }) {
         data.message || "Password reset successfully! Please log in."
       );
     } catch (err) {
-      if (err?.isTimeout) {
-        setError(err.message);
-      } else if (err instanceof TypeError) {
+      if (err instanceof TypeError) {
         setError(t("loginServerConnectionError"));
       } else {
         setError(err.message || "Unable to reset password.");

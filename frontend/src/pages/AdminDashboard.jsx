@@ -1,8 +1,6 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./AdminDashboard.css";
-
 
 import {
   ArrowRight,
@@ -20,7 +18,6 @@ import {
   Plus,
   LayoutDashboard,
   PackageX,
-  Store,
   Handshake,
   RefreshCw,
   Search,
@@ -89,7 +86,9 @@ const getUserRole = (user) =>
       user.profile?.role ||
       user.user_profile?.role ||
       ""
-  ).toLowerCase().trim();
+  )
+    .toLowerCase()
+    .trim();
 
 const isSeller = (user) => {
   const role = getUserRole(user);
@@ -130,15 +129,21 @@ const readResponse = async (response) => {
   try {
     return text ? JSON.parse(text) : {};
   } catch {
+    console.error("Invalid API Response:", {
+      url: response.url,
+      status: response.status,
+      contentType: response.headers.get("content-type"),
+      responseBody: text.slice(0, 1000),
+    });
+
     throw new Error(
-      "The server returned an invalid response. Check the Django terminal."
+      `Invalid server response (${response.status}). Check Django terminal and browser console.`
     );
   }
 };
 
 function AdminDashboard({ user, onLogout }) {
   const navigate = useNavigate();
-
   const location = useLocation();
 
   const [active, setActive] = useState(
@@ -166,6 +171,14 @@ function AdminDashboard({ user, onLogout }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchNotice, setSearchNotice] = useState("");
+
+  // AFFILIATE MEMBERS
+  const [affiliateMembers, setAffiliateMembers] = useState([]);
+  const [affiliateLoading, setAffiliateLoading] = useState(false);
+  const [affiliateError, setAffiliateError] = useState("");
+  const [affiliateMessage, setAffiliateMessage] = useState("");
+  const [affiliateSearch, setAffiliateSearch] = useState("");
+  const [affiliateSyncing, setAffiliateSyncing] = useState(false);
 
   // NOTIFICATIONS
   const [notifications, setNotifications] = useState([]);
@@ -205,8 +218,8 @@ function AdminDashboard({ user, onLogout }) {
     { name: "Products", icon: Boxes },
     { name: "Orders & Shipments", icon: Truck },
     { name: "Requests", icon: ClipboardList },
-    { name: "Categories", icon: Tags },
     { name: "Total Users", icon: Users },
+    { name: "Affiliaters", icon: Handshake },
     { name: "Customer Enquiries", icon: MessageSquareText },
     { name: "Image Chat", icon: MessageSquare },
     { name: "Notifications", icon: Bell },
@@ -281,6 +294,85 @@ function AdminDashboard({ user, onLogout }) {
       setUsersList([]);
     } finally {
       setUsersLoading(false);
+    }
+  };
+
+  // LOAD AFFILIATERS FROM SEPARATE DJANGO APP
+  const loadAffiliates = async () => {
+    setAffiliateLoading(true);
+    setAffiliateError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/affiliaters/`, {
+        method: "GET",
+        headers: getAuthHeaders(),
+      });
+
+      const result = await readResponse(response);
+
+      if (!response.ok) {
+        throw new Error(
+          getErrorMessage(
+            result,
+            `Affiliaters API failed: ${response.status}`
+          )
+        );
+      }
+
+      setAffiliateMembers(getArray(result));
+    } catch (error) {
+      console.error("Affiliaters API Error:", error);
+
+      setAffiliateError(
+        error.message || "Unable to load affiliate registrations."
+      );
+
+      setAffiliateMembers([]);
+    } finally {
+      setAffiliateLoading(false);
+    }
+  };
+
+  // SYNC AFFILIATERS FROM SOURCE APPLICATION
+  const syncAffiliates = async () => {
+    setAffiliateSyncing(true);
+    setAffiliateError("");
+    setAffiliateMessage("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/affiliaters/sync/`, {
+        method: "POST",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      });
+
+      const result = await readResponse(response);
+
+      if (!response.ok) {
+        throw new Error(
+          getErrorMessage(
+            result,
+            "Unable to sync affiliate registrations."
+          )
+        );
+      }
+
+      setAffiliateMessage(
+        result.message || "Affiliate registrations synced successfully."
+      );
+
+      await loadAffiliates();
+    } catch (error) {
+      console.error("Affiliaters Sync Error:", error);
+
+      setAffiliateError(
+        error.message || "Unable to sync affiliate registrations."
+      );
+    } finally {
+      setAffiliateSyncing(false);
     }
   };
 
@@ -384,7 +476,9 @@ function AdminDashboard({ user, onLogout }) {
       setNotificationMessage("Notification deleted successfully.");
     } catch (error) {
       console.error("Delete Notification Error:", error);
-      setNotificationError(error.message || "Unable to delete notification.");
+      setNotificationError(
+        error.message || "Unable to delete notification."
+      );
     }
   };
 
@@ -513,121 +607,14 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-// LOAD CUSTOMER ENQUIRIES
-const loadCustomerEnquiries = async () => {
-  setEnquiriesLoading(true);
-  setEnquiriesError("");
-
-  try {
-    const response = await fetch(
-      `${API_BASE_URL}/users/admin/enquiries/`,
-      {
-        method: "GET",
-        headers: getAuthHeaders(),
-      }
-    );
-
-    const result = await readResponse(response);
-
-    if (!response.ok) {
-      throw new Error(
-        getErrorMessage(result, "Unable to load customer enquiries.")
-      );
-    }
-
-    const enquiryList = Array.isArray(result)
-      ? result
-      : result.enquiries || result.results || [];
-
-    setCustomerEnquiries(enquiryList);
-
-    setEnquiryReplies(
-      Object.fromEntries(
-        enquiryList.map((item) => [
-          item.id,
-          item.admin_reply || "",
-        ])
-      )
-    );
-  } catch (error) {
-    console.error("Customer Enquiries Error:", error);
-    setEnquiriesError(
-      error.message || "Unable to load customer enquiries."
-    );
-  } finally {
-    setEnquiriesLoading(false);
-  }
-};
-
-// UPDATE CUSTOMER ENQUIRY
-
-const updateCustomerEnquiry = async (enquiryId, updates) => {
-  setEnquiryUpdating(enquiryId);
-  setEnquiriesError("");
-  setEnquiriesMessage("");
-
-  try {
-    const token = getAuthToken();
-
-    if (!token) {
-      throw new Error("Please login again.");
-    }
-
-    const response = await fetch(
-      `${API_BASE_URL}/users/admin/enquiries/${enquiryId}/`,
-      {
-        method: "PATCH",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(updates),
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        result.error || result.detail || "Unable to update enquiry."
-      );
-    }
-
-    if (updates.admin_reply !== undefined) {
-      if (result.notification_created) {
-        setEnquiriesMessage(
-          "Reply saved successfully! Customer notification created."
-        );
-      } else {
-        setEnquiriesMessage(
-          "Reply saved, but no new notification was created."
-        );
-      }
-    } else {
-      setEnquiriesMessage("Enquiry status updated successfully.");
-    }
-
-    await loadCustomerEnquiries();
-
-  } catch (error) {
-    console.error("Customer Enquiry Update:", error);
-    setEnquiriesError(error.message);
-  } finally {
-    setEnquiryUpdating(null);
-  }
-};
-
-  // LOAD CHAT MESSAGES
-  const loadChatMessages = async (userId, showLoader = true) => {
-    if (!userId) return;
-
-    if (showLoader) setChatLoading(true);
-    setChatError("");
+  // LOAD CUSTOMER ENQUIRIES
+  const loadCustomerEnquiries = async () => {
+    setEnquiriesLoading(true);
+    setEnquiriesError("");
 
     try {
       const response = await fetch(
-        `${API_BASE_URL}/users/chat/${userId}/`,
+        `${API_BASE_URL}/users/admin/enquiries/`,
         {
           method: "GET",
           headers: getAuthHeaders(),
@@ -638,11 +625,112 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
 
       if (!response.ok) {
         throw new Error(
+          getErrorMessage(result, "Unable to load customer enquiries.")
+        );
+      }
+
+      const enquiryList = Array.isArray(result)
+        ? result
+        : result.enquiries || result.results || [];
+
+      setCustomerEnquiries(enquiryList);
+
+      setEnquiryReplies(
+        Object.fromEntries(
+          enquiryList.map((item) => [item.id, item.admin_reply || ""])
+        )
+      );
+    } catch (error) {
+      console.error("Customer Enquiries Error:", error);
+      setEnquiriesError(
+        error.message || "Unable to load customer enquiries."
+      );
+    } finally {
+      setEnquiriesLoading(false);
+    }
+  };
+
+  // UPDATE CUSTOMER ENQUIRY
+  const updateCustomerEnquiry = async (enquiryId, updates) => {
+    setEnquiryUpdating(enquiryId);
+    setEnquiriesError("");
+    setEnquiriesMessage("");
+
+    try {
+      const token = getAuthToken();
+
+      if (!token) {
+        throw new Error("Please login again.");
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/users/admin/enquiries/${enquiryId}/`,
+        {
+          method: "PATCH",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(updates),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || result.detail || "Unable to update enquiry."
+        );
+      }
+
+      if (updates.admin_reply !== undefined) {
+        if (result.notification_created) {
+          setEnquiriesMessage(
+            "Reply saved successfully! Customer notification created."
+          );
+        } else {
+          setEnquiriesMessage(
+            "Reply saved, but no new notification was created."
+          );
+        }
+      } else {
+        setEnquiriesMessage("Enquiry status updated successfully.");
+      }
+
+      await loadCustomerEnquiries();
+    } catch (error) {
+      console.error("Customer Enquiry Update:", error);
+      setEnquiriesError(error.message);
+    } finally {
+      setEnquiryUpdating(null);
+    }
+  };
+
+  // LOAD CHAT MESSAGES
+  const loadChatMessages = async (userId, showLoader = true) => {
+    if (!userId) return;
+
+    if (showLoader) setChatLoading(true);
+    setChatError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/users/chat/${userId}/`, {
+        method: "GET",
+        headers: getAuthHeaders(),
+      });
+
+      const result = await readResponse(response);
+
+      if (!response.ok) {
+        throw new Error(
           getErrorMessage(result, "Unable to load chat messages.")
         );
       }
 
-      setChatMessages(Array.isArray(result) ? result : result.messages || []);
+      setChatMessages(
+        Array.isArray(result) ? result : result.messages || []
+      );
     } catch (error) {
       console.error("Chat Loading Error:", error);
       setChatError(error.message || "Unable to load messages.");
@@ -752,6 +840,13 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
     loadNotifications("all");
   }, []);
 
+  // LOAD AFFILIATES WHEN SECTION OPENS
+  useEffect(() => {
+    if (active === "Affiliaters") {
+      loadAffiliates();
+    }
+  }, [active]);
+
   useEffect(() => {
     if (active === "Notifications") {
       loadNotifications(notificationFilter);
@@ -794,11 +889,6 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
     [productsList]
   );
 
-  const sellersList = useMemo(
-    () => usersList.filter(isSeller),
-    [usersList]
-  );
-
   const affiliatesList = useMemo(
     () => usersList.filter(isAffiliate),
     [usersList]
@@ -827,6 +917,25 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
         .slice(0, 4),
     [productsList]
   );
+
+  const filteredAffiliateMembers = useMemo(() => {
+    const query = normalizeSearch(affiliateSearch);
+
+    if (!query) return affiliateMembers;
+
+    return affiliateMembers.filter((affiliate) =>
+      matchesSearch(
+        [
+          affiliate.full_name,
+          affiliate.email,
+          affiliate.mobile_number,
+          affiliate.gender,
+          affiliate.source_applicant_id,
+        ].join(" "),
+        query
+      )
+    );
+  }, [affiliateMembers, affiliateSearch]);
 
   const closeMobileMenu = (name) => {
     setActive(name);
@@ -892,16 +1001,19 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
     const isZayloSearch = zayloWebsiteTerms.some(
       (term) =>
         term === query ||
-        (query.length >= 3 && (term.includes(query) || query.includes(term)))
+        (query.length >= 3 &&
+          (term.includes(query) || query.includes(term)))
     );
 
+    // ZAYLO WEBSITE SEARCH RESULT WITH LOGO
     if (isZayloSearch) {
       results.push({
         title: "Admin Dashboard",
         description: "ZAYLO E-Commerce Website – Administration Dashboard",
         type: "section",
         value: "Dashboard",
-        icon: LayoutDashboard,
+        icon: "/logoecommerce1.png",
+        isLogo: true,
       });
     }
 
@@ -1006,8 +1118,8 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
 
     addResult(
       "Affiliaters",
-      "View registered affiliate accounts",
-      "Total Users",
+      "View registered affiliate member accounts",
+      "Affiliaters",
       Handshake,
       [
         "affiliater",
@@ -1017,6 +1129,8 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
         "affiliate users",
         "affiliate accounts",
         "affiliate marketers",
+        "affiliate members",
+        "sync affiliates",
       ]
     );
 
@@ -1361,7 +1475,20 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                       onClick={() => handleSearchSelect(result)}
                     >
                       <span className="admin-search-result-icon">
-                        <ResultIcon size={17} />
+                        {result.isLogo ? (
+                          <img
+                            src={result.icon}
+                            alt="ZAYLO Logo"
+                            style={{
+                              width: "30px",
+                              height: "30px",
+                              objectFit: "contain",
+                              display: "block",
+                            }}
+                          />
+                        ) : (
+                          <ResultIcon size={17} />
+                        )}
                       </span>
 
                       <span className="admin-search-result-text">
@@ -1535,17 +1662,6 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                 />
 
                 <Stat
-                  icon={Store}
-                  label="Sellers"
-                  value={
-                    usersLoading
-                      ? "..."
-                      : sellersList.length.toLocaleString("en-IN")
-                  }
-                  change="Registered seller accounts"
-                />
-
-                <Stat
                   icon={Handshake}
                   label="Affiliaters"
                   value={
@@ -1636,17 +1752,16 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
 
                   <div className="health-foot">
                     <span>Store Status</span>
-                    <b><i></i>Active</b>
+                    <b>
+                      <i></i>Active
+                    </b>
                   </div>
 
                   <div className="health-foot">
                     <span>Out of Stock Products</span>
-                    <b>{productsLoading ? "..." : outOfStockProducts.length}</b>
-                  </div>
-
-                  <div className="health-foot">
-                    <span>Sellers</span>
-                    <b>{usersLoading ? "..." : sellersList.length}</b>
+                    <b>
+                      {productsLoading ? "..." : outOfStockProducts.length}
+                    </b>
                   </div>
 
                   <div className="health-foot">
@@ -1745,6 +1860,211 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                     </span>
                   </div>
                 ))
+              )}
+            </section>
+          )}
+
+          {/* AFFILIATERS */}
+          {active === "Affiliaters" && (
+            <section className="admin-panel full-panel affiliate-admin-page">
+              <div className="panel-heading">
+                <div>
+                  <span className="eyebrow">AFFILIATE MANAGEMENT</span>
+                  <h2>Registered Affiliaters</h2>
+                  <p className="panel-muted">
+                    View registered affiliate member details and verification
+                    information.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={syncAffiliates}
+                  disabled={affiliateSyncing}
+                >
+                  <RefreshCw
+                    size={15}
+                    className={affiliateSyncing ? "refresh-spinning" : ""}
+                  />
+                  {affiliateSyncing ? "Syncing..." : "Sync Affiliates"}
+                </button>
+              </div>
+
+              <div className="affiliate-summary-card">
+                <div className="affiliate-summary-icon">
+                  <Handshake size={25} />
+                </div>
+
+                <div>
+                  <span>Total Affiliaters</span>
+                  <h2>
+                    {affiliateLoading ? "..." : affiliateMembers.length}
+                  </h2>
+                  <small>Registered affiliate members</small>
+                </div>
+              </div>
+
+              <div className="affiliate-toolbar">
+                <Search size={18} />
+
+                <input
+                  type="search"
+                  placeholder="Search by name, email or mobile number..."
+                  value={affiliateSearch}
+                  onChange={(event) =>
+                    setAffiliateSearch(event.target.value)
+                  }
+                />
+
+                {affiliateSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setAffiliateSearch("")}
+                    aria-label="Clear affiliate search"
+                  >
+                    <X size={16} />
+                  </button>
+                )}
+              </div>
+
+              {affiliateMessage && (
+                <div className="notification-alert notification-alert-success">
+                  {affiliateMessage}
+                </div>
+              )}
+
+              {affiliateError && (
+                <div className="notification-alert notification-alert-error">
+                  {affiliateError}
+                </div>
+              )}
+
+              {affiliateLoading ? (
+                <p className="panel-muted">
+                  Loading affiliate members...
+                </p>
+              ) : affiliateMembers.length === 0 ? (
+                <div className="notification-empty">
+                  <Handshake size={32} />
+                  <h3>No affiliate members found</h3>
+                  <p>
+                    Click Sync Affiliates to fetch registered affiliate
+                    members.
+                  </p>
+                </div>
+              ) : filteredAffiliateMembers.length === 0 ? (
+                <div className="notification-empty">
+                  <Search size={28} />
+                  <h3>No matching affiliates</h3>
+                  <p>Try another name, email or mobile number.</p>
+                </div>
+              ) : (
+                <div className="affiliate-table-wrapper">
+                  <table className="affiliate-table">
+                    <thead>
+                      <tr>
+                        <th>Affiliate</th>
+                        <th>Contact</th>
+                        <th>Gender</th>
+                        <th>Email Verification</th>
+                        <th>Mobile Verification</th>
+                        <th>Registered Date</th>
+                        <th>WhatsApp</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {filteredAffiliateMembers.map((affiliate) => (
+                        <tr key={affiliate.id}>
+                          <td>
+                            <div className="affiliate-name-cell">
+                              <span className="affiliate-avatar">
+                                {(affiliate.full_name || "A")
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </span>
+
+                              <div>
+                                <b>{affiliate.full_name || "Unknown"}</b>
+                                <small>
+                                  ID: {affiliate.source_applicant_id}
+                                </small>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td>
+                            <div className="affiliate-contact-cell">
+                              <span>{affiliate.email || "No email"}</span>
+                              <small>
+                                {affiliate.mobile_number || "No mobile"}
+                              </small>
+                            </div>
+                          </td>
+
+                          <td>{affiliate.gender || "—"}</td>
+
+                          <td>
+                            <span
+                              className={
+                                affiliate.email_verified
+                                  ? "affiliate-verified"
+                                  : "affiliate-unverified"
+                              }
+                            >
+                              {affiliate.email_verified
+                                ? "Verified"
+                                : "Not Verified"}
+                            </span>
+                          </td>
+
+                          <td>
+                            <span
+                              className={
+                                affiliate.mobile_verified
+                                  ? "affiliate-verified"
+                                  : "affiliate-unverified"
+                              }
+                            >
+                              {affiliate.mobile_verified
+                                ? "Verified"
+                                : "Not Verified"}
+                            </span>
+                          </td>
+
+                          <td>
+                            {affiliate.source_created_at
+                              ? formatNotificationDate(
+                                  affiliate.source_created_at
+                                )
+                              : "—"}
+                          </td>
+
+                          <td>
+                            {affiliate.whatsapp_link ? (
+                              <a
+                                href={affiliate.whatsapp_link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="affiliate-whatsapp-link"
+                              >
+                                Open WhatsApp
+                                <ArrowRight size={13} />
+                              </a>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div className="affiliate-table-footer">
+                    Showing {filteredAffiliateMembers.length} of{" "}
+                    {affiliateMembers.length} affiliates
+                  </div>
+                </div>
               )}
             </section>
           )}
@@ -2000,7 +2320,9 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                               style={{ marginBottom: "10px" }}
                             />
                             <p>No messages yet.</p>
-                            <small>Send a message or image to start chatting.</small>
+                            <small>
+                              Send a message or image to start chatting.
+                            </small>
                           </div>
                         ) : (
                           chatMessages.map((item) => {
@@ -2045,7 +2367,10 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                                     href={item.image}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    style={{ display: "block", marginTop: "7px" }}
+                                    style={{
+                                      display: "block",
+                                      marginTop: "7px",
+                                    }}
                                   >
                                     <img
                                       src={item.image}
@@ -2178,7 +2503,9 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
 
                         <button
                           type="submit"
-                          disabled={chatSending || (!chatText.trim() && !chatImage)}
+                          disabled={
+                            chatSending || (!chatText.trim() && !chatImage)
+                          }
                           style={{
                             display: "flex",
                             alignItems: "center",
@@ -2244,361 +2571,388 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
             </section>
           )}
 
-          
-        {/* CUSTOMER ENQUIRIES */}
-        {(active === "Customer Enquiries" || active === "Customer Enquiry") && (
-          <section className="admin-panel full-panel customer-enquiries-page">
-            <div className="panel-heading enquiry-page-heading">
-              <div>
-                <span className="eyebrow">CUSTOMER SUPPORT</span>
-                <h2>Customer Enquiries</h2>
-                <p className="panel-muted">
-                  View and respond to enquiries submitted through the Help Center.
-                </p>
+          {/* CUSTOMER ENQUIRIES */}
+          {(active === "Customer Enquiries" ||
+            active === "Customer Enquiry") && (
+            <section className="admin-panel full-panel customer-enquiries-page">
+              <div className="panel-heading enquiry-page-heading">
+                <div>
+                  <span className="eyebrow">CUSTOMER SUPPORT</span>
+                  <h2>Customer Enquiries</h2>
+                  <p className="panel-muted">
+                    View and respond to enquiries submitted through the Help
+                    Center.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={loadCustomerEnquiries}
+                  disabled={enquiriesLoading}
+                >
+                  <RefreshCw
+                    size={15}
+                    className={enquiriesLoading ? "refresh-spinning" : ""}
+                  />
+                  Refresh
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={loadCustomerEnquiries}
-                disabled={enquiriesLoading}
-              >
-                <RefreshCw
-                  size={15}
-                  className={enquiriesLoading ? "refresh-spinning" : ""}
+              {enquiriesError && (
+                <div className="notification-alert notification-alert-error">
+                  {enquiriesError}
+                </div>
+              )}
+
+              {enquiriesMessage && (
+                <div className="notification-alert notification-alert-success">
+                  {enquiriesMessage}
+                </div>
+              )}
+
+              <div className="enquiry-summary-grid">
+                <div className="enquiry-summary-card total">
+                  <div className="enquiry-summary-icon">
+                    <MessageSquareText size={21} />
+                  </div>
+                  <span>Total Enquiries</span>
+                  <h2>{customerEnquiries.length}</h2>
+                  <p>All customer enquiries</p>
+                </div>
+
+                <div className="enquiry-summary-card pending">
+                  <div className="enquiry-summary-icon">
+                    <BellRing size={21} />
+                  </div>
+                  <span>Pending</span>
+                  <h2>
+                    {
+                      customerEnquiries.filter(
+                        (item) =>
+                          String(item.status || "pending").toLowerCase() ===
+                          "pending"
+                      ).length
+                    }
+                  </h2>
+                  <p>Waiting for response</p>
+                </div>
+
+                <div className="enquiry-summary-card resolved">
+                  <div className="enquiry-summary-icon">
+                    <Check size={21} />
+                  </div>
+                  <span>Resolved</span>
+                  <h2>
+                    {
+                      customerEnquiries.filter(
+                        (item) =>
+                          String(item.status || "").toLowerCase() ===
+                          "resolved"
+                      ).length
+                    }
+                  </h2>
+                  <p>Successfully resolved</p>
+                </div>
+              </div>
+
+              <div className="enquiry-toolbar">
+                <input
+                  type="search"
+                  placeholder="Search customer, email or subject..."
+                  value={enquirySearch}
+                  onChange={(event) => {
+                    setEnquirySearch(event.target.value);
+                    setEnquiriesPage(1);
+                  }}
                 />
-                Refresh
-              </button>
-            </div>
 
-            {enquiriesError && (
-              <div className="notification-alert notification-alert-error">
-                {enquiriesError}
-              </div>
-            )}
-
-            {enquiriesMessage && (
-              <div className="notification-alert notification-alert-success">
-                {enquiriesMessage}
-              </div>
-            )}
-
-            {/* SUMMARY CARDS */}
-            <div className="enquiry-summary-grid">
-              <div className="enquiry-summary-card total">
-                <div className="enquiry-summary-icon">
-                  <MessageSquareText size={21} />
-                </div>
-                <span>Total Enquiries</span>
-                <h2>{customerEnquiries.length}</h2>
-                <p>All customer enquiries</p>
+                <select
+                  value={enquiryStatusFilter}
+                  onChange={(event) => {
+                    setEnquiryStatusFilter(event.target.value);
+                    setEnquiriesPage(1);
+                  }}
+                >
+                  <option value="all">All Enquiries</option>
+                  <option value="pending">Pending</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
               </div>
 
-              <div className="enquiry-summary-card pending">
-                <div className="enquiry-summary-icon">
-                  <BellRing size={21} />
-                </div>
-                <span>Pending</span>
-                <h2>
-                  {customerEnquiries.filter(
-                    (item) => String(item.status || "pending").toLowerCase() === "pending"
-                  ).length}
-                </h2>
-                <p>Waiting for response</p>
-              </div>
+              {enquiriesLoading ? (
+                <p className="panel-muted">Loading customer enquiries...</p>
+              ) : (
+                <>
+                  {(() => {
+                    const filteredEnquiries = customerEnquiries.filter(
+                      (item) => {
+                        const searchText = [
+                          item.customer_name,
+                          item.customer_email,
+                          item.subject,
+                          item.message,
+                          item.enquiry_type,
+                        ]
+                          .join(" ")
+                          .toLowerCase();
 
-              <div className="enquiry-summary-card resolved">
-                <div className="enquiry-summary-icon">
-                  <Check size={21} />
-                </div>
-                <span>Resolved</span>
-                <h2>
-                  {customerEnquiries.filter(
-                    (item) => String(item.status || "").toLowerCase() === "resolved"
-                  ).length}
-                </h2>
-                <p>Successfully resolved</p>
-              </div>
-            </div>
+                        const matchesQuery = searchText.includes(
+                          enquirySearch.toLowerCase().trim()
+                        );
 
-            {/* SEARCH AND FILTERS */}
-            <div className="enquiry-toolbar">
-              <input
-                type="search"
-                placeholder="Search customer, email or subject..."
-                value={enquirySearch}
-                onChange={(event) => {
-                  setEnquirySearch(event.target.value);
-                  setEnquiriesPage(1);
-                }}
-              />
+                        const matchesStatus =
+                          enquiryStatusFilter === "all" ||
+                          String(item.status || "pending").toLowerCase() ===
+                            enquiryStatusFilter;
 
-              <select
-                value={enquiryStatusFilter}
-                onChange={(event) => {
-                  setEnquiryStatusFilter(event.target.value);
-                  setEnquiriesPage(1);
-                }}
-              >
-                <option value="all">All Enquiries</option>
-                <option value="pending">Pending</option>
-                <option value="in_progress">In Progress</option>
-                <option value="resolved">Resolved</option>
-                <option value="rejected">Rejected</option>
-              </select>
-            </div>
-
-            {enquiriesLoading ? (
-              <p className="panel-muted">Loading customer enquiries...</p>
-            ) : (
-              <>
-                {(() => {
-                  const filteredEnquiries = customerEnquiries.filter((item) => {
-                    const searchText = [
-                      item.customer_name,
-                      item.customer_email,
-                      item.subject,
-                      item.message,
-                      item.enquiry_type,
-                    ]
-                      .join(" ")
-                      .toLowerCase();
-
-                    const matchesQuery = searchText.includes(
-                      enquirySearch.toLowerCase().trim()
+                        return matchesQuery && matchesStatus;
+                      }
                     );
 
-                    const matchesStatus =
-                      enquiryStatusFilter === "all" ||
-                      String(item.status || "pending").toLowerCase() ===
-                        enquiryStatusFilter;
+                    const pageSize = 6;
+                    const totalPages = Math.max(
+                      1,
+                      Math.ceil(filteredEnquiries.length / pageSize)
+                    );
 
-                    return matchesQuery && matchesStatus;
-                  });
+                    const currentPage = Math.min(enquiriesPage, totalPages);
 
-                  const pageSize = 6;
-                  const totalPages = Math.max(
-                    1,
-                    Math.ceil(filteredEnquiries.length / pageSize)
-                  );
+                    const paginatedEnquiries = filteredEnquiries.slice(
+                      (currentPage - 1) * pageSize,
+                      currentPage * pageSize
+                    );
 
-                  const currentPage = Math.min(enquiriesPage, totalPages);
-
-                  const paginatedEnquiries = filteredEnquiries.slice(
-                    (currentPage - 1) * pageSize,
-                    currentPage * pageSize
-                  );
-
-                  return (
-                    <>
-                      <div className="enquiry-count">
-                        <span>
-                          <strong>{filteredEnquiries.length}</strong> enquiries found
-                        </span>
-                        <span>
-                          Total: <strong>{customerEnquiries.length}</strong>
-                        </span>
-                      </div>
-
-                      {filteredEnquiries.length === 0 ? (
-                        <div className="notification-empty">
-                          <MessageSquareText size={30} />
-                          <h3>No customer enquiries found</h3>
-                          <p>Customer messages will appear here.</p>
-                        </div>
-                      ) : (
-                        <div className="customer-enquiry-list">
-                          {paginatedEnquiries.map((item) => {
-                            const customerName = item.customer_name || "Customer";
-                            const status = String(
-                              item.status || "pending"
-                            ).toLowerCase();
-
-                            const statusLabel = {
-                              pending: "Pending",
-                              in_progress: "In Progress",
-                              resolved: "Resolved",
-                              rejected: "Rejected",
-                            }[status] || item.status || "Pending";
-
-                            return (
-                              <article
-                                className="customer-enquiry-card"
-                                key={item.id}
-                              >
-                                {/* CUSTOMER HEADER */}
-                                <div className="enquiry-card-header">
-                                  <div className="enquiry-customer-info">
-                                    <div className="enquiry-customer-avatar">
-                                      {customerName.charAt(0).toUpperCase()}
-                                    </div>
-
-                                    <div className="enquiry-customer-details">
-                                      <h3>{customerName}</h3>
-                                      <p>
-                                        {item.customer_email || "No email available"}
-                                      </p>
-                                    </div>
-                                  </div>
-
-                                  <span className={`enquiry-status ${status}`}>
-                                    {statusLabel}
-                                  </span>
-                                </div>
-
-                                {/* ENQUIRY DETAILS */}
-                                <div className="enquiry-details">
-                                  <div className="enquiry-detail-item">
-                                    <span>ENQUIRY TYPE</span>
-                                    <strong>
-                                      {item.enquiry_type || "General Enquiry"}
-                                    </strong>
-                                  </div>
-
-                                  <div className="enquiry-detail-item">
-                                    <span>SUBJECT</span>
-                                    <strong>
-                                      {item.subject || "Customer Enquiry"}
-                                    </strong>
-                                  </div>
-
-                                  <div className="enquiry-detail-item">
-                                    <span>SUBMITTED DATE</span>
-                                    <strong>
-                                      {formatNotificationDate(item.created_at)}
-                                    </strong>
-                                  </div>
-                                </div>
-
-                                {/* CUSTOMER MESSAGE */}
-                                <div className="enquiry-message">
-                                  <strong>CUSTOMER MESSAGE</strong>
-                                  <p>
-                                    {expandedMessageId === item.id
-                                      ? item.message
-                                      : `${String(item.message || "").slice(0, 220)}${
-                                          String(item.message || "").length > 220
-                                            ? "..."
-                                            : ""
-                                        }`}
-                                  </p>
-
-                                  {String(item.message || "").length > 220 && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setExpandedMessageId(
-                                          expandedMessageId === item.id
-                                            ? null
-                                            : item.id
-                                        )
-                                      }
-                                    >
-                                      {expandedMessageId === item.id
-                                        ? "Show Less"
-                                        : "Read More"}
-                                    </button>
-                                  )}
-                                </div>
-
-                                {/* STATUS AND REPLY */}
-                                <div className="enquiry-reply-area">
-                                  <div className="enquiry-control-group">
-                                    <label htmlFor={`status-${item.id}`}>
-                                      Update Status
-                                    </label>
-
-                                    <select
-                                      id={`status-${item.id}`}
-                                      value={status}
-                                      onChange={(event) =>
-                                        updateCustomerEnquiry(item.id, {
-                                          status: event.target.value,
-                                        })
-                                      }
-                                      disabled={enquiryUpdating === item.id}
-                                    >
-                                      <option value="pending">Pending</option>
-                                      <option value="in_progress">In Progress</option>
-                                      <option value="resolved">Resolved</option>
-                                      <option value="rejected">Rejected</option>
-                                    </select>
-                                  </div>
-
-                                  <div className="enquiry-control-group">
-                                    <label htmlFor={`reply-${item.id}`}>
-                                      Admin Reply
-                                    </label>
-
-                                    <textarea
-                                      id={`reply-${item.id}`}
-                                      rows={3}
-                                      placeholder="Write your reply to the customer..."
-                                      value={enquiryReplies[item.id] ?? ""}
-                                      onChange={(event) =>
-                                        setEnquiryReplies((previous) => ({
-                                          ...previous,
-                                          [item.id]: event.target.value,
-                                        }))
-                                      }
-                                    />
-                                  </div>
-
-                                  <div className="enquiry-actions">
-                                    <button
-                                      type="button"
-                                      disabled={
-                                        enquiryUpdating === item.id ||
-                                        !(enquiryReplies[item.id] || "").trim()
-                                      }
-                                      onClick={() =>
-                                        updateCustomerEnquiry(item.id, {
-                                          admin_reply: enquiryReplies[item.id].trim(),
-                                        })
-                                      }
-                                    >
-                                      <Send size={15} />
-                                      {enquiryUpdating === item.id
-                                        ? "Saving..."
-                                        : "Save Reply"}
-                                    </button>
-                                  </div>
-                                </div>
-                              </article>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {totalPages > 1 && (
-                        <div className="enquiry-pagination">
-                          <button
-                            type="button"
-                            disabled={currentPage === 1}
-                            onClick={() => setEnquiriesPage(currentPage - 1)}
-                          >
-                            Previous
-                          </button>
-
+                    return (
+                      <>
+                        <div className="enquiry-count">
                           <span>
-                            Page {currentPage} of {totalPages}
+                            <strong>{filteredEnquiries.length}</strong>{" "}
+                            enquiries found
                           </span>
-
-                          <button
-                            type="button"
-                            disabled={currentPage === totalPages}
-                            onClick={() => setEnquiriesPage(currentPage + 1)}
-                          >
-                            Next
-                          </button>
+                          <span>
+                            Total: <strong>{customerEnquiries.length}</strong>
+                          </span>
                         </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </>
-            )}
-          </section>
-        )}
+
+                        {filteredEnquiries.length === 0 ? (
+                          <div className="notification-empty">
+                            <MessageSquareText size={30} />
+                            <h3>No customer enquiries found</h3>
+                            <p>Customer messages will appear here.</p>
+                          </div>
+                        ) : (
+                          <div className="customer-enquiry-list">
+                            {paginatedEnquiries.map((item) => {
+                              const customerName =
+                                item.customer_name || "Customer";
+                              const status = String(
+                                item.status || "pending"
+                              ).toLowerCase();
+
+                              const statusLabel =
+                                {
+                                  pending: "Pending",
+                                  in_progress: "In Progress",
+                                  resolved: "Resolved",
+                                  rejected: "Rejected",
+                                }[status] ||
+                                item.status ||
+                                "Pending";
+
+                              return (
+                                <article
+                                  className="customer-enquiry-card"
+                                  key={item.id}
+                                >
+                                  <div className="enquiry-card-header">
+                                    <div className="enquiry-customer-info">
+                                      <div className="enquiry-customer-avatar">
+                                        {customerName.charAt(0).toUpperCase()}
+                                      </div>
+
+                                      <div className="enquiry-customer-details">
+                                        <h3>{customerName}</h3>
+                                        <p>
+                                          {item.customer_email ||
+                                            "No email available"}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    <span className={`enquiry-status ${status}`}>
+                                      {statusLabel}
+                                    </span>
+                                  </div>
+
+                                  <div className="enquiry-details">
+                                    <div className="enquiry-detail-item">
+                                      <span>ENQUIRY TYPE</span>
+                                      <strong>
+                                        {item.enquiry_type || "General Enquiry"}
+                                      </strong>
+                                    </div>
+
+                                    <div className="enquiry-detail-item">
+                                      <span>SUBJECT</span>
+                                      <strong>
+                                        {item.subject || "Customer Enquiry"}
+                                      </strong>
+                                    </div>
+
+                                    <div className="enquiry-detail-item">
+                                      <span>SUBMITTED DATE</span>
+                                      <strong>
+                                        {formatNotificationDate(item.created_at)}
+                                      </strong>
+                                    </div>
+                                  </div>
+
+                                  <div className="enquiry-message">
+                                    <strong>CUSTOMER MESSAGE</strong>
+                                    <p>
+                                      {expandedMessageId === item.id
+                                        ? item.message
+                                        : `${String(item.message || "").slice(
+                                            0,
+                                            220
+                                          )}${
+                                            String(item.message || "").length >
+                                            220
+                                              ? "..."
+                                              : ""
+                                          }`}
+                                    </p>
+
+                                    {String(item.message || "").length >
+                                      220 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedMessageId(
+                                            expandedMessageId === item.id
+                                              ? null
+                                              : item.id
+                                          )
+                                        }
+                                      >
+                                        {expandedMessageId === item.id
+                                          ? "Show Less"
+                                          : "Read More"}
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  <div className="enquiry-reply-area">
+                                    <div className="enquiry-control-group">
+                                      <label htmlFor={`status-${item.id}`}>
+                                        Update Status
+                                      </label>
+
+                                      <select
+                                        id={`status-${item.id}`}
+                                        value={status}
+                                        onChange={(event) =>
+                                          updateCustomerEnquiry(item.id, {
+                                            status: event.target.value,
+                                          })
+                                        }
+                                        disabled={enquiryUpdating === item.id}
+                                      >
+                                        <option value="pending">Pending</option>
+                                        <option value="in_progress">
+                                          In Progress
+                                        </option>
+                                        <option value="resolved">
+                                          Resolved
+                                        </option>
+                                        <option value="rejected">
+                                          Rejected
+                                        </option>
+                                      </select>
+                                    </div>
+
+                                    <div className="enquiry-control-group">
+                                      <label htmlFor={`reply-${item.id}`}>
+                                        Admin Reply
+                                      </label>
+
+                                      <textarea
+                                        id={`reply-${item.id}`}
+                                        rows={3}
+                                        placeholder="Write your reply to the customer..."
+                                        value={enquiryReplies[item.id] ?? ""}
+                                        onChange={(event) =>
+                                          setEnquiryReplies((previous) => ({
+                                            ...previous,
+                                            [item.id]: event.target.value,
+                                          }))
+                                        }
+                                      />
+                                    </div>
+
+                                    <div className="enquiry-actions">
+                                      <button
+                                        type="button"
+                                        disabled={
+                                          enquiryUpdating === item.id ||
+                                          !(enquiryReplies[item.id] || "").trim()
+                                        }
+                                        onClick={() =>
+                                          updateCustomerEnquiry(item.id, {
+                                            admin_reply:
+                                              enquiryReplies[item.id].trim(),
+                                          })
+                                        }
+                                      >
+                                        <Send size={15} />
+                                        {enquiryUpdating === item.id
+                                          ? "Saving..."
+                                          : "Save Reply"}
+                                      </button>
+                                    </div>
+                                  </div>
+                                </article>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {totalPages > 1 && (
+                          <div className="enquiry-pagination">
+                            <button
+                              type="button"
+                              disabled={currentPage === 1}
+                              onClick={() =>
+                                setEnquiriesPage(currentPage - 1)
+                              }
+                            >
+                              Previous
+                            </button>
+
+                            <span>
+                              Page {currentPage} of {totalPages}
+                            </span>
+
+                            <button
+                              type="button"
+                              disabled={currentPage === totalPages}
+                              onClick={() =>
+                                setEnquiriesPage(currentPage + 1)
+                              }
+                            >
+                              Next
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </>
+              )}
+            </section>
+          )}
 
           {/* NOTIFICATIONS */}
           {active === "Notifications" && (
@@ -2715,9 +3069,7 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                   </label>
 
                   <div className="announcement-image-upload">
-                    <label htmlFor="announcement-image">
-                      Upload Image
-                    </label>
+                    <label htmlFor="announcement-image">Upload Image</label>
 
                     <input
                       id="announcement-image"
@@ -2746,7 +3098,9 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                       </div>
                     )}
 
-                    <small>Image formats supported. Maximum size: 5 MB.</small>
+                    <small>
+                      Image formats supported. Maximum size: 5 MB.
+                    </small>
                   </div>
 
                   <div className="announcement-form-footer">
@@ -2756,7 +3110,14 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                         : announcementRecipient === "customers"
                           ? `The announcement will be sent to ${customersList.length} active customers.`
                           : announcementRecipient === "affiliates"
-                            ? `The announcement will be sent to ${affiliatesList.filter((affiliate) => !affiliate.is_staff && !affiliate.is_superuser && affiliate.is_active !== false).length} active affiliates.`
+                            ? `The announcement will be sent to ${
+                                affiliatesList.filter(
+                                  (affiliate) =>
+                                    !affiliate.is_staff &&
+                                    !affiliate.is_superuser &&
+                                    affiliate.is_active !== false
+                                ).length
+                              } active affiliates.`
                             : "The announcement will be sent to the selected user."}
                     </small>
 
@@ -2789,7 +3150,9 @@ const updateCustomerEnquiry = async (enquiryId, updates) => {
                   >
                     <RefreshCw
                       size={14}
-                      className={notificationLoading ? "refresh-spinning" : ""}
+                      className={
+                        notificationLoading ? "refresh-spinning" : ""
+                      }
                     />
                     Refresh
                   </button>

@@ -56,8 +56,7 @@ class ProductSerializer(serializers.ModelSerializer):
     product_url = serializers.URLField(
         required=False,
         allow_blank=True,
-        allow_null=True,
-        default="",
+        default=""
     )
 
     image_files = serializers.ListField(
@@ -289,7 +288,7 @@ class ProductSerializer(serializers.ModelSerializer):
         )
 
         # Ensure empty URL when no affiliate URL is provided.
-        validated_data["product_url"] = validated_data.get("product_url") or ""
+        validated_data.setdefault("product_url", "")
 
         validated_data["images"] = ",".join(image_urls)
 
@@ -321,9 +320,6 @@ class ProductSerializer(serializers.ModelSerializer):
             "image_urls",
             None
         )
-
-        if "product_url" in validated_data and validated_data["product_url"] is None:
-            validated_data["product_url"] = ""
 
         for attr, value in validated_data.items():
 

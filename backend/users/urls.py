@@ -1,3 +1,4 @@
+
 from django.urls import path
 
 from .views import (
@@ -26,12 +27,52 @@ from .views import (
     admin_update_order,
 )
 
+
 urlpatterns = [
-    path("register/", signup, name="signup"),
-    path("login/", login, name="login"),
-    path("forgot-password/", forgot_password, name="forgot-password"),
-    path("reset-password/", reset_password, name="reset-password"),
-    path("profile/", user_profile, name="user-profile"),
+
+    # ==============================
+    # AUTHENTICATION
+    # ==============================
+
+    path(
+        "register/",
+        signup,
+        name="signup"
+    ),
+
+    path(
+        "login/",
+        login,
+        name="login"
+    ),
+
+    path(
+        "forgot-password/",
+        forgot_password,
+        name="forgot-password"
+    ),
+
+    path(
+        "reset-password/",
+        reset_password,
+        name="reset-password"
+    ),
+
+
+    # ==============================
+    # USER PROFILE
+    # ==============================
+
+    path(
+        "profile/",
+        user_profile,
+        name="user-profile"
+    ),
+
+
+    # ==============================
+    # ADMIN USERS
+    # ==============================
 
     path(
         "admin/users/",
@@ -39,19 +80,51 @@ urlpatterns = [
         name="admin-users-list"
     ),
 
+
+    # ==============================
+    # LANGUAGE
+    # ==============================
+
     path(
         "language/",
         user_language,
         name="user-language"
     ),
 
-    # Orders & Razorpay
-    path("orders/", user_orders, name="user-orders"),
-    path("orders/razorpay-config/", razorpay_config, name="razorpay-config"),
-    path("admin/orders/", admin_orders_list, name="admin-orders-list"),
-    path("admin/orders/<int:order_id>/", admin_update_order, name="admin-update-order"),
 
-    # Notifications
+    # ==============================
+    # ORDERS & RAZORPAY
+    # ==============================
+
+    path(
+        "orders/",
+        user_orders,
+        name="user-orders"
+    ),
+
+    path(
+        "orders/razorpay-config/",
+        razorpay_config,
+        name="razorpay-config"
+    ),
+
+    path(
+        "admin/orders/",
+        admin_orders_list,
+        name="admin-orders-list"
+    ),
+
+    path(
+        "admin/orders/<int:order_id>/",
+        admin_update_order,
+        name="admin-update-order"
+    ),
+
+
+    # ==============================
+    # NOTIFICATIONS
+    # ==============================
+
     path(
         "notifications/",
         notifications_list,
@@ -88,7 +161,11 @@ urlpatterns = [
         name="delete-notification"
     ),
 
-    # Customer Enquiries
+
+    # ==============================
+    # CUSTOMER ENQUIRIES
+    # ==============================
+
     path(
         "enquiries/",
         create_customer_enquiry,
@@ -107,10 +184,32 @@ urlpatterns = [
         name="admin-update-enquiry"
     ),
 
-    # Chat
-    path("chat/users/", chat_users, name="chat-users"),
-    path("chat/<int:user_id>/", chat_messages, name="chat-messages"),
 
-    # Translation
-    path("translate/", translate_text, name="translate-text"),
+    # ==============================
+    # CHAT
+    # ==============================
+
+    path(
+        "chat/users/",
+        chat_users,
+        name="chat-users"
+    ),
+
+    path(
+        "chat/<int:user_id>/",
+        chat_messages,
+        name="chat-messages"
+    ),
+
+
+    # ==============================
+    # TRANSLATION
+    # ==============================
+
+    path(
+        "translate/",
+        translate_text,
+        name="translate-text"
+    ),
+
 ]

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Routes,
   Route,
@@ -6,7 +6,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-import { warmUpBackend } from "./utils/api.js";
 import LandingPage from "./pages/landingpage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
@@ -34,10 +33,6 @@ import SentAnnouncementHistory from "./pages/SentAnnouncementHistory.jsx";
 
 function AppContent() {
   const navigate = useNavigate();
-
-  useEffect(() => {
-    warmUpBackend();
-  }, []);
 
   const [user, setUser] = useState(() => {
     try {

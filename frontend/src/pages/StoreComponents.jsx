@@ -404,10 +404,6 @@ function buildProductFormData(form, productId) {
 
   data.append("affiliate_enabled", String(affiliateEnabled));
 
-  if (!productId || form.product_url !== undefined) {
-    data.append("product_url", (form.product_url || "").trim());
-  }
-
   data.append(
     "affiliate_platform",
     affiliateEnabled ? (form.affiliate_platform || "").trim() : ""

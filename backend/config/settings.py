@@ -74,6 +74,8 @@ INSTALLED_APPS = [
     # ZAYLO applications
     "products",
     "users",
+    "affiliaters",
+    "locations",
 ]
 
 
@@ -353,3 +355,22 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 # ==========================================
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# ==========================================
+# ZAYLOPE AFFILIATE MEMBERS API
+# ==========================================
+
+ZAYLOPE_AFFILIATE_API_URL = os.getenv(
+    "ZAYLOPE_AFFILIATE_API_URL",
+    "http://127.0.0.1:8000/api/v1/applicants/affiliate-members/export/"
+)
+
+ZAYLOPE_AFFILIATE_API_KEY = os.getenv(
+    "ZAYLOPE_AFFILIATE_API_KEY",
+    ""
+)
+
+ZAYLOPE_AFFILIATE_API_TIMEOUT = int(
+    os.getenv("ZAYLOPE_AFFILIATE_API_TIMEOUT", "20")
+)

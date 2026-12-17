@@ -39,6 +39,12 @@ urlpatterns = [
 
     # User Signup and Login APIs
     path("api/users/", include("users.urls")),
+     
+    # Affiliate Members APIs
+    path("api/affiliaters/", include("affiliaters.urls")),
+    
+    # Customer Location APIs
+    path("api/locations/", include("locations.urls")),
 ]
 
 

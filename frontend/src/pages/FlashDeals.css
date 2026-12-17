@@ -240,6 +240,28 @@
   transform: scale(1.09);
 }
 
+/* FLASH DEAL BADGE */
+
+.flash-deal-badge {
+  position: absolute;
+  top: 13px;
+  left: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 5px;
+  color: #06111F;
+  background: #35F0B0;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .7px;
+  box-shadow: 0 4px 14px rgba(53, 240, 176, .2);
+}
+
+/* DISCOUNT AND SOLD OUT */
+
 .flash-discount,
 .flash-sold {
   position: absolute;
@@ -272,6 +294,8 @@
   color: #35F0B0;
 }
 
+/* CARD DETAILS */
+
 .flash-card-details {
   padding: 18px;
 }
@@ -299,6 +323,82 @@
 .flash-product-name:hover {
   color: #35F0B0;
 }
+
+/* ==========================================
+   FLASH DEAL COUNTDOWN TIMER
+========================================== */
+
+.flash-countdown {
+  margin: 12px 0 14px;
+  padding: 11px 12px;
+  border: 1px solid rgba(53, 240, 176, .25);
+  border-radius: 10px;
+  background: linear-gradient(
+    120deg,
+    rgba(53, 240, 176, .09),
+    rgba(145, 75, 238, .10)
+  );
+}
+
+.flash-countdown-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 9px;
+  color: #35F0B0;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: .7px;
+}
+
+.flash-countdown-heading svg {
+  color: #35F0B0;
+}
+
+.flash-timer-units {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: #35F0B0;
+}
+
+.flash-time-box {
+  min-width: 37px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 3px;
+  border: 1px solid rgba(53, 240, 176, .2);
+  border-radius: 6px;
+  background: rgba(6, 17, 31, .75);
+}
+
+.flash-time-box strong {
+  color: #35F0B0;
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.flash-time-box small {
+  color: #AAB8C8;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.flash-timer-unavailable {
+  display: block;
+  color: #AAB8C8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* PRICE */
 
 .flash-price-row {
   display: flex;
@@ -347,6 +447,8 @@
   opacity: .4;
   cursor: not-allowed;
 }
+
+/* EMPTY AND ERROR */
 
 .flash-message,
 .flash-empty {
@@ -471,6 +573,27 @@
     height: 30px;
     font-size: 20px;
   }
+
+  .flash-countdown {
+    padding: 8px;
+  }
+
+  .flash-time-box {
+    min-width: 29px;
+    padding: 5px 2px;
+  }
+
+  .flash-time-box strong {
+    font-size: 15px;
+  }
+
+  .flash-time-box small {
+    font-size: 8px;
+  }
+
+  .flash-countdown-heading {
+    font-size: 10px;
+  }
 }
 
 @media (max-width: 390px) {
@@ -484,5 +607,17 @@
 
   .flash-product-name {
     font-size: 11px;
+  }
+
+  .flash-timer-units {
+    gap: 3px;
+  }
+
+  .flash-time-box {
+    min-width: 25px;
+  }
+
+  .flash-time-box strong {
+    font-size: 13px;
   }
 }
