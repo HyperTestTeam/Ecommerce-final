@@ -24,4 +24,3 @@ dist-ssr
 *.sw?
 .env.example
 .env.development
-.env
