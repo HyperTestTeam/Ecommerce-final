@@ -14,7 +14,6 @@ class UserProfile(models.Model):
     ROLE_CHOICES = [
         ("customer", "Customer"),
         ("affiliate", "Affiliate"),
-        ("seller", "Seller"),
     ]
 
     user = models.OneToOneField(
@@ -148,6 +147,7 @@ class ChatMessage(models.Model):
     def __str__(self):
         return f"{self.sender.username} → {self.receiver.username}"
 
+
 class CustomerEnquiry(models.Model):
 
     ENQUIRY_TYPE_CHOICES = [
@@ -235,6 +235,7 @@ class Order(models.Model):
     )
 
     order_number = models.CharField(max_length=40, unique=True)
+
     order_for = models.CharField(
         max_length=20,
         choices=ORDER_FOR_CHOICES,
@@ -257,6 +258,7 @@ class Order(models.Model):
     payment_method = models.CharField(max_length=40, default="Razorpay Test")
     razorpay_order_id = models.CharField(max_length=100, blank=True, default="")
     razorpay_payment_id = models.CharField(max_length=100, blank=True, default="")
+
     payment_status = models.CharField(
         max_length=20,
         choices=PAYMENT_STATUS_CHOICES,
@@ -268,6 +270,7 @@ class Order(models.Model):
         choices=SHIPMENT_STATUS_CHOICES,
         default="Order Placed",
     )
+
     courier_name = models.CharField(max_length=100, blank=True, default="")
     tracking_number = models.CharField(max_length=100, blank=True, default="")
     estimated_delivery = models.CharField(max_length=100, blank=True, default="")
@@ -282,4 +285,3 @@ class Order(models.Model):
 
     def __str__(self):
         return f"{self.order_number} - {self.recipient_name}"
-

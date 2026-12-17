@@ -1,25 +1,28 @@
+
 import os
 import hmac
 import hashlib
 import secrets
-from datetime import timezone as dt_timezone
+import logging
+import json
+import uuid
+import traceback
 from decimal import Decimal
+from pathlib import Path
+
 import requests
+
 from django.conf import settings
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.utils import timezone
-import json
-import uuid
-import traceback
-from pathlib import Path
-
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import IntegrityError, OperationalError, connection, transaction
+from django.core.validators import validate_email
+from django.db import transaction
 from django.db.models import Q
 
 from rest_framework.decorators import api_view, permission_classes
@@ -38,8 +41,13 @@ from .models import (
 )
 
 
+logger = logging.getLogger(__name__)
+
 SUPPORTED_LANGUAGES = ["en", "te", "hi"]
-SUPPORTED_ROLES = ["customer", "affiliate", "seller"]
+
+# Only these two user roles are supported.
+SUPPORTED_ROLES = ["customer", "affiliate"]
+
 MAX_NOTIFICATION_IMAGE_SIZE = 5 * 1024 * 1024
 MAX_CHAT_IMAGE_SIZE = 5 * 1024 * 1024
 
@@ -54,68 +62,13 @@ def get_user_role(user):
 
     profile = UserProfile.objects.filter(user=user).first()
 
-    return profile.role if profile else "customer"
+    if not profile:
+        return "customer"
 
+    if profile.role not in SUPPORTED_ROLES:
+        return "customer"
 
-def create_user_profile_safe(user, phone, gender="", role="customer"):
-    """Create a UserProfile, auto-filling any legacy NOT NULL MySQL columns without defaults."""
-    try:
-        with transaction.atomic():
-            return UserProfile.objects.create(
-                user=user,
-                phone=phone,
-                gender=gender,
-                role=role,
-            )
-    except OperationalError as exc:
-        if "1364" not in str(exc) and "doesn't have a default value" not in str(exc):
-            raise
-
-    table_name = UserProfile._meta.db_table
-    now_utc = timezone.now().astimezone(dt_timezone.utc).replace(tzinfo=None)
-    known_values = {
-        "user_id": user.id,
-        "phone": phone,
-        "gender": gender,
-        "role": role,
-        "created_at": now_utc,
-        "updated_at": now_utc,
-    }
-
-    with connection.cursor() as cursor:
-        quoted_table = connection.ops.quote_name(table_name)
-        cursor.execute(f"SHOW COLUMNS FROM {quoted_table}")
-        columns_info = cursor.fetchall()
-
-        insert_cols = []
-        insert_vals = []
-        for col_name, col_type, is_null, _key, default_val, extra in columns_info:
-            if extra and "auto_increment" in extra.lower():
-                continue
-            if col_name in known_values:
-                insert_cols.append(connection.ops.quote_name(col_name))
-                insert_vals.append(known_values[col_name])
-            elif str(is_null).upper() == "NO" and default_val is None:
-                lower_type = str(col_type).lower()
-                if any(t in lower_type for t in ("int", "decimal", "float", "double", "bit", "bool")):
-                    fallback = 0
-                elif any(t in lower_type for t in ("datetime", "timestamp", "date", "time")):
-                    fallback = now_utc
-                elif "json" in lower_type:
-                    fallback = "{}"
-                else:
-                    fallback = ""
-                insert_cols.append(connection.ops.quote_name(col_name))
-                insert_vals.append(fallback)
-
-        placeholders = ", ".join(["%s"] * len(insert_cols))
-        cols_sql = ", ".join(insert_cols)
-        cursor.execute(
-            f"INSERT INTO {quoted_table} ({cols_sql}) VALUES ({placeholders})",
-            insert_vals,
-        )
-
-    return UserProfile.objects.get(user=user)
+    return profile.role
 
 
 def valid_image(image, max_size):
@@ -192,47 +145,85 @@ def signup(request):
     name = str(data.get("name", "")).strip()
     email = str(data.get("email", "")).strip().lower()
     phone = str(data.get("phone", "")).strip()
-    gender = str(data.get("gender", "")).strip()
+    gender = str(data.get("gender", "") or "").strip()
     password = data.get("password", "")
 
     language = str(data.get("language", "en")).strip().lower()
-
-    # Normal customer signup remains the default.
     role = str(data.get("role", "customer")).strip().lower()
 
+    # Validate role
     if role not in SUPPORTED_ROLES:
         return Response(
             {"error": "Invalid account role."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    # Validate language
     if language not in SUPPORTED_LANGUAGES:
         language = "en"
 
+    # Required fields
     if not name or not email or not phone or not password:
         return Response(
             {"error": "Please fill all required fields."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    # Name validation
+    if len(name) > 150:
+        return Response(
+            {"error": "Name must not exceed 150 characters."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Email validation
+    try:
+        validate_email(email)
+    except ValidationError:
+        return Response(
+            {"error": "Enter a valid email address."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Phone validation
     if len(phone) != 10 or not phone.isdigit():
         return Response(
             {"error": "Enter a valid 10-digit phone number."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
+    # Duplicate email validation
+    if User.objects.filter(email__iexact=email).exists():
         return Response(
             {"error": "This email is already registered."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    if User.objects.filter(username__iexact=email).exists():
+        return Response(
+            {"error": "This email is already registered."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Duplicate phone validation
     if UserProfile.objects.filter(phone=phone).exists():
         return Response(
             {"error": "This phone number is already registered."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    # Gender validation
+    valid_genders = [
+        choice[0] for choice in UserProfile.GENDER_CHOICES
+    ]
+
+    if gender and gender not in valid_genders:
+        return Response(
+            {"error": "Please select a valid gender."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Password validation
     try:
         validate_password(password)
     except ValidationError as error:
@@ -241,84 +232,81 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    first_name = name.split()[0][:150]
-    last_name = " ".join(name.split()[1:])[:150]
+    # Split full name
+    name_parts = name.split()
+    first_name = name_parts[0]
+    last_name = " ".join(name_parts[1:])
 
     try:
         with transaction.atomic():
+
             user = User.objects.create_user(
-                username=email[:150],
+                username=email,
                 email=email,
                 password=password,
                 first_name=first_name,
                 last_name=last_name
             )
 
-            create_user_profile_safe(
+            UserProfile.objects.create(
                 user=user,
                 phone=phone,
                 gender=gender,
                 role=role
             )
 
-    except IntegrityError:
-        traceback.print_exc()
-        return Response(
-            {"error": "An account with this email or phone number already exists."},
-            status=status.HTTP_400_BAD_REQUEST
-        )
+            LanguagePreference.objects.create(
+                user=user,
+                language=language
+            )
 
-    except Exception as exc:
-        traceback.print_exc()
-        return Response(
-            {"error": f"Registration failed: {exc}"},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
+            # Notify active admin users
+            admin_users = User.objects.filter(
+                is_staff=True,
+                is_active=True
+            )
 
-    # Save language preference and admin notifications without blocking account creation
-    try:
-        LanguagePreference.objects.get_or_create(
-            user=user,
-            defaults={"language": language}
-        )
-    except Exception:
-        traceback.print_exc()
-
-    try:
-        admin_users = User.objects.filter(
-            is_staff=True,
-            is_active=True
-        )
-
-        if admin_users.exists():
             Notification.objects.bulk_create([
                 Notification(
                     recipient=admin,
                     sender=user,
                     title="New Account Registration",
-                    message=f"{name} has registered on ZAYLO as a {role}.",
+                    message=(
+                        f"{name} has registered on ZAYLO as a {role}."
+                    ),
                     notification_type="account"
                 )
                 for admin in admin_users
             ])
-    except Exception:
-        traceback.print_exc()
 
-    return Response(
-        {
-            "message": "Account created successfully.",
-            "language": language,
-            "user": {
-                "id": user.id,
-                "name": name,
-                "email": user.email,
-                "phone": phone,
-                "gender": gender,
-                "role": role
-            }
-        },
-        status=status.HTTP_201_CREATED
-    )
+        return Response(
+            {
+                "message": "Account created successfully.",
+                "language": language,
+                "user": {
+                    "id": user.id,
+                    "name": name,
+                    "email": user.email,
+                    "phone": phone,
+                    "gender": gender,
+                    "role": role
+                }
+            },
+            status=status.HTTP_201_CREATED
+        )
+
+    except Exception:
+        logger.exception(
+            "ZAYLO SIGNUP FAILED | email=%s",
+            email
+        )
+
+        return Response(
+            {
+                "error": "Registration failed. Please try again."
+            },
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
 
 
 # =========================================
@@ -328,7 +316,10 @@ def signup(request):
 @api_view(["POST"])
 def login(request):
     try:
-        email = str(request.data.get("email", "")).strip().lower()
+        email = str(
+            request.data.get("email", "")
+        ).strip().lower()
+
         password = request.data.get("password", "")
 
         if not email or not password:
@@ -367,20 +358,17 @@ def login(request):
 
         role = get_user_role(user)
 
-        saved_language = "en"
-        try:
-            preference, _created = LanguagePreference.objects.get_or_create(
-                user=user,
-                defaults={"language": "en"}
-            )
+        preference, created = LanguagePreference.objects.get_or_create(
+            user=user,
+            defaults={"language": "en"}
+        )
 
-            if preference.language in SUPPORTED_LANGUAGES:
-                saved_language = preference.language
-            else:
-                preference.language = "en"
-                preference.save()
-        except Exception:
-            traceback.print_exc()
+        saved_language = preference.language
+
+        if saved_language not in SUPPORTED_LANGUAGES:
+            saved_language = "en"
+            preference.language = saved_language
+            preference.save()
 
         refresh = RefreshToken.for_user(user)
 
@@ -401,7 +389,7 @@ def login(request):
         )
 
     except Exception:
-        traceback.print_exc()
+        logger.exception("ZAYLO LOGIN FAILED")
 
         return Response(
             {"error": "Login failed due to a server error."},
@@ -416,17 +404,42 @@ def login(request):
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def admin_users_list(request):
+
     search_query = request.GET.get("search", "").strip()
     role_filter = request.GET.get("role", "").strip().lower()
 
+    # Only customers and affiliates.
+    # Users without a profile are treated as customers.
     users = User.objects.filter(
         is_staff=False,
         is_superuser=False
-    ).select_related().order_by("-date_joined")
+    ).filter(
+        Q(profile__role__in=SUPPORTED_ROLES) |
+        Q(profile__isnull=True)
+    ).select_related(
+        "profile"
+    ).order_by("-date_joined")
 
-    if role_filter in SUPPORTED_ROLES:
-        users = users.filter(profile__role=role_filter)
+    # Role filter
+    if role_filter:
 
+        if role_filter not in SUPPORTED_ROLES:
+            return Response(
+                {"error": "Invalid user role."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if role_filter == "customer":
+            users = users.filter(
+                Q(profile__role="customer") |
+                Q(profile__isnull=True)
+            )
+        else:
+            users = users.filter(
+                profile__role=role_filter
+            )
+
+    # Search users
     if search_query:
         users = users.filter(
             Q(first_name__icontains=search_query) |
@@ -439,8 +452,12 @@ def admin_users_list(request):
     data = []
 
     for user in users:
-        profile = UserProfile.objects.filter(user=user).first()
-        preference = LanguagePreference.objects.filter(user=user).first()
+
+        profile = getattr(user, "profile", None)
+
+        preference = LanguagePreference.objects.filter(
+            user=user
+        ).first()
 
         data.append({
             "id": user.id,
@@ -454,12 +471,20 @@ def admin_users_list(request):
             "language": preference.language if preference else "en",
             "date_joined": user.date_joined,
             "is_active": user.is_active,
-            "role": profile.role if profile else "customer"
+            "role": get_user_role(user)
         })
 
     return Response(
         {
             "total_users": len(data),
+            "customers": sum(
+                1 for user in data
+                if user["role"] == "customer"
+            ),
+            "affiliates": sum(
+                1 for user in data
+                if user["role"] == "affiliate"
+            ),
             "users": data
         },
         status=status.HTTP_200_OK
@@ -637,7 +662,7 @@ def send_notification(request):
         )
 
     except Exception:
-        traceback.print_exc()
+        logger.exception("ZAYLO SEND NOTIFICATION FAILED")
 
         return Response(
             {"error": "Unable to send notification."},
@@ -718,72 +743,7 @@ def delete_sent_announcement(request, notification_id):
 
 
 # =========================================
-# MARK NOTIFICATION READ / UNREAD
-# =========================================
-
-@api_view(["PATCH"])
-@permission_classes([IsAuthenticated, IsAdminUser])
-def admin_update_enquiry(request, enquiry_id):
-    try:
-        enquiry = CustomerEnquiry.objects.get(id=enquiry_id)
-    except CustomerEnquiry.DoesNotExist:
-        return Response(
-            {"error": "Customer enquiry not found."},
-            status=status.HTTP_404_NOT_FOUND
-        )
-
-    if "status" in request.data:
-        enquiry.status = request.data.get("status")
-
-    reply_submitted = "admin_reply" in request.data
-    new_reply = str(request.data.get("admin_reply", "")).strip()
-
-    with transaction.atomic():
-        if reply_submitted:
-            enquiry.admin_reply = new_reply
-
-        enquiry.save()
-
-        notification_created = False
-
-        if reply_submitted and new_reply:
-            notification_message = (
-                f"Our support team has replied to your enquiry "
-                f"'{enquiry.subject}'.\n\n"
-                f"Admin Reply: {new_reply}"
-            )
-
-            notification_exists = Notification.objects.filter(
-                recipient=enquiry.user,
-                title="Reply to Your Customer Enquiry",
-                message=notification_message
-            ).exists()
-
-            if not notification_exists:
-                Notification.objects.create(
-                    recipient=enquiry.user,
-                    sender=request.user,
-                    title="Reply to Your Customer Enquiry",
-                    message=notification_message,
-                    notification_type="system"
-                )
-                notification_created = True
-
-    return Response(
-        {
-            "message": "Customer enquiry updated successfully.",
-            "enquiry_id": enquiry.id,
-            "status": enquiry.status,
-            "admin_reply": enquiry.admin_reply,
-            "notification_created": notification_created,
-        },
-        status=status.HTTP_200_OK
-    )
-
-
-# =========================================
 # UPDATE OWN NOTIFICATION - MARK READ/UNREAD
-# PATCH /api/users/notifications/<id>/
 # =========================================
 
 @api_view(["PATCH"])
@@ -1002,6 +962,7 @@ def chat_users(request):
 @permission_classes([IsAuthenticated])
 def translate_text(request):
     text = str(request.data.get("text", "")).strip()
+
     target_language = str(
         request.data.get("language", "")
     ).strip().lower()
@@ -1085,26 +1046,29 @@ def translate_text(request):
         })
 
     except requests.exceptions.RequestException:
+        logger.exception("GEMINI TRANSLATION REQUEST FAILED")
+
         return Response(
             {"error": "Unable to connect to Gemini API."},
             status=status.HTTP_502_BAD_GATEWAY
         )
 
     except (KeyError, IndexError, TypeError, ValueError):
+        logger.exception("GEMINI INVALID RESPONSE")
+
         return Response(
             {"error": "Gemini returned an invalid response."},
             status=status.HTTP_502_BAD_GATEWAY
         )
 
+
 # =========================================
 # CUSTOMER - SUBMIT ENQUIRY
-# POST /api/users/enquiries/
 # =========================================
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_customer_enquiry(request):
-
     user = request.user
 
     if not user.is_active:
@@ -1183,13 +1147,11 @@ def create_customer_enquiry(request):
 
 # =========================================
 # ADMIN - VIEW CUSTOMER ENQUIRIES
-# GET /api/users/admin/enquiries/
 # =========================================
 
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def admin_enquiries_list(request):
-
     enquiries = CustomerEnquiry.objects.select_related(
         "user"
     ).all()
@@ -1248,31 +1210,43 @@ def admin_enquiries_list(request):
 
 # =========================================
 # ADMIN - UPDATE ENQUIRY AND NOTIFY CUSTOMER
-# PATCH /api/users/admin/enquiries/<id>/
 # =========================================
-
-
 
 @api_view(["PATCH"])
 @permission_classes([IsAuthenticated, IsAdminUser])
 def admin_update_enquiry(request, enquiry_id):
-    print("========== UPDATED ADMIN_UPDATE_ENQUIRY IS RUNNING ==========")
     try:
         enquiry = CustomerEnquiry.objects.select_related("user").get(
             id=enquiry_id
         )
+
     except CustomerEnquiry.DoesNotExist:
         return Response(
             {"error": "Customer enquiry not found."},
             status=status.HTTP_404_NOT_FOUND
         )
 
-    previous_reply = enquiry.admin_reply or ""
     reply_submitted = "admin_reply" in request.data
-    new_reply = str(request.data.get("admin_reply", "")).strip()
+
+    new_reply = str(
+        request.data.get("admin_reply", "")
+    ).strip()
 
     if "status" in request.data:
-        enquiry.status = request.data.get("status")
+        new_status = request.data.get("status")
+
+        valid_statuses = [
+            choice[0]
+            for choice in CustomerEnquiry.STATUS_CHOICES
+        ]
+
+        if new_status not in valid_statuses:
+            return Response(
+                {"error": "Invalid enquiry status."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        enquiry.status = new_status
 
     if reply_submitted:
         enquiry.admin_reply = new_reply
@@ -1316,7 +1290,10 @@ def admin_update_enquiry(request, enquiry_id):
 @permission_classes([IsAuthenticated])
 def user_profile(request):
     user = request.user
-    profile = UserProfile.objects.filter(user=user).first()
+
+    profile = UserProfile.objects.filter(
+        user=user
+    ).first()
 
     if request.method == "GET":
         return Response({
@@ -1329,10 +1306,22 @@ def user_profile(request):
         }, status=status.HTTP_200_OK)
 
     data = request.data
-    name = str(data.get("name", user.get_full_name() or user.username)).strip()
-    email = str(data.get("email", user.email)).strip().lower()
-    phone = str(data.get("phone", profile.phone if profile else "")).strip()
-    gender = str(data.get("gender", profile.gender if profile else "")).strip()
+
+    name = str(
+        data.get("name", user.get_full_name() or user.username)
+    ).strip()
+
+    email = str(
+        data.get("email", user.email)
+    ).strip().lower()
+
+    phone = str(
+        data.get("phone", profile.phone if profile else "")
+    ).strip()
+
+    gender = str(
+        data.get("gender", profile.gender if profile else "")
+    ).strip()
 
     if not name or not email:
         return Response(
@@ -1346,37 +1335,62 @@ def user_profile(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if User.objects.filter(email__iexact=email).exclude(id=user.id).exists():
+    if User.objects.filter(
+        email__iexact=email
+    ).exclude(id=user.id).exists():
         return Response(
             {"error": "This email is already registered to another account."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if phone and UserProfile.objects.filter(phone=phone).exclude(user=user).exists():
+    if phone and UserProfile.objects.filter(
+        phone=phone
+    ).exclude(user=user).exists():
         return Response(
             {"error": "This phone number is already registered to another account."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    valid_genders = [choice[0] for choice in UserProfile.GENDER_CHOICES] + [""]
+    valid_genders = [
+        choice[0] for choice in UserProfile.GENDER_CHOICES
+    ] + [""]
+
     if gender not in valid_genders:
         gender = profile.gender if profile else ""
 
     parts = name.split()
+
     user.first_name = parts[0]
     user.last_name = " ".join(parts[1:])
     user.email = email
     user.username = email
 
     with transaction.atomic():
-        user.save(update_fields=["first_name", "last_name", "email", "username"])
+        user.save(
+            update_fields=[
+                "first_name",
+                "last_name",
+                "email",
+                "username"
+            ]
+        )
+
         if profile:
             if phone:
                 profile.phone = phone
+
             profile.gender = gender
-            profile.save(update_fields=["phone", "gender", "updated_at"])
+
+            profile.save(
+                update_fields=[
+                    "phone",
+                    "gender",
+                    "updated_at"
+                ]
+            )
+
         elif phone:
-            profile = create_user_profile_safe(
+            profile = UserProfile.objects.create(
                 user=user,
                 phone=phone,
                 gender=gender,
@@ -1402,7 +1416,9 @@ def user_profile(request):
 
 @api_view(["POST"])
 def forgot_password(request):
-    email = str(request.data.get("email", "")).strip().lower()
+    email = str(
+        request.data.get("email", "")
+    ).strip().lower()
 
     if not email:
         return Response(
@@ -1410,7 +1426,11 @@ def forgot_password(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    user = User.objects.filter(email__iexact=email, is_active=True).first()
+    user = User.objects.filter(
+        email__iexact=email,
+        is_active=True
+    ).first()
+
     if not user:
         return Response(
             {"error": "No active account found with this email address."},
@@ -1418,22 +1438,35 @@ def forgot_password(request):
         )
 
     code = f"{secrets.randbelow(900000) + 100000}"
-    cache.set(f"zaylo_reset_otp:{email}", code, timeout=600)
+
+    cache.set(
+        f"zaylo_reset_otp:{email}",
+        code,
+        timeout=600
+    )
 
     try:
         send_mail(
             subject="ZAYLO Password Reset Code",
-            message=f"Your ZAYLO password reset code is: {code} (valid for 10 minutes).",
+            message=(
+                f"Your ZAYLO password reset code is: {code} "
+                "(valid for 10 minutes)."
+            ),
             from_email="noreply@zaylo.com",
             recipient_list=[email],
             fail_silently=True,
         )
+
     except Exception:
-        pass
+        logger.exception("PASSWORD RESET EMAIL FAILED")
 
     payload = {
-        "message": "Verification code generated. Check your email or verify with your registered phone number.",
+        "message": (
+            "Verification code generated. Check your email "
+            "or verify with your registered phone number."
+        ),
     }
+
     if settings.DEBUG:
         payload["dev_reset_code"] = code
 
@@ -1442,9 +1475,18 @@ def forgot_password(request):
 
 @api_view(["POST"])
 def reset_password(request):
-    email = str(request.data.get("email", "")).strip().lower()
-    otp = str(request.data.get("otp", "")).strip()
-    phone = str(request.data.get("phone", "")).strip()
+    email = str(
+        request.data.get("email", "")
+    ).strip().lower()
+
+    otp = str(
+        request.data.get("otp", "")
+    ).strip()
+
+    phone = str(
+        request.data.get("phone", "")
+    ).strip()
+
     new_password = request.data.get("new_password", "")
 
     if not email or not new_password:
@@ -1453,18 +1495,33 @@ def reset_password(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    user = User.objects.filter(email__iexact=email, is_active=True).first()
+    user = User.objects.filter(
+        email__iexact=email,
+        is_active=True
+    ).first()
+
     if not user:
         return Response(
             {"error": "Account not found."},
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    cached_otp = cache.get(f"zaylo_reset_otp:{email}")
-    profile = UserProfile.objects.filter(user=user).first()
+    cached_otp = cache.get(
+        f"zaylo_reset_otp:{email}"
+    )
 
-    otp_valid = bool(otp and cached_otp and hmac.compare_digest(str(cached_otp), otp))
-    phone_valid = bool(phone and profile and profile.phone == phone)
+    profile = UserProfile.objects.filter(
+        user=user
+    ).first()
+
+    otp_valid = bool(
+        otp and cached_otp
+        and hmac.compare_digest(str(cached_otp), otp)
+    )
+
+    phone_valid = bool(
+        phone and profile and profile.phone == phone
+    )
 
     if not otp_valid and not phone_valid:
         return Response(
@@ -1474,6 +1531,7 @@ def reset_password(request):
 
     try:
         validate_password(new_password, user=user)
+
     except ValidationError as error:
         return Response(
             {"error": " ".join(error.messages)},
@@ -1481,7 +1539,9 @@ def reset_password(request):
         )
 
     user.set_password(new_password)
+
     user.save(update_fields=["password"])
+
     cache.delete(f"zaylo_reset_otp:{email}")
 
     return Response(
@@ -1532,8 +1592,15 @@ def serialize_order(order):
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def razorpay_config(request):
-    key_id = os.getenv("RAZORPAY_KEY_ID", "rzp_test_U4J3AxNl1vLyC8").strip()
-    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+    key_id = os.getenv(
+        "RAZORPAY_KEY_ID",
+        "rzp_test_U4J3AxNl1vLyC8"
+    ).strip()
+
+    key_secret = os.getenv(
+        "RAZORPAY_KEY_SECRET",
+        ""
+    ).strip()
 
     if request.method == "GET":
         return Response({
@@ -1541,8 +1608,18 @@ def razorpay_config(request):
             "test_mode": key_id.startswith("rzp_test_"),
         }, status=status.HTTP_200_OK)
 
-    amount_inr = Decimal(str(request.data.get("amount", "0") or "0"))
-    amount_paise = int(amount_inr * 100)
+    try:
+        amount_inr = Decimal(
+            str(request.data.get("amount", "0") or "0")
+        )
+
+        amount_paise = int(amount_inr * 100)
+
+    except Exception:
+        return Response(
+            {"error": "Invalid order amount."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
     if amount_paise <= 0:
         return Response(
@@ -1565,12 +1642,18 @@ def razorpay_config(request):
                 },
                 timeout=15,
             )
+
             rp_data = rp_resp.json() if rp_resp.content else {}
+
             if not rp_resp.ok:
                 err_desc = (
                     rp_data.get("error", {}).get("description")
-                    or "Razorpay authentication failed. Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET."
+                    or (
+                        "Razorpay authentication failed. "
+                        "Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET."
+                    )
                 )
+
                 return Response(
                     {"error": err_desc},
                     status=rp_resp.status_code,
@@ -1578,9 +1661,12 @@ def razorpay_config(request):
 
             razorpay_order_id = rp_data.get("id", "")
             real_razorpay_order = bool(razorpay_order_id)
-        except requests.exceptions.RequestException as exc:
+
+        except requests.exceptions.RequestException:
+            logger.exception("RAZORPAY CONNECTION FAILED")
+
             return Response(
-                {"error": f"Unable to connect to Razorpay: {exc}"},
+                {"error": "Unable to connect to Razorpay."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
@@ -1597,27 +1683,54 @@ def razorpay_config(request):
 @permission_classes([IsAuthenticated])
 def user_orders(request):
     if request.method == "GET":
-        orders = Order.objects.filter(user=request.user).select_related("user")
+        orders = Order.objects.filter(
+            user=request.user
+        ).select_related("user")
+
         return Response({
             "total": orders.count(),
             "orders": [serialize_order(o) for o in orders],
         }, status=status.HTTP_200_OK)
 
     data = request.data
-    order_for = str(data.get("order_for", "myself")).strip().lower()
+
+    order_for = str(
+        data.get("order_for", "myself")
+    ).strip().lower()
+
     if order_for not in ("myself", "someone_else"):
         order_for = "myself"
 
-    recipient_name = str(data.get("recipient_name", "")).strip()
-    recipient_email = str(data.get("recipient_email", "")).strip()
-    recipient_phone = str(data.get("recipient_phone", "")).strip()
-    alternate_phone = str(data.get("alternate_phone", "")).strip()
-    delivery_address = str(data.get("delivery_address", "")).strip()
+    recipient_name = str(
+        data.get("recipient_name", "")
+    ).strip()
+
+    recipient_email = str(
+        data.get("recipient_email", "")
+    ).strip()
+
+    recipient_phone = str(
+        data.get("recipient_phone", "")
+    ).strip()
+
+    alternate_phone = str(
+        data.get("alternate_phone", "")
+    ).strip()
+
+    delivery_address = str(
+        data.get("delivery_address", "")
+    ).strip()
+
     items = data.get("items", [])
 
     if not recipient_name or not recipient_phone or not delivery_address:
         return Response(
-            {"error": "Recipient name, phone number, and delivery address are required."},
+            {
+                "error": (
+                    "Recipient name, phone number, and "
+                    "delivery address are required."
+                )
+            },
             status=status.HTTP_400_BAD_REQUEST
         )
 
@@ -1627,24 +1740,50 @@ def user_orders(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    razorpay_order_id = str(data.get("razorpay_order_id", "")).strip()
-    razorpay_payment_id = str(data.get("razorpay_payment_id", "")).strip()
-    razorpay_signature = str(data.get("razorpay_signature", "")).strip()
-    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+    razorpay_order_id = str(
+        data.get("razorpay_order_id", "")
+    ).strip()
 
-    if razorpay_order_id and razorpay_payment_id and razorpay_signature and key_secret:
+    razorpay_payment_id = str(
+        data.get("razorpay_payment_id", "")
+    ).strip()
+
+    razorpay_signature = str(
+        data.get("razorpay_signature", "")
+    ).strip()
+
+    key_secret = os.getenv(
+        "RAZORPAY_KEY_SECRET",
+        ""
+    ).strip()
+
+    if (
+        razorpay_order_id
+        and razorpay_payment_id
+        and razorpay_signature
+        and key_secret
+    ):
         expected_signature = hmac.new(
             key_secret.encode("utf-8"),
-            f"{razorpay_order_id}|{razorpay_payment_id}".encode("utf-8"),
+            (
+                f"{razorpay_order_id}|{razorpay_payment_id}"
+            ).encode("utf-8"),
             hashlib.sha256,
         ).hexdigest()
-        if not hmac.compare_digest(expected_signature, razorpay_signature):
+
+        if not hmac.compare_digest(
+            expected_signature,
+            razorpay_signature
+        ):
             return Response(
                 {"error": "Razorpay payment signature verification failed."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-    order_number = f"ZYL-{timezone.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+    order_number = (
+        f"ZYL-{timezone.now().strftime('%Y%m%d')}-"
+        f"{uuid.uuid4().hex[:6].upper()}"
+    )
 
     order = Order.objects.create(
         user=request.user,
@@ -1657,26 +1796,46 @@ def user_orders(request):
         delivery_address=delivery_address,
         items=items,
         subtotal=Decimal(str(data.get("subtotal", 0) or 0)),
-        coupon_code=str(data.get("coupon_code", "")).strip().upper(),
-        discount_amount=Decimal(str(data.get("discount_amount", 0) or 0)),
-        shipping_fee=Decimal(str(data.get("shipping_fee", 0) or 0)),
-        total_amount=Decimal(str(data.get("total_amount", 0) or 0)),
-        payment_method=str(data.get("payment_method", "Razorpay Test")),
-        razorpay_order_id=str(data.get("razorpay_order_id", "")),
-        razorpay_payment_id=str(data.get("razorpay_payment_id", "")),
-        payment_status=str(data.get("payment_status", "Paid")),
+        coupon_code=str(
+            data.get("coupon_code", "")
+        ).strip().upper(),
+        discount_amount=Decimal(
+            str(data.get("discount_amount", 0) or 0)
+        ),
+        shipping_fee=Decimal(
+            str(data.get("shipping_fee", 0) or 0)
+        ),
+        total_amount=Decimal(
+            str(data.get("total_amount", 0) or 0)
+        ),
+        payment_method=str(
+            data.get("payment_method", "Razorpay Test")
+        ),
+        razorpay_order_id=str(
+            data.get("razorpay_order_id", "")
+        ),
+        razorpay_payment_id=str(
+            data.get("razorpay_payment_id", "")
+        ),
+        payment_status=str(
+            data.get("payment_status", "Paid")
+        ),
         shipment_status="Order Placed",
     )
 
-    admin_users = User.objects.filter(is_staff=True, is_active=True)
+    admin_users = User.objects.filter(
+        is_staff=True,
+        is_active=True
+    )
+
     Notification.objects.bulk_create([
         Notification(
             recipient=admin,
             sender=request.user,
             title=f"New Order {order.order_number}",
             message=(
-                f"{recipient_name} placed an order of ₹{order.total_amount} "
-                f"({len(items)} item(s))."
+                f"{recipient_name} placed an order of "
+                f"₹{order.total_amount} ({len(items)} item(s))."
             ),
             notification_type="order",
         )
@@ -1693,6 +1852,7 @@ def user_orders(request):
 @permission_classes([IsAdminUser])
 def admin_orders_list(request):
     orders = Order.objects.select_related("user").all()
+
     return Response({
         "total": orders.count(),
         "orders": [serialize_order(o) for o in orders],
@@ -1702,46 +1862,74 @@ def admin_orders_list(request):
 @api_view(["PATCH"])
 @permission_classes([IsAdminUser])
 def admin_update_order(request, order_id):
-    order = Order.objects.select_related("user").filter(id=order_id).first()
+    order = Order.objects.select_related("user").filter(
+        id=order_id
+    ).first()
+
     if not order:
         return Response(
             {"error": "Order not found."},
             status=status.HTTP_404_NOT_FOUND
         )
 
-    valid_statuses = [choice[0] for choice in Order.SHIPMENT_STATUS_CHOICES]
+    valid_statuses = [
+        choice[0]
+        for choice in Order.SHIPMENT_STATUS_CHOICES
+    ]
 
     if "shipment_status" in request.data:
-        new_status = str(request.data.get("shipment_status", "")).strip()
+        new_status = str(
+            request.data.get("shipment_status", "")
+        ).strip()
+
         if new_status not in valid_statuses:
             return Response(
                 {"error": "Invalid shipment status."},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
         order.shipment_status = new_status
 
     if "courier_name" in request.data:
-        order.courier_name = str(request.data.get("courier_name", "")).strip()
+        order.courier_name = str(
+            request.data.get("courier_name", "")
+        ).strip()
 
     if "tracking_number" in request.data:
-        order.tracking_number = str(request.data.get("tracking_number", "")).strip()
+        order.tracking_number = str(
+            request.data.get("tracking_number", "")
+        ).strip()
 
     if "estimated_delivery" in request.data:
-        order.estimated_delivery = str(request.data.get("estimated_delivery", "")).strip()
+        order.estimated_delivery = str(
+            request.data.get("estimated_delivery", "")
+        ).strip()
 
     if "shipment_notes" in request.data:
-        order.shipment_notes = str(request.data.get("shipment_notes", "")).strip()
+        order.shipment_notes = str(
+            request.data.get("shipment_notes", "")
+        ).strip()
 
     order.save()
 
     Notification.objects.create(
         recipient=order.user,
         sender=request.user,
-        title=f"Order {order.order_number} Update: {order.shipment_status}",
+        title=(
+            f"Order {order.order_number} Update: "
+            f"{order.shipment_status}"
+        ),
         message=(
-            f"Your order {order.order_number} is now '{order.shipment_status}'."
-            + (f" Courier: {order.courier_name}." if order.courier_name else "")
-            + (f" Tracking ID: {order.tracking_number}." if order.tracking_number else "")
+            f"Your order {order.order_number} is now "
+            f"'{order.shipment_status}'."
+            + (
+                f" Courier: {order.courier_name}."
+                if order.courier_name else ""
+            )
+            + (
+                f" Tracking ID: {order.tracking_number}."
+                if order.tracking_number else ""
+            )
         ),
         notification_type="order",
     )
@@ -1750,4 +1938,3 @@ def admin_update_order(request, order_id):
         "message": "Shipment details updated successfully.",
         "order": serialize_order(order),
     }, status=status.HTTP_200_OK)
-

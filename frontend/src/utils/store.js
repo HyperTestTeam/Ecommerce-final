@@ -1,27 +1,15 @@
 
-import { API_BASE_URL, fetchWithTimeout, getAuthToken } from "./api.js";
+import { API_BASE_URL } from "./api.js";
 
 const PRODUCT_STORAGE_KEY = "zaylo_products";
 const USER_STORAGE_KEY = "zaylo_users";
-const CACHE_TTL_MS = 45000;
-
-const getResponseCache = new Map();
-const inFlightRequests = new Map();
-
-export function invalidateProductsCache() {
-  getResponseCache.clear();
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("zaylo-products-updated", invalidateProductsCache);
-}
 
 // ==========================================
 // AUTHENTICATION
 // ==========================================
 
 function getAccessToken() {
-  return getAuthToken();
+  return sessionStorage.getItem("zaylo_access_token");
 }
 
 // ==========================================
@@ -60,7 +48,7 @@ function getErrorMessage(data) {
 // COMMON API REQUEST
 // ==========================================
 
-async function performApiRequest(endpoint, options = {}) {
+async function apiRequest(endpoint, options = {}) {
   const token = getAccessToken();
 
   const headers = {
@@ -81,22 +69,15 @@ async function performApiRequest(endpoint, options = {}) {
   let response;
 
   try {
-    response = await fetchWithTimeout(
-      `${API_BASE_URL}${endpoint}`,
-      {
-        ...options,
-        headers,
-      },
-      25000
-    );
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
   } catch (error) {
     console.error("Backend connection error:", error);
-    if (error?.isTimeout) {
-      throw error;
-    }
+
     throw new Error(
-      "Unable to connect to the Zaylo server. Please check your connection and try again.",
-      { cause: error }
+      "Django backend connect avvaledhu. Backend server running lo undho check cheyyi."
     );
   }
 
@@ -129,7 +110,7 @@ async function performApiRequest(endpoint, options = {}) {
 
     if (response.status === 403) {
       throw new Error(
-        "Permission denied. Admin account access is required."
+        "Permission denied. Admin account tho login avvali."
       );
     }
 
@@ -141,35 +122,6 @@ async function performApiRequest(endpoint, options = {}) {
   }
 
   return data;
-}
-
-async function apiRequest(endpoint, options = {}) {
-  const method = (options.method || "GET").toUpperCase();
-
-  if (method !== "GET") {
-    return performApiRequest(endpoint, options);
-  }
-
-  const cached = getResponseCache.get(endpoint);
-  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-    return cached.data;
-  }
-
-  if (inFlightRequests.has(endpoint)) {
-    return inFlightRequests.get(endpoint);
-  }
-
-  const requestPromise = performApiRequest(endpoint, options)
-    .then((data) => {
-      getResponseCache.set(endpoint, { data, ts: Date.now() });
-      return data;
-    })
-    .finally(() => {
-      inFlightRequests.delete(endpoint);
-    });
-
-  inFlightRequests.set(endpoint, requestPromise);
-  return requestPromise;
 }
 
 // ==========================================
@@ -217,12 +169,10 @@ export async function createProduct(formData) {
     throw new Error("Product data must be sent using FormData.");
   }
 
-  const result = await apiRequest("/products/", {
+  return apiRequest("/products/", {
     method: "POST",
     body: formData,
   });
-  invalidateProductsCache();
-  return result;
 }
 
 // Update product
@@ -231,27 +181,23 @@ export async function updateProduct(productId, formData) {
     throw new Error("Product data must be sent using FormData.");
   }
 
-  const result = await apiRequest(
+  return apiRequest(
     `/products/${encodeURIComponent(productId)}/`,
     {
       method: "PATCH",
       body: formData,
     }
   );
-  invalidateProductsCache();
-  return result;
 }
 
 // Delete product
 export async function deleteProduct(productId) {
-  const result = await apiRequest(
+  return apiRequest(
     `/products/${encodeURIComponent(productId)}/`,
     {
       method: "DELETE",
     }
   );
-  invalidateProductsCache();
-  return result;
 }
 
 // ==========================================

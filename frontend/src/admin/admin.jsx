@@ -1,6 +1,7 @@
 
 import React from "react";
 import { Link } from "react-router-dom";
+import { Users, ArrowRight } from "lucide-react";
 import "../../styles/admin.css";
 
 const cards = [
@@ -21,6 +22,10 @@ const cards = [
     path: "/admin/users",
   },
   {
+    label: "Affiliaters",
+    path: "/admin/affiliaters",
+  },
+  {
     label: "Total Orders",
     path: "/admin/orders",
   },
@@ -36,6 +41,18 @@ function AdminDashboard() {
       <p className="eyebrow">ZAYLO CONTROL PANEL</p>
 
       <h1>Admin Dashboard</h1>
+
+      {/* Affiliaters Quick Action Button */}
+      <div className="dashboard-actions">
+        <Link
+          to="/admin/affiliaters"
+          className="dashboard-affiliaters-button"
+        >
+          <Users size={20} />
+          <span>Manage Affiliaters</span>
+          <ArrowRight size={18} />
+        </Link>
+      </div>
 
       <div className="dashboard-grid">
         {cards.map((card) => (

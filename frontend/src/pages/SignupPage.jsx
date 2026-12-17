@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -19,11 +19,7 @@ import {
 } from "lucide-react";
 
 import i18n from "../i18n";
-import {
-  API_BASE_URL,
-  fetchWithTimeout,
-  warmUpBackend,
-} from "../utils/api.js";
+import { API_BASE_URL } from "../utils/api.js";
 import "./SignupPage.css";
 
 const API_URL = `${API_BASE_URL}/users/register/`;
@@ -31,10 +27,6 @@ const API_URL = `${API_BASE_URL}/users/register/`;
 export default function SignupPage({ onSignup, onBack, notice }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
-
-  useEffect(() => {
-    warmUpBackend();
-  }, []);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -119,25 +111,21 @@ export default function SignupPage({ onSignup, onBack, notice }) {
         ? i18n.resolvedLanguage
         : "en";
 
-      const response = await fetchWithTimeout(
-        API_URL,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            name,
-            email,
-            phone,
-            gender: formData.gender,
-            password: formData.password,
-            language: selectedLanguage,
-          }),
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
         },
-        30000
-      );
+        body: JSON.stringify({
+          name,
+          email,
+          phone,
+          gender: formData.gender,
+          password: formData.password,
+          language: selectedLanguage,
+        }),
+      });
 
       const responseText = await response.text();
       let data = {};
@@ -180,9 +168,7 @@ export default function SignupPage({ onSignup, onBack, notice }) {
     } catch (err) {
       console.error("Signup error:", err);
 
-      if (err?.isTimeout) {
-        setError(err.message);
-      } else if (err instanceof TypeError) {
+      if (err instanceof TypeError) {
         setError(t("loginServerConnectionError"));
       } else {
         setError(err.message || t("signupFailed"));
