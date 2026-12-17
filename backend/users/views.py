@@ -44,7 +44,9 @@ from .models import (
 logger = logging.getLogger(__name__)
 
 SUPPORTED_LANGUAGES = ["en", "te", "hi"]
-SUPPORTED_ROLES = ["customer", "affiliate", "seller"]
+
+# Only these two user roles are supported.
+SUPPORTED_ROLES = ["customer", "affiliate"]
 
 MAX_NOTIFICATION_IMAGE_SIZE = 5 * 1024 * 1024
 MAX_CHAT_IMAGE_SIZE = 5 * 1024 * 1024
@@ -60,7 +62,13 @@ def get_user_role(user):
 
     profile = UserProfile.objects.filter(user=user).first()
 
-    return profile.role if profile else "customer"
+    if not profile:
+        return "customer"
+
+    if profile.role not in SUPPORTED_ROLES:
+        return "customer"
+
+    return profile.role
 
 
 def valid_image(image, max_size):
@@ -191,7 +199,6 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Username is also set to email
     if User.objects.filter(username__iexact=email).exists():
         return Response(
             {"error": "This email is already registered."},
@@ -233,7 +240,6 @@ def signup(request):
     try:
         with transaction.atomic():
 
-            # Create Django user
             user = User.objects.create_user(
                 username=email,
                 email=email,
@@ -242,7 +248,6 @@ def signup(request):
                 last_name=last_name
             )
 
-            # Create user profile
             UserProfile.objects.create(
                 user=user,
                 phone=phone,
@@ -250,7 +255,6 @@ def signup(request):
                 role=role
             )
 
-            # Save language preference
             LanguagePreference.objects.create(
                 user=user,
                 language=language
@@ -400,17 +404,42 @@ def login(request):
 @api_view(["GET"])
 @permission_classes([IsAdminUser])
 def admin_users_list(request):
+
     search_query = request.GET.get("search", "").strip()
     role_filter = request.GET.get("role", "").strip().lower()
 
+    # Only customers and affiliates.
+    # Users without a profile are treated as customers.
     users = User.objects.filter(
         is_staff=False,
         is_superuser=False
-    ).select_related().order_by("-date_joined")
+    ).filter(
+        Q(profile__role__in=SUPPORTED_ROLES) |
+        Q(profile__isnull=True)
+    ).select_related(
+        "profile"
+    ).order_by("-date_joined")
 
-    if role_filter in SUPPORTED_ROLES:
-        users = users.filter(profile__role=role_filter)
+    # Role filter
+    if role_filter:
 
+        if role_filter not in SUPPORTED_ROLES:
+            return Response(
+                {"error": "Invalid user role."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if role_filter == "customer":
+            users = users.filter(
+                Q(profile__role="customer") |
+                Q(profile__isnull=True)
+            )
+        else:
+            users = users.filter(
+                profile__role=role_filter
+            )
+
+    # Search users
     if search_query:
         users = users.filter(
             Q(first_name__icontains=search_query) |
@@ -423,8 +452,12 @@ def admin_users_list(request):
     data = []
 
     for user in users:
-        profile = UserProfile.objects.filter(user=user).first()
-        preference = LanguagePreference.objects.filter(user=user).first()
+
+        profile = getattr(user, "profile", None)
+
+        preference = LanguagePreference.objects.filter(
+            user=user
+        ).first()
 
         data.append({
             "id": user.id,
@@ -438,12 +471,20 @@ def admin_users_list(request):
             "language": preference.language if preference else "en",
             "date_joined": user.date_joined,
             "is_active": user.is_active,
-            "role": profile.role if profile else "customer"
+            "role": get_user_role(user)
         })
 
     return Response(
         {
             "total_users": len(data),
+            "customers": sum(
+                1 for user in data
+                if user["role"] == "customer"
+            ),
+            "affiliates": sum(
+                1 for user in data
+                if user["role"] == "affiliate"
+            ),
             "users": data
         },
         status=status.HTTP_200_OK
@@ -1185,8 +1226,6 @@ def admin_update_enquiry(request, enquiry_id):
             status=status.HTTP_404_NOT_FOUND
         )
 
-    previous_reply = enquiry.admin_reply or ""
-
     reply_submitted = "admin_reply" in request.data
 
     new_reply = str(
@@ -1194,7 +1233,20 @@ def admin_update_enquiry(request, enquiry_id):
     ).strip()
 
     if "status" in request.data:
-        enquiry.status = request.data.get("status")
+        new_status = request.data.get("status")
+
+        valid_statuses = [
+            choice[0]
+            for choice in CustomerEnquiry.STATUS_CHOICES
+        ]
+
+        if new_status not in valid_statuses:
+            return Response(
+                {"error": "Invalid enquiry status."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        enquiry.status = new_status
 
     if reply_submitted:
         enquiry.admin_reply = new_reply

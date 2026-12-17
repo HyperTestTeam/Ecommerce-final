@@ -14,9 +14,15 @@ class CustomerLocation(models.Model):
     )
 
     pincode = models.CharField(max_length=12)
+
     city = models.CharField(max_length=100)
+
     state = models.CharField(max_length=100)
-    country = models.CharField(max_length=100, default="India")
+
+    country = models.CharField(
+        max_length=100,
+        default="India"
+    )
 
     latitude = models.DecimalField(
         max_digits=10,
@@ -32,8 +38,18 @@ class CustomerLocation(models.Model):
         blank=True
     )
 
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True
+    )
 
     def __str__(self):
         return f"{self.city}, {self.pincode}"
+
+    class Meta:
+        verbose_name = "Customer Location"
+        verbose_name_plural = "Customer Locations"
+        ordering = ["-updated_at"]

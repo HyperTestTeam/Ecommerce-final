@@ -36,6 +36,36 @@ class CustomerLocationSerializer(serializers.ModelSerializer):
 
         return value
 
+    def validate_city(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "City is required."
+            )
+
+        return value
+
+    def validate_state(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "State is required."
+            )
+
+        return value
+
+    def validate_country(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "Country is required."
+            )
+
+        return value
+
     def validate(self, attrs):
         latitude = attrs.get("latitude")
         longitude = attrs.get("longitude")

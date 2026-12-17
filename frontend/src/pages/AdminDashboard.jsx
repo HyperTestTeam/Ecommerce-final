@@ -1,4 +1,3 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./AdminDashboard.css";
@@ -19,7 +18,6 @@ import {
   Plus,
   LayoutDashboard,
   PackageX,
-  Store,
   Handshake,
   RefreshCw,
   Search,
@@ -88,7 +86,9 @@ const getUserRole = (user) =>
       user.profile?.role ||
       user.user_profile?.role ||
       ""
-  ).toLowerCase().trim();
+  )
+    .toLowerCase()
+    .trim();
 
 const isSeller = (user) => {
   const role = getUserRole(user);
@@ -123,8 +123,6 @@ const getCustomerName = (customer) =>
 const getErrorMessage = (data, fallback) =>
   data?.detail || data?.error || data?.message || fallback;
 
-
-
 const readResponse = async (response) => {
   const text = await response.text();
 
@@ -143,7 +141,6 @@ const readResponse = async (response) => {
     );
   }
 };
-
 
 function AdminDashboard({ user, onLogout }) {
   const navigate = useNavigate();
@@ -221,7 +218,6 @@ function AdminDashboard({ user, onLogout }) {
     { name: "Products", icon: Boxes },
     { name: "Orders & Shipments", icon: Truck },
     { name: "Requests", icon: ClipboardList },
-    { name: "Categories", icon: Tags },
     { name: "Total Users", icon: Users },
     { name: "Affiliaters", icon: Handshake },
     { name: "Customer Enquiries", icon: MessageSquareText },
@@ -301,20 +297,16 @@ function AdminDashboard({ user, onLogout }) {
     }
   };
 
-  // LOAD AFFILIATE MEMBERS
-  const loadAffiliateMembers = async () => {
+  // LOAD AFFILIATERS FROM SEPARATE DJANGO APP
+  const loadAffiliates = async () => {
     setAffiliateLoading(true);
     setAffiliateError("");
-    setAffiliateMessage("");
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/affiliaters/`,
-        {
-          method: "GET",
-          headers: getAuthHeaders(),
-        }
-      );
+      const response = await fetch(`${API_BASE_URL}/affiliaters/`, {
+        method: "GET",
+        headers: getAuthHeaders(),
+      });
 
       const result = await readResponse(response);
 
@@ -327,52 +319,57 @@ function AdminDashboard({ user, onLogout }) {
         );
       }
 
-      setAffiliateMembers(
-        Array.isArray(result.affiliates) ? result.affiliates : []
-      );
+      setAffiliateMembers(getArray(result));
     } catch (error) {
       console.error("Affiliaters API Error:", error);
+
       setAffiliateError(
-        error.message || "Unable to load affiliate members."
+        error.message || "Unable to load affiliate registrations."
       );
+
       setAffiliateMembers([]);
     } finally {
       setAffiliateLoading(false);
     }
   };
 
-  // SYNC AFFILIATE MEMBERS
-  const syncAffiliateMembers = async () => {
+  // SYNC AFFILIATERS FROM SOURCE APPLICATION
+  const syncAffiliates = async () => {
     setAffiliateSyncing(true);
     setAffiliateError("");
     setAffiliateMessage("");
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/affiliaters/sync/`,
-        {
-          method: "POST",
-          headers: getAuthHeaders(),
-        }
-      );
+      const response = await fetch(`${API_BASE_URL}/affiliaters/sync/`, {
+        method: "POST",
+        headers: {
+          ...getAuthHeaders(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      });
 
       const result = await readResponse(response);
 
       if (!response.ok) {
         throw new Error(
-          getErrorMessage(result, "Unable to sync affiliate members.")
+          getErrorMessage(
+            result,
+            "Unable to sync affiliate registrations."
+          )
         );
       }
 
       setAffiliateMessage(
-        result.message || "Affiliate members synced successfully."
+        result.message || "Affiliate registrations synced successfully."
       );
 
-      await loadAffiliateMembers();
+      await loadAffiliates();
     } catch (error) {
-      console.error("Affiliate Sync Error:", error);
+      console.error("Affiliaters Sync Error:", error);
+
       setAffiliateError(
-        error.message || "Unable to sync affiliate members."
+        error.message || "Unable to sync affiliate registrations."
       );
     } finally {
       setAffiliateSyncing(false);
@@ -479,7 +476,9 @@ function AdminDashboard({ user, onLogout }) {
       setNotificationMessage("Notification deleted successfully.");
     } catch (error) {
       console.error("Delete Notification Error:", error);
-      setNotificationError(error.message || "Unable to delete notification.");
+      setNotificationError(
+        error.message || "Unable to delete notification."
+      );
     }
   };
 
@@ -638,10 +637,7 @@ function AdminDashboard({ user, onLogout }) {
 
       setEnquiryReplies(
         Object.fromEntries(
-          enquiryList.map((item) => [
-            item.id,
-            item.admin_reply || "",
-          ])
+          enquiryList.map((item) => [item.id, item.admin_reply || ""])
         )
       );
     } catch (error) {
@@ -719,13 +715,10 @@ function AdminDashboard({ user, onLogout }) {
     setChatError("");
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/users/chat/${userId}/`,
-        {
-          method: "GET",
-          headers: getAuthHeaders(),
-        }
-      );
+      const response = await fetch(`${API_BASE_URL}/users/chat/${userId}/`, {
+        method: "GET",
+        headers: getAuthHeaders(),
+      });
 
       const result = await readResponse(response);
 
@@ -735,7 +728,9 @@ function AdminDashboard({ user, onLogout }) {
         );
       }
 
-      setChatMessages(Array.isArray(result) ? result : result.messages || []);
+      setChatMessages(
+        Array.isArray(result) ? result : result.messages || []
+      );
     } catch (error) {
       console.error("Chat Loading Error:", error);
       setChatError(error.message || "Unable to load messages.");
@@ -848,7 +843,7 @@ function AdminDashboard({ user, onLogout }) {
   // LOAD AFFILIATES WHEN SECTION OPENS
   useEffect(() => {
     if (active === "Affiliaters") {
-      loadAffiliateMembers();
+      loadAffiliates();
     }
   }, [active]);
 
@@ -892,11 +887,6 @@ function AdminDashboard({ user, onLogout }) {
   const outOfStockProducts = useMemo(
     () => productsList.filter(isProductOutOfStock),
     [productsList]
-  );
-
-  const sellersList = useMemo(
-    () => usersList.filter(isSeller),
-    [usersList]
   );
 
   const affiliatesList = useMemo(
@@ -1011,18 +1001,21 @@ function AdminDashboard({ user, onLogout }) {
     const isZayloSearch = zayloWebsiteTerms.some(
       (term) =>
         term === query ||
-        (query.length >= 3 && (term.includes(query) || query.includes(term)))
+        (query.length >= 3 &&
+          (term.includes(query) || query.includes(term)))
     );
 
+    // ZAYLO WEBSITE SEARCH RESULT WITH LOGO
     if (isZayloSearch) {
-  results.push({
-    title: "Admin Dashboard",
-    description: "ZAYLO E-Commerce Website – Administration Dashboard",
-    type: "section",
-    value: "Dashboard",
-    icon: "/logoecommerce1.png",
-  });
-}
+      results.push({
+        title: "Admin Dashboard",
+        description: "ZAYLO E-Commerce Website – Administration Dashboard",
+        type: "section",
+        value: "Dashboard",
+        icon: "/logoecommerce1.png",
+        isLogo: true,
+      });
+    }
 
     addResult(
       "Admin Dashboard",
@@ -1482,7 +1475,20 @@ function AdminDashboard({ user, onLogout }) {
                       onClick={() => handleSearchSelect(result)}
                     >
                       <span className="admin-search-result-icon">
-                        <ResultIcon size={17} />
+                        {result.isLogo ? (
+                          <img
+                            src={result.icon}
+                            alt="ZAYLO Logo"
+                            style={{
+                              width: "30px",
+                              height: "30px",
+                              objectFit: "contain",
+                              display: "block",
+                            }}
+                          />
+                        ) : (
+                          <ResultIcon size={17} />
+                        )}
                       </span>
 
                       <span className="admin-search-result-text">
@@ -1656,17 +1662,6 @@ function AdminDashboard({ user, onLogout }) {
                 />
 
                 <Stat
-                  icon={Store}
-                  label="Sellers"
-                  value={
-                    usersLoading
-                      ? "..."
-                      : sellersList.length.toLocaleString("en-IN")
-                  }
-                  change="Registered seller accounts"
-                />
-
-                <Stat
                   icon={Handshake}
                   label="Affiliaters"
                   value={
@@ -1757,17 +1752,16 @@ function AdminDashboard({ user, onLogout }) {
 
                   <div className="health-foot">
                     <span>Store Status</span>
-                    <b><i></i>Active</b>
+                    <b>
+                      <i></i>Active
+                    </b>
                   </div>
 
                   <div className="health-foot">
                     <span>Out of Stock Products</span>
-                    <b>{productsLoading ? "..." : outOfStockProducts.length}</b>
-                  </div>
-
-                  <div className="health-foot">
-                    <span>Sellers</span>
-                    <b>{usersLoading ? "..." : sellersList.length}</b>
+                    <b>
+                      {productsLoading ? "..." : outOfStockProducts.length}
+                    </b>
                   </div>
 
                   <div className="health-foot">
@@ -1885,7 +1879,7 @@ function AdminDashboard({ user, onLogout }) {
 
                 <button
                   type="button"
-                  onClick={syncAffiliateMembers}
+                  onClick={syncAffiliates}
                   disabled={affiliateSyncing}
                 >
                   <RefreshCw
@@ -2326,7 +2320,9 @@ function AdminDashboard({ user, onLogout }) {
                               style={{ marginBottom: "10px" }}
                             />
                             <p>No messages yet.</p>
-                            <small>Send a message or image to start chatting.</small>
+                            <small>
+                              Send a message or image to start chatting.
+                            </small>
                           </div>
                         ) : (
                           chatMessages.map((item) => {
@@ -2371,7 +2367,10 @@ function AdminDashboard({ user, onLogout }) {
                                     href={item.image}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    style={{ display: "block", marginTop: "7px" }}
+                                    style={{
+                                      display: "block",
+                                      marginTop: "7px",
+                                    }}
                                   >
                                     <img
                                       src={item.image}
@@ -2504,7 +2503,9 @@ function AdminDashboard({ user, onLogout }) {
 
                         <button
                           type="submit"
-                          disabled={chatSending || (!chatText.trim() && !chatImage)}
+                          disabled={
+                            chatSending || (!chatText.trim() && !chatImage)
+                          }
                           style={{
                             display: "flex",
                             alignItems: "center",
@@ -2571,14 +2572,16 @@ function AdminDashboard({ user, onLogout }) {
           )}
 
           {/* CUSTOMER ENQUIRIES */}
-          {(active === "Customer Enquiries" || active === "Customer Enquiry") && (
+          {(active === "Customer Enquiries" ||
+            active === "Customer Enquiry") && (
             <section className="admin-panel full-panel customer-enquiries-page">
               <div className="panel-heading enquiry-page-heading">
                 <div>
                   <span className="eyebrow">CUSTOMER SUPPORT</span>
                   <h2>Customer Enquiries</h2>
                   <p className="panel-muted">
-                    View and respond to enquiries submitted through the Help Center.
+                    View and respond to enquiries submitted through the Help
+                    Center.
                   </p>
                 </div>
 
@@ -2623,9 +2626,13 @@ function AdminDashboard({ user, onLogout }) {
                   </div>
                   <span>Pending</span>
                   <h2>
-                    {customerEnquiries.filter(
-                      (item) => String(item.status || "pending").toLowerCase() === "pending"
-                    ).length}
+                    {
+                      customerEnquiries.filter(
+                        (item) =>
+                          String(item.status || "pending").toLowerCase() ===
+                          "pending"
+                      ).length
+                    }
                   </h2>
                   <p>Waiting for response</p>
                 </div>
@@ -2636,9 +2643,13 @@ function AdminDashboard({ user, onLogout }) {
                   </div>
                   <span>Resolved</span>
                   <h2>
-                    {customerEnquiries.filter(
-                      (item) => String(item.status || "").toLowerCase() === "resolved"
-                    ).length}
+                    {
+                      customerEnquiries.filter(
+                        (item) =>
+                          String(item.status || "").toLowerCase() ===
+                          "resolved"
+                      ).length
+                    }
                   </h2>
                   <p>Successfully resolved</p>
                 </div>
@@ -2675,28 +2686,30 @@ function AdminDashboard({ user, onLogout }) {
               ) : (
                 <>
                   {(() => {
-                    const filteredEnquiries = customerEnquiries.filter((item) => {
-                      const searchText = [
-                        item.customer_name,
-                        item.customer_email,
-                        item.subject,
-                        item.message,
-                        item.enquiry_type,
-                      ]
-                        .join(" ")
-                        .toLowerCase();
+                    const filteredEnquiries = customerEnquiries.filter(
+                      (item) => {
+                        const searchText = [
+                          item.customer_name,
+                          item.customer_email,
+                          item.subject,
+                          item.message,
+                          item.enquiry_type,
+                        ]
+                          .join(" ")
+                          .toLowerCase();
 
-                      const matchesQuery = searchText.includes(
-                        enquirySearch.toLowerCase().trim()
-                      );
+                        const matchesQuery = searchText.includes(
+                          enquirySearch.toLowerCase().trim()
+                        );
 
-                      const matchesStatus =
-                        enquiryStatusFilter === "all" ||
-                        String(item.status || "pending").toLowerCase() ===
-                          enquiryStatusFilter;
+                        const matchesStatus =
+                          enquiryStatusFilter === "all" ||
+                          String(item.status || "pending").toLowerCase() ===
+                            enquiryStatusFilter;
 
-                      return matchesQuery && matchesStatus;
-                    });
+                        return matchesQuery && matchesStatus;
+                      }
+                    );
 
                     const pageSize = 6;
                     const totalPages = Math.max(
@@ -2715,7 +2728,8 @@ function AdminDashboard({ user, onLogout }) {
                       <>
                         <div className="enquiry-count">
                           <span>
-                            <strong>{filteredEnquiries.length}</strong> enquiries found
+                            <strong>{filteredEnquiries.length}</strong>{" "}
+                            enquiries found
                           </span>
                           <span>
                             Total: <strong>{customerEnquiries.length}</strong>
@@ -2731,17 +2745,21 @@ function AdminDashboard({ user, onLogout }) {
                         ) : (
                           <div className="customer-enquiry-list">
                             {paginatedEnquiries.map((item) => {
-                              const customerName = item.customer_name || "Customer";
+                              const customerName =
+                                item.customer_name || "Customer";
                               const status = String(
                                 item.status || "pending"
                               ).toLowerCase();
 
-                              const statusLabel = {
-                                pending: "Pending",
-                                in_progress: "In Progress",
-                                resolved: "Resolved",
-                                rejected: "Rejected",
-                              }[status] || item.status || "Pending";
+                              const statusLabel =
+                                {
+                                  pending: "Pending",
+                                  in_progress: "In Progress",
+                                  resolved: "Resolved",
+                                  rejected: "Rejected",
+                                }[status] ||
+                                item.status ||
+                                "Pending";
 
                               return (
                                 <article
@@ -2757,7 +2775,8 @@ function AdminDashboard({ user, onLogout }) {
                                       <div className="enquiry-customer-details">
                                         <h3>{customerName}</h3>
                                         <p>
-                                          {item.customer_email || "No email available"}
+                                          {item.customer_email ||
+                                            "No email available"}
                                         </p>
                                       </div>
                                     </div>
@@ -2795,14 +2814,19 @@ function AdminDashboard({ user, onLogout }) {
                                     <p>
                                       {expandedMessageId === item.id
                                         ? item.message
-                                        : `${String(item.message || "").slice(0, 220)}${
-                                            String(item.message || "").length > 220
+                                        : `${String(item.message || "").slice(
+                                            0,
+                                            220
+                                          )}${
+                                            String(item.message || "").length >
+                                            220
                                               ? "..."
                                               : ""
                                           }`}
                                     </p>
 
-                                    {String(item.message || "").length > 220 && (
+                                    {String(item.message || "").length >
+                                      220 && (
                                       <button
                                         type="button"
                                         onClick={() =>
@@ -2837,9 +2861,15 @@ function AdminDashboard({ user, onLogout }) {
                                         disabled={enquiryUpdating === item.id}
                                       >
                                         <option value="pending">Pending</option>
-                                        <option value="in_progress">In Progress</option>
-                                        <option value="resolved">Resolved</option>
-                                        <option value="rejected">Rejected</option>
+                                        <option value="in_progress">
+                                          In Progress
+                                        </option>
+                                        <option value="resolved">
+                                          Resolved
+                                        </option>
+                                        <option value="rejected">
+                                          Rejected
+                                        </option>
                                       </select>
                                     </div>
 
@@ -2871,7 +2901,8 @@ function AdminDashboard({ user, onLogout }) {
                                         }
                                         onClick={() =>
                                           updateCustomerEnquiry(item.id, {
-                                            admin_reply: enquiryReplies[item.id].trim(),
+                                            admin_reply:
+                                              enquiryReplies[item.id].trim(),
                                           })
                                         }
                                       >
@@ -2893,7 +2924,9 @@ function AdminDashboard({ user, onLogout }) {
                             <button
                               type="button"
                               disabled={currentPage === 1}
-                              onClick={() => setEnquiriesPage(currentPage - 1)}
+                              onClick={() =>
+                                setEnquiriesPage(currentPage - 1)
+                              }
                             >
                               Previous
                             </button>
@@ -2905,7 +2938,9 @@ function AdminDashboard({ user, onLogout }) {
                             <button
                               type="button"
                               disabled={currentPage === totalPages}
-                              onClick={() => setEnquiriesPage(currentPage + 1)}
+                              onClick={() =>
+                                setEnquiriesPage(currentPage + 1)
+                              }
                             >
                               Next
                             </button>
@@ -3034,9 +3069,7 @@ function AdminDashboard({ user, onLogout }) {
                   </label>
 
                   <div className="announcement-image-upload">
-                    <label htmlFor="announcement-image">
-                      Upload Image
-                    </label>
+                    <label htmlFor="announcement-image">Upload Image</label>
 
                     <input
                       id="announcement-image"
@@ -3065,7 +3098,9 @@ function AdminDashboard({ user, onLogout }) {
                       </div>
                     )}
 
-                    <small>Image formats supported. Maximum size: 5 MB.</small>
+                    <small>
+                      Image formats supported. Maximum size: 5 MB.
+                    </small>
                   </div>
 
                   <div className="announcement-form-footer">
@@ -3075,7 +3110,14 @@ function AdminDashboard({ user, onLogout }) {
                         : announcementRecipient === "customers"
                           ? `The announcement will be sent to ${customersList.length} active customers.`
                           : announcementRecipient === "affiliates"
-                            ? `The announcement will be sent to ${affiliatesList.filter((affiliate) => !affiliate.is_staff && !affiliate.is_superuser && affiliate.is_active !== false).length} active affiliates.`
+                            ? `The announcement will be sent to ${
+                                affiliatesList.filter(
+                                  (affiliate) =>
+                                    !affiliate.is_staff &&
+                                    !affiliate.is_superuser &&
+                                    affiliate.is_active !== false
+                                ).length
+                              } active affiliates.`
                             : "The announcement will be sent to the selected user."}
                     </small>
 
@@ -3108,7 +3150,9 @@ function AdminDashboard({ user, onLogout }) {
                   >
                     <RefreshCw
                       size={14}
-                      className={notificationLoading ? "refresh-spinning" : ""}
+                      className={
+                        notificationLoading ? "refresh-spinning" : ""
+                      }
                     />
                     Refresh
                   </button>

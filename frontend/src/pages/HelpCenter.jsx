@@ -149,12 +149,20 @@ function HelpCenter() {
     setShowContactForm(false);
   };
 
-  
   const handleEnquirySubmit = async (e) => {
     e.preventDefault();
 
-    if (!enquirySubject.trim() || !enquiryMessage.trim()) {
+    const trimmedSubject = enquirySubject.trim();
+    const trimmedMessage = enquiryMessage.trim();
+
+    if (!trimmedSubject || !trimmedMessage) {
       alert(t("fillAllEnquiryDetails"));
+      return;
+    }
+
+    // Minimum 10 characters validation
+    if (trimmedMessage.length < 10) {
+      alert("Please enter at least 10 characters.");
       return;
     }
 
@@ -181,8 +189,8 @@ function HelpCenter() {
           },
           body: JSON.stringify({
             enquiry_type: enquiryType,
-            subject: enquirySubject.trim(),
-            message: enquiryMessage.trim(),
+            subject: trimmedSubject,
+            message: trimmedMessage,
           }),
         }
       );
@@ -207,7 +215,6 @@ function HelpCenter() {
       alert(error.message || "Unable to connect to the backend.");
     }
   };
-
 
   return (
     <div className="help-page">
@@ -288,6 +295,7 @@ function HelpCenter() {
                 value={enquiryMessage}
                 onChange={(e) => setEnquiryMessage(e.target.value)}
                 rows={5}
+                minLength={10}
                 required
               />
 

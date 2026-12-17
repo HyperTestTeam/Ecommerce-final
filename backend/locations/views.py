@@ -14,8 +14,10 @@ class CustomerLocationAPIView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    # GET: Retrieve logged-in user's saved location
     def get(self, request):
+        """
+        Retrieve the logged-in user's saved location.
+        """
 
         try:
             location = CustomerLocation.objects.get(
@@ -38,8 +40,10 @@ class CustomerLocationAPIView(APIView):
                 "location": None
             }, status=status.HTTP_200_OK)
 
-    # POST: Create or update user's location
     def post(self, request):
+        """
+        Create a new location or update the existing location.
+        """
 
         serializer = CustomerLocationSerializer(
             data=request.data
@@ -49,6 +53,7 @@ class CustomerLocationAPIView(APIView):
 
             return Response({
                 "success": False,
+                "message": "Invalid location details.",
                 "errors": serializer.errors
             }, status=status.HTTP_400_BAD_REQUEST)
 
@@ -75,8 +80,10 @@ class CustomerLocationAPIView(APIView):
             else status.HTTP_200_OK
         ))
 
-    # PATCH: Partially update saved location
     def patch(self, request):
+        """
+        Partially update the logged-in user's location.
+        """
 
         try:
             location = CustomerLocation.objects.get(
@@ -100,6 +107,7 @@ class CustomerLocationAPIView(APIView):
 
             return Response({
                 "success": False,
+                "message": "Invalid location details.",
                 "errors": serializer.errors
             }, status=status.HTTP_400_BAD_REQUEST)
 
@@ -111,8 +119,10 @@ class CustomerLocationAPIView(APIView):
             "location": serializer.data
         }, status=status.HTTP_200_OK)
 
-    # DELETE: Delete saved location
     def delete(self, request):
+        """
+        Delete the logged-in user's saved location.
+        """
 
         try:
             location = CustomerLocation.objects.get(
