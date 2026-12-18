@@ -14,6 +14,12 @@ class AffiliateMember(models.Model):
 
     mobile_number = models.CharField(max_length=15)
 
+    role = models.CharField(
+        max_length=30,
+        blank=True,
+        default="ZP-Affiliate"
+    )
+
     gender = models.CharField(
         max_length=10,
         blank=True,

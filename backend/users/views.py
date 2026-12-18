@@ -31,6 +31,9 @@ from rest_framework import status
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from affiliaters.models import AffiliateMember
+from affiliaters.services import sync_affiliate_members_safely
+
 from .models import (
     UserProfile,
     LanguagePreference,
@@ -92,6 +95,8 @@ def serialize_notification(notification, request):
         "title": notification.title,
         "message": notification.message,
         "type": notification.notification_type,
+        "notification_type": notification.notification_type,
+        "target_audience": notification.target_audience,
         "is_read": notification.is_read,
         "sender": (
             notification.sender.get_full_name()
@@ -105,33 +110,48 @@ def serialize_notification(notification, request):
     }
 
 
-def get_recipient_ids(request):
+def parse_id_list(request, field_name="recipient_ids"):
     if hasattr(request.data, "getlist"):
-        recipient_ids = request.data.getlist("recipient_ids")
+        raw_ids = request.data.getlist(field_name)
     else:
-        recipient_ids = request.data.get("recipient_ids")
+        raw_ids = request.data.get(field_name)
 
-    if recipient_ids in (None, "", []):
+    if raw_ids in (None, "", []):
         return None
 
-    if isinstance(recipient_ids, str):
+    if isinstance(raw_ids, str):
         try:
-            recipient_ids = json.loads(recipient_ids)
+            raw_ids = json.loads(raw_ids)
         except (ValueError, TypeError):
-            recipient_ids = [recipient_ids]
+            raw_ids = [raw_ids]
 
-    if not isinstance(recipient_ids, list):
-        raise ValueError("recipient_ids must be a list.")
+    if not isinstance(raw_ids, list):
+        raise ValueError(f"{field_name} must be a list.")
 
     cleaned_ids = []
 
-    for recipient_id in recipient_ids:
+    for item_id in raw_ids:
         try:
-            cleaned_ids.append(int(recipient_id))
+            cleaned_ids.append(int(item_id))
         except (ValueError, TypeError):
-            raise ValueError("Invalid recipient ID.")
+            raise ValueError(f"Invalid ID in {field_name}.")
 
     return list(set(cleaned_ids))
+
+
+def get_recipient_ids(request):
+    return parse_id_list(request, "recipient_ids")
+
+
+def normalize_announcement_audience(raw_value):
+    value = str(raw_value or "").strip().lower()
+    if value in ("", "all"):
+        return "all"
+    if value in ("customer", "customers"):
+        return "customer"
+    if value in ("zp-affiliate", "zp-affiliates", "zp_affiliate", "zp_affiliates", "affiliate", "affiliates"):
+        return "zp-affiliate"
+    return None
 
 
 # =========================================
@@ -485,6 +505,9 @@ def admin_users_list(request):
                 1 for user in data
                 if user["role"] == "affiliate"
             ),
+            "zp_affiliates": AffiliateMember.objects.filter(
+                role__iexact="ZP-Affiliate"
+            ).count(),
             "users": data
         },
         status=status.HTTP_200_OK
@@ -583,10 +606,23 @@ def send_notification(request):
         )
 
     try:
-        recipient_ids = get_recipient_ids(request)
+        recipient_ids = parse_id_list(request, "recipient_ids")
+        affiliate_ids = parse_id_list(request, "affiliate_ids")
     except ValueError as error:
         return Response(
             {"error": str(error)},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    raw_audience = (
+        request.data.get("recipient_type")
+        or request.data.get("target_audience")
+        or ""
+    )
+    audience = normalize_announcement_audience(raw_audience)
+    if audience is None:
+        return Response(
+            {"error": "Invalid recipient type. Use 'all', 'customer', or 'zp-affiliate'."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
@@ -599,25 +635,52 @@ def send_notification(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    recipients = User.objects.filter(
-        is_staff=False,
-        is_superuser=False,
-        is_active=True
-    )
+    user_recipients = []
+    affiliate_recipients = []
 
-    recipient_type = str(
-        request.data.get("recipient_type", "")
-    ).strip().lower()
+    if audience in ("customer", "all") and affiliate_ids is None:
+        users_qs = User.objects.filter(
+            is_staff=False,
+            is_superuser=False,
+            is_active=True
+        )
+        if audience == "customer":
+            users_qs = users_qs.filter(
+                Q(profile__role="customer") | Q(profile__isnull=True)
+            )
+        if recipient_ids is not None:
+            users_qs = users_qs.filter(id__in=recipient_ids)
+        user_recipients = list(users_qs.distinct())
 
-    if recipient_type in SUPPORTED_ROLES:
-        recipients = recipients.filter(profile__role=recipient_type)
+    if audience in ("zp-affiliate", "all") and recipient_ids is None:
+        sync_affiliate_members_safely()
+        affiliates_qs = AffiliateMember.objects.filter(role__iexact="ZP-Affiliate")
+        if affiliate_ids is not None:
+            affiliates_qs = affiliates_qs.filter(id__in=affiliate_ids)
+        affiliate_recipients = list(affiliates_qs)
 
-    if recipient_ids is not None:
-        recipients = recipients.filter(id__in=recipient_ids)
+        # Include any local User with role='affiliate' not already represented by AffiliateMember.
+        if affiliate_ids is None:
+            synced_emails = {
+                (member.email or "").strip().lower()
+                for member in affiliate_recipients
+                if member.email
+            }
+            extra_affiliate_users = User.objects.filter(
+                is_staff=False,
+                is_superuser=False,
+                is_active=True,
+                profile__role="affiliate",
+            ).distinct()
+            existing_user_ids = {u.id for u in user_recipients}
+            for aff_user in extra_affiliate_users:
+                if (
+                    aff_user.id not in existing_user_ids
+                    and (aff_user.email or "").strip().lower() not in synced_emails
+                ):
+                    user_recipients.append(aff_user)
 
-    recipient_list = list(recipients.distinct())
-
-    if not recipient_list:
+    if not user_recipients and not affiliate_recipients:
         return Response(
             {"error": "No active recipients found."},
             status=status.HTTP_400_BAD_REQUEST
@@ -627,36 +690,45 @@ def send_notification(request):
         image_content = image.read() if image else None
         extension = Path(image.name).suffix if image else ""
 
+        def save_notification_record(**kwargs):
+            notification = Notification(
+                sender=request.user,
+                title=title,
+                message=message,
+                notification_type="announcement",
+                target_audience=audience,
+                **kwargs,
+            )
+            if image_content is not None:
+                image_name = f"notification_{uuid.uuid4().hex}{extension}"
+                notification.image.save(
+                    image_name,
+                    ContentFile(image_content),
+                    save=False
+                )
+            notification.save()
+            return notification
+
         with transaction.atomic():
             created_notifications = []
 
-            for recipient in recipient_list:
-                notification = Notification(
-                    recipient=recipient,
-                    sender=request.user,
-                    title=title,
-                    message=message,
-                    notification_type="announcement"
+            for recipient in user_recipients:
+                created_notifications.append(
+                    save_notification_record(recipient=recipient)
                 )
 
-                if image_content is not None:
-                    image_name = (
-                        f"notification_{uuid.uuid4().hex}{extension}"
-                    )
-
-                    notification.image.save(
-                        image_name,
-                        ContentFile(image_content),
-                        save=False
-                    )
-
-                notification.save()
-                created_notifications.append(notification)
+            for affiliate in affiliate_recipients:
+                created_notifications.append(
+                    save_notification_record(recipient_affiliate=affiliate)
+                )
 
         return Response(
             {
                 "message": "Notification sent successfully.",
-                "recipients_count": len(created_notifications)
+                "target_audience": audience,
+                "recipients_count": len(created_notifications),
+                "customers_count": len(user_recipients),
+                "affiliates_count": len(affiliate_recipients),
             },
             status=status.HTTP_201_CREATED
         )
@@ -682,29 +754,48 @@ def sent_announcements(request):
         notification_type="announcement"
     ).select_related(
         "recipient",
+        "recipient_affiliate",
         "sender"
     ).order_by("-created_at")
 
     data = []
 
     for item in announcements:
-        profile = UserProfile.objects.filter(
-            user=item.recipient
-        ).first()
+        if item.recipient_affiliate_id:
+            recipient_id = item.recipient_affiliate_id
+            recipient_name = item.recipient_affiliate.full_name
+            recipient_email = item.recipient_affiliate.email
+            recipient_role = "zp-affiliate"
+        elif item.recipient_id:
+            profile = UserProfile.objects.filter(
+                user=item.recipient
+            ).first()
+            recipient_id = item.recipient_id
+            recipient_name = (
+                item.recipient.get_full_name()
+                or item.recipient.username
+            )
+            recipient_email = item.recipient.email
+            recipient_role = (
+                "zp-affiliate"
+                if profile and profile.role == "affiliate"
+                else "customer"
+            )
+        else:
+            recipient_id = None
+            recipient_name = item.target_audience
+            recipient_email = ""
+            recipient_role = item.target_audience
 
         data.append({
             "id": item.id,
             "title": item.title,
             "message": item.message,
-            "recipient_id": item.recipient_id,
-            "recipient_name": (
-                item.recipient.get_full_name()
-                or item.recipient.username
-            ),
-            "recipient_email": item.recipient.email,
-            "recipient_role": (
-                profile.role if profile else "customer"
-            ),
+            "recipient_id": recipient_id,
+            "recipient_name": recipient_name,
+            "recipient_email": recipient_email,
+            "recipient_role": recipient_role,
+            "target_audience": item.target_audience,
             "image": (
                 request.build_absolute_uri(item.image.url)
                 if item.image else None

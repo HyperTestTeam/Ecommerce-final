@@ -1,6 +1,7 @@
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from .models import AffiliateMember
+from .services import sync_affiliate_members_safely
 
 
 @admin.register(AffiliateMember)
@@ -11,6 +12,7 @@ class AffiliateMemberAdmin(admin.ModelAdmin):
         "full_name",
         "email",
         "mobile_number",
+        "role",
         "gender",
         "email_verified",
         "mobile_verified",
@@ -25,6 +27,7 @@ class AffiliateMemberAdmin(admin.ModelAdmin):
     )
 
     list_filter = (
+        "role",
         "gender",
         "email_verified",
         "mobile_verified",
@@ -37,6 +40,7 @@ class AffiliateMemberAdmin(admin.ModelAdmin):
         "full_name",
         "email",
         "mobile_number",
+        "role",
         "gender",
         "whatsapp_link",
         "email_verified",
@@ -46,6 +50,16 @@ class AffiliateMemberAdmin(admin.ModelAdmin):
     )
 
     list_per_page = 25
+
+    def changelist_view(self, request, extra_context=None):
+        sync_status = sync_affiliate_members_safely()
+        if not sync_status.get("synced") and sync_status.get("error"):
+            self.message_user(
+                request,
+                f"Live ZayloPe sync skipped: {sync_status['error']}",
+                level=messages.WARNING,
+            )
+        return super().changelist_view(request, extra_context=extra_context)
 
     # Affiliate records are managed in the original ZayloPe system.
     def has_add_permission(self, request):

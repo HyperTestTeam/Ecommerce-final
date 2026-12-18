@@ -78,10 +78,32 @@ class Notification(models.Model):
         ("system", "System"),
     ]
 
+    AUDIENCE_CHOICES = [
+        ("all", "All"),
+        ("customer", "Customer"),
+        ("zp-affiliate", "ZP-Affiliate"),
+    ]
+
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name="notifications"
+    )
+
+    recipient_affiliate = models.ForeignKey(
+        "affiliaters.AffiliateMember",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="notifications"
+    )
+
+    target_audience = models.CharField(
+        max_length=20,
+        choices=AUDIENCE_CHOICES,
+        default="all"
     )
 
     sender = models.ForeignKey(
@@ -114,7 +136,16 @@ class Notification(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.title} - {self.recipient.username}"
+        target = (
+            self.recipient.username
+            if self.recipient
+            else (
+                self.recipient_affiliate.email
+                if self.recipient_affiliate
+                else self.target_audience
+            )
+        )
+        return f"{self.title} - {target}"
 
 
 class ChatMessage(models.Model):

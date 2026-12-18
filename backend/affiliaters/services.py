@@ -1,4 +1,5 @@
 
+import logging
 import requests
 
 from django.conf import settings
@@ -8,15 +9,18 @@ from django.utils.dateparse import parse_datetime
 from .models import AffiliateMember
 
 
+logger = logging.getLogger(__name__)
+
+
 class AffiliateSyncError(Exception):
     pass
 
 
 def sync_affiliate_members():
 
-    api_url = settings.ZAYLOPE_AFFILIATE_API_URL
-    api_key = settings.ZAYLOPE_AFFILIATE_API_KEY
-    timeout = settings.ZAYLOPE_AFFILIATE_API_TIMEOUT
+    api_url = (getattr(settings, "ZAYLOPE_AFFILIATE_API_URL", "") or "").strip()
+    api_key = (getattr(settings, "ZAYLOPE_AFFILIATE_API_KEY", "") or "").strip()
+    timeout = getattr(settings, "ZAYLOPE_AFFILIATE_API_TIMEOUT", 20)
 
     if not api_url or not api_key:
         raise AffiliateSyncError(
@@ -75,6 +79,7 @@ def sync_affiliate_members():
 
     created_count = 0
     updated_count = 0
+    synced_applicant_ids = []
 
     # Synchronize records into E-commerce database
     with transaction.atomic():
@@ -93,22 +98,24 @@ def sync_affiliate_members():
                     "Invalid ZayloPe applicant ID."
                 )
 
+            synced_applicant_ids.append(applicant_id)
             created_at = item.get("created_at")
 
             source_created_at = (
                 parse_datetime(created_at)
-                if created_at
+                if isinstance(created_at, str) and created_at.strip()
                 else None
             )
 
             defaults = {
-                "full_name": item.get("full_name", ""),
-                "email": item.get("email", ""),
-                "mobile_number": item.get("mobile_number", ""),
-                "gender": item.get("gender", ""),
-                "whatsapp_link": item.get("whatsapp_link", ""),
-                "email_verified": item.get("email_verified", False),
-                "mobile_verified": item.get("mobile_verified", False),
+                "full_name": str(item.get("full_name") or "").strip()[:150],
+                "email": str(item.get("email") or "").strip()[:254],
+                "mobile_number": str(item.get("mobile_number") or "").strip()[:15],
+                "role": str(item.get("role") or "ZP-Affiliate").strip()[:30],
+                "gender": str(item.get("gender") or "").strip()[:10],
+                "whatsapp_link": str(item.get("whatsapp_link") or "").strip()[:255],
+                "email_verified": bool(item.get("email_verified", False)),
+                "mobile_verified": bool(item.get("mobile_verified", False)),
                 "source_created_at": source_created_at,
             }
 
@@ -122,8 +129,36 @@ def sync_affiliate_members():
             else:
                 updated_count += 1
 
+        # Clear role on any local member no longer exported as ZP-Affiliate
+        AffiliateMember.objects.exclude(
+            source_applicant_id__in=synced_applicant_ids
+        ).filter(role__iexact="ZP-Affiliate").update(role="")
+
     return {
         "received": len(affiliates),
         "created": created_count,
         "updated": updated_count,
     }
+
+
+def sync_affiliate_members_safely():
+    """Sync affiliates from ZayloPe without raising if ZayloPe is temporarily unreachable."""
+    try:
+        result = sync_affiliate_members()
+        return {
+            "synced": True,
+            "error": "",
+            **result,
+        }
+    except AffiliateSyncError as exc:
+        logger.warning("Affiliate auto-sync skipped: %s", exc)
+        return {
+            "synced": False,
+            "error": str(exc),
+        }
+    except Exception:
+        logger.exception("Unexpected error during affiliate auto-sync")
+        return {
+            "synced": False,
+            "error": "Unexpected error while syncing affiliates.",
+        }

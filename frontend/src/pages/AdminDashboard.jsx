@@ -50,6 +50,7 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 const getArray = (data) => {
   if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.affiliates)) return data.affiliates;
   if (Array.isArray(data?.results)) return data.results;
   if (Array.isArray(data?.users)) return data.users;
   return [];
@@ -298,12 +299,16 @@ function AdminDashboard({ user, onLogout }) {
   };
 
   // LOAD AFFILIATERS FROM SEPARATE DJANGO APP
-  const loadAffiliates = async () => {
+  const loadAffiliates = async ({ sync = true } = {}) => {
     setAffiliateLoading(true);
     setAffiliateError("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/affiliaters/`, {
+      const url = sync
+        ? `${API_BASE_URL}/affiliaters/`
+        : `${API_BASE_URL}/affiliaters/?sync=0`;
+
+      const response = await fetch(url, {
         method: "GET",
         headers: getAuthHeaders(),
       });
@@ -320,6 +325,12 @@ function AdminDashboard({ user, onLogout }) {
       }
 
       setAffiliateMembers(getArray(result));
+
+      if (result?.sync?.synced === false && result?.sync?.error) {
+        setAffiliateError(
+          `Showing saved affiliates (live sync skipped: ${result.sync.error})`
+        );
+      }
     } catch (error) {
       console.error("Affiliaters API Error:", error);
 
@@ -360,11 +371,18 @@ function AdminDashboard({ user, onLogout }) {
         );
       }
 
+      const syncData = result?.data;
       setAffiliateMessage(
-        result.message || "Affiliate registrations synced successfully."
+        syncData && typeof syncData.received === "number"
+          ? `Synced ${syncData.received} affiliate(s) (${syncData.created} new, ${syncData.updated} updated).`
+          : result.message || "Affiliate registrations synced successfully."
       );
 
-      await loadAffiliates();
+      if (Array.isArray(result.affiliates)) {
+        setAffiliateMembers(result.affiliates);
+      } else {
+        await loadAffiliates({ sync: false });
+      }
     } catch (error) {
       console.error("Affiliaters Sync Error:", error);
 
@@ -531,35 +549,29 @@ function AdminDashboard({ user, onLogout }) {
       formData.append("title", title);
       formData.append("message", message);
 
-      if (
-        announcementRecipient === "customers" ||
-        announcementRecipient === "affiliates"
-      ) {
-        const selectedUsers =
-          announcementRecipient === "customers"
-            ? customersList
-            : affiliatesList.filter(
-                (affiliate) =>
-                  !affiliate.is_staff &&
-                  !affiliate.is_superuser &&
-                  affiliate.is_active !== false
-              );
-
-        if (selectedUsers.length === 0) {
-          setNotificationError(
-            announcementRecipient === "customers"
-              ? "No active customers found."
-              : "No active affiliates found."
-          );
+      if (announcementRecipient === "customers") {
+        if (customersList.length === 0) {
+          setNotificationError("No active customers found.");
           setSendingAnnouncement(false);
           return;
         }
-
-        selectedUsers.forEach((selectedUser) => {
-          formData.append("recipient_ids", selectedUser.id);
-        });
-      } else if (announcementRecipient !== "all") {
-        formData.append("recipient_ids", announcementRecipient);
+        formData.append("recipient_type", "customer");
+      } else if (announcementRecipient === "affiliates") {
+        formData.append("recipient_type", "zp-affiliate");
+      } else if (announcementRecipient === "all") {
+        formData.append("recipient_type", "all");
+      } else if (announcementRecipient.startsWith("affiliate:")) {
+        formData.append("recipient_type", "zp-affiliate");
+        formData.append(
+          "affiliate_ids",
+          announcementRecipient.replace("affiliate:", "")
+        );
+      } else {
+        formData.append("recipient_type", "customer");
+        formData.append(
+          "recipient_ids",
+          announcementRecipient.replace("user:", "")
+        );
       }
 
       if (announcementImage) {
@@ -837,6 +849,7 @@ function AdminDashboard({ user, onLogout }) {
   useEffect(() => {
     loadProducts();
     loadUsers();
+    loadAffiliates();
     loadNotifications("all");
   }, []);
 
@@ -889,9 +902,15 @@ function AdminDashboard({ user, onLogout }) {
     [productsList]
   );
 
-  const affiliatesList = useMemo(
-    () => usersList.filter(isAffiliate),
-    [usersList]
+  const zpAffiliateMembers = useMemo(
+    () =>
+      affiliateMembers.filter(
+        (affiliate) =>
+          String(affiliate.role || "ZP-Affiliate")
+            .trim()
+            .toLowerCase() === "zp-affiliate"
+      ),
+    [affiliateMembers]
   );
 
   const customersList = useMemo(
@@ -921,21 +940,22 @@ function AdminDashboard({ user, onLogout }) {
   const filteredAffiliateMembers = useMemo(() => {
     const query = normalizeSearch(affiliateSearch);
 
-    if (!query) return affiliateMembers;
+    if (!query) return zpAffiliateMembers;
 
-    return affiliateMembers.filter((affiliate) =>
+    return zpAffiliateMembers.filter((affiliate) =>
       matchesSearch(
         [
           affiliate.full_name,
           affiliate.email,
           affiliate.mobile_number,
+          affiliate.role,
           affiliate.gender,
           affiliate.source_applicant_id,
         ].join(" "),
         query
       )
     );
-  }, [affiliateMembers, affiliateSearch]);
+  }, [zpAffiliateMembers, affiliateSearch]);
 
   const closeMobileMenu = (name) => {
     setActive(name);
@@ -946,6 +966,7 @@ function AdminDashboard({ user, onLogout }) {
     await Promise.all([
       loadProducts(),
       loadUsers(),
+      loadAffiliates(),
       loadNotifications("all"),
     ]);
   };
@@ -1663,13 +1684,13 @@ function AdminDashboard({ user, onLogout }) {
 
                 <Stat
                   icon={Handshake}
-                  label="Affiliaters"
+                  label="ZP-Affiliates"
                   value={
-                    usersLoading
+                    affiliateLoading
                       ? "..."
-                      : affiliatesList.length.toLocaleString("en-IN")
+                      : zpAffiliateMembers.length.toLocaleString("en-IN")
                   }
-                  change="Registered affiliate accounts"
+                  change="Members with ZP-Affiliate role"
                 />
               </div>
 
@@ -1765,8 +1786,8 @@ function AdminDashboard({ user, onLogout }) {
                   </div>
 
                   <div className="health-foot">
-                    <span>Affiliaters</span>
-                    <b>{usersLoading ? "..." : affiliatesList.length}</b>
+                    <span>ZP-Affiliates</span>
+                    <b>{affiliateLoading ? "..." : zpAffiliateMembers.length}</b>
                   </div>
                 </section>
               </div>
@@ -1896,11 +1917,11 @@ function AdminDashboard({ user, onLogout }) {
                 </div>
 
                 <div>
-                  <span>Total Affiliaters</span>
+                  <span>Total ZP-Affiliates</span>
                   <h2>
-                    {affiliateLoading ? "..." : affiliateMembers.length}
+                    {affiliateLoading ? "..." : zpAffiliateMembers.length}
                   </h2>
-                  <small>Registered affiliate members</small>
+                  <small>Members with ZP-Affiliate role</small>
                 </div>
               </div>
 
@@ -1943,12 +1964,12 @@ function AdminDashboard({ user, onLogout }) {
                 <p className="panel-muted">
                   Loading affiliate members...
                 </p>
-              ) : affiliateMembers.length === 0 ? (
+              ) : zpAffiliateMembers.length === 0 ? (
                 <div className="notification-empty">
                   <Handshake size={32} />
-                  <h3>No affiliate members found</h3>
+                  <h3>No ZP-Affiliate members found</h3>
                   <p>
-                    Click Sync Affiliates to fetch registered affiliate
+                    Click Sync Affiliates to fetch registered ZP-Affiliate
                     members.
                   </p>
                 </div>
@@ -1964,6 +1985,7 @@ function AdminDashboard({ user, onLogout }) {
                     <thead>
                       <tr>
                         <th>Affiliate</th>
+                        <th>Role</th>
                         <th>Contact</th>
                         <th>Gender</th>
                         <th>Email Verification</th>
@@ -1991,6 +2013,12 @@ function AdminDashboard({ user, onLogout }) {
                                 </small>
                               </div>
                             </div>
+                          </td>
+
+                          <td>
+                            <span className="affiliate-verified">
+                              {affiliate.role || "ZP-Affiliate"}
+                            </span>
                           </td>
 
                           <td>
@@ -2062,7 +2090,7 @@ function AdminDashboard({ user, onLogout }) {
 
                   <div className="affiliate-table-footer">
                     Showing {filteredAffiliateMembers.length} of{" "}
-                    {affiliateMembers.length} affiliates
+                    {zpAffiliateMembers.length} ZP-Affiliates
                   </div>
                 </div>
               )}
@@ -3042,26 +3070,44 @@ function AdminDashboard({ user, onLogout }) {
                     }
                   >
                     <option value="all">
-                      All Active Users (Customers and Affiliates)
+                      All Active Users (Customers and ZP-Affiliates)
                     </option>
 
-                    <option value="customers">All Customers</option>
+                    <option value="customers">
+                      All Customers ({customersList.length})
+                    </option>
 
-                    <option value="affiliates">All Affiliates</option>
+                    <option value="affiliates">
+                      All ZP-Affiliates ({zpAffiliateMembers.length})
+                    </option>
 
-                    {usersList
-                      .filter(
-                        (customer) =>
-                          !customer.is_staff &&
-                          !customer.is_superuser &&
-                          customer.is_active !== false
-                      )
-                      .map((customer) => (
-                        <option key={customer.id} value={customer.id}>
-                          {getCustomerName(customer)}
-                          {customer.email ? ` (${customer.email})` : ""}
-                        </option>
-                      ))}
+                    {customersList.length > 0 && (
+                      <optgroup label="Customers">
+                        {customersList.map((customer) => (
+                          <option
+                            key={`user-${customer.id}`}
+                            value={`user:${customer.id}`}
+                          >
+                            {getCustomerName(customer)}
+                            {customer.email ? ` (${customer.email})` : ""}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+
+                    {zpAffiliateMembers.length > 0 && (
+                      <optgroup label="ZP-Affiliates">
+                        {zpAffiliateMembers.map((affiliate) => (
+                          <option
+                            key={`affiliate-${affiliate.id}`}
+                            value={`affiliate:${affiliate.id}`}
+                          >
+                            {affiliate.full_name || "ZP-Affiliate"}
+                            {affiliate.email ? ` (${affiliate.email})` : ""}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
 
                   <label htmlFor="announcement-image">
@@ -3106,19 +3152,14 @@ function AdminDashboard({ user, onLogout }) {
                   <div className="announcement-form-footer">
                     <small>
                       {announcementRecipient === "all"
-                        ? "The announcement will be sent to all active customers and affiliates."
+                        ? `The announcement will be sent to ${customersList.length} active customer(s) and ${zpAffiliateMembers.length} ZP-Affiliate(s).`
                         : announcementRecipient === "customers"
-                          ? `The announcement will be sent to ${customersList.length} active customers.`
+                          ? `The announcement will be sent only to ${customersList.length} active customer(s).`
                           : announcementRecipient === "affiliates"
-                            ? `The announcement will be sent to ${
-                                affiliatesList.filter(
-                                  (affiliate) =>
-                                    !affiliate.is_staff &&
-                                    !affiliate.is_superuser &&
-                                    affiliate.is_active !== false
-                                ).length
-                              } active affiliates.`
-                            : "The announcement will be sent to the selected user."}
+                            ? `The announcement will be sent only to ${zpAffiliateMembers.length} ZP-Affiliate(s).`
+                            : announcementRecipient.startsWith("affiliate:")
+                              ? "The announcement will be sent to the selected ZP-Affiliate."
+                              : "The announcement will be sent to the selected customer."}
                     </small>
 
                     <button

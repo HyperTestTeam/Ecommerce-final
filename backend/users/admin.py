@@ -135,6 +135,8 @@ class NotificationAdmin(admin.ModelAdmin):
     list_display = (
         "title",
         "recipient",
+        "recipient_affiliate",
+        "target_audience",
         "sender",
         "notification_type",
         "is_read",
@@ -143,6 +145,7 @@ class NotificationAdmin(admin.ModelAdmin):
 
     list_filter = (
         "notification_type",
+        "target_audience",
         "is_read",
     )
 
@@ -151,6 +154,8 @@ class NotificationAdmin(admin.ModelAdmin):
         "message",
         "recipient__username",
         "recipient__email",
+        "recipient_affiliate__full_name",
+        "recipient_affiliate__email",
     )
 
 
