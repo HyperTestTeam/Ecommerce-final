@@ -1,0 +1,116 @@
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from affiliaters.models import AffiliateMember
+from .models import Notification, UserProfile
+
+
+class SeparateAnnouncementTests(APITestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_user(
+            username="admin@zaylo.test",
+            email="admin@zaylo.test",
+            password="StrongPassword123!",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.customer_user = User.objects.create_user(
+            username="customer@zaylo.test",
+            email="customer@zaylo.test",
+            password="StrongPassword123!",
+            first_name="Priya",
+        )
+        UserProfile.objects.create(
+            user=self.customer_user,
+            phone="9876543210",
+            role="customer",
+        )
+        self.affiliate_member = AffiliateMember.objects.create(
+            source_applicant_id=31,
+            full_name="radha",
+            email="lakshmiradha030@gmail.com",
+            mobile_number="9876543211",
+            email_verified=True,
+        )
+        self.send_url = reverse("send-notification")
+        self.sent_url = reverse("sent-announcements")
+        self.list_url = reverse("notifications-list")
+
+    @patch("users.views.sync_affiliate_members_safely", return_value={"synced": True, "error": ""})
+    def test_send_announcement_for_customers_only(self, _mock_sync):
+        self.client.force_authenticate(user=self.admin_user)
+        res = self.client.post(
+            self.send_url,
+            {
+                "title": "Customer Sale",
+                "message": "20% off for customers.",
+                "recipient_type": "customer",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["target_audience"], "customer")
+        self.assertEqual(res.data["customers_count"], 1)
+        self.assertEqual(res.data["affiliates_count"], 0)
+        self.assertEqual(Notification.objects.filter(recipient=self.customer_user).count(), 1)
+        self.assertEqual(Notification.objects.filter(recipient_affiliate=self.affiliate_member).count(), 0)
+
+        sent_res = self.client.get(self.sent_url)
+        self.assertEqual(sent_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(sent_res.data["announcements"][0]["recipient_role"], "customer")
+        self.assertEqual(sent_res.data["announcements"][0]["target_audience"], "customer")
+
+    @patch("users.views.sync_affiliate_members_safely", return_value={"synced": True, "error": ""})
+    def test_send_announcement_for_zp_affiliates_only(self, _mock_sync):
+        self.client.force_authenticate(user=self.admin_user)
+        res = self.client.post(
+            self.send_url,
+            {
+                "title": "Affiliate Commission Bonus",
+                "message": "Extra commission this weekend.",
+                "recipient_type": "zp-affiliate",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["target_audience"], "zp-affiliate")
+        self.assertEqual(res.data["customers_count"], 0)
+        self.assertEqual(res.data["affiliates_count"], 1)
+        self.assertEqual(Notification.objects.filter(recipient=self.customer_user).count(), 0)
+        self.assertEqual(Notification.objects.filter(recipient_affiliate=self.affiliate_member).count(), 1)
+
+        # Customer must not receive ZP-Affiliate-only notifications
+        self.client.force_authenticate(user=self.customer_user)
+        cust_res = self.client.get(self.list_url)
+        self.assertEqual(cust_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(cust_res.data["total"], 0)
+
+        # Admin sent history exposes recipient_role = zp-affiliate for ZayloPe sync
+        self.client.force_authenticate(user=self.admin_user)
+        sent_res = self.client.get(self.sent_url)
+        self.assertEqual(sent_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(sent_res.data["announcements"][0]["recipient_role"], "zp-affiliate")
+        self.assertEqual(sent_res.data["announcements"][0]["target_audience"], "zp-affiliate")
+        self.assertEqual(sent_res.data["announcements"][0]["recipient_name"], "radha")
+
+    @patch("users.views.sync_affiliate_members_safely", return_value={"synced": True, "error": ""})
+    def test_send_announcement_for_all_includes_customers_and_zp_affiliates(self, _mock_sync):
+        self.client.force_authenticate(user=self.admin_user)
+        res = self.client.post(
+            self.send_url,
+            {
+                "title": "Store Holiday Notice",
+                "message": "Shipping resumes Monday.",
+                "recipient_type": "all",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["target_audience"], "all")
+        self.assertEqual(res.data["customers_count"], 1)
+        self.assertEqual(res.data["affiliates_count"], 1)
+        self.assertEqual(res.data["recipients_count"], 2)

@@ -1,0 +1,257 @@
+
+/* =========================================
+   ZAYLO - PRODUCTS PAGE
+   NEON MINT + SOFT VIOLET + WHITE THEME
+   SAME AS SHOP ALL PAGE
+========================================= */
+
+:root {
+  --mint: #10B981;
+  --mint-dark: #047857;
+  --mint-light: #E8FFF7;
+
+  --violet: #8B5CF6;
+  --violet-dark: #6D28D9;
+  --violet-light: #F5EDFF;
+
+  --white: #FFFFFF;
+  --dark: #123D32;
+  --text: #405A54;
+  --muted: #788F86;
+  --border: #E5E7EB;
+}
+
+/* MAIN PAGE */
+
+.products-page {
+  min-height: 100vh;
+  background: linear-gradient(
+    135deg,
+    #E8FFF7 0%,
+    #FFFFFF 45%,
+    #F5EDFF 100%
+  );
+  color: var(--dark);
+  font-family: 'DM Sans', Arial, sans-serif;
+}
+
+/* HEADER */
+
+.products-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 7%;
+  background: var(--white);
+  border-bottom: 1px solid rgba(139, 92, 246, 0.20);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+
+.products-header h2 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: 4px;
+  color: var(--mint-dark);
+}
+
+.products-header nav {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+}
+
+.products-header a {
+  color: var(--dark);
+  text-decoration: none;
+  font-size: 14px;
+  transition: color 0.3s ease;
+}
+
+.products-header a:hover {
+  color: var(--violet-dark);
+}
+
+.cart-count {
+  background: linear-gradient(
+    135deg,
+    var(--mint),
+    var(--violet)
+  );
+  color: var(--white);
+  padding: 9px 16px;
+  border-radius: 25px;
+  font-weight: 800;
+}
+
+/* BANNER */
+
+.products-banner {
+  text-align: center;
+  padding: 75px 20px;
+  background: linear-gradient(
+    135deg,
+    #E8FFF7 0%,
+    #FFFFFF 45%,
+    #F5EDFF 100%
+  );
+  border-bottom: 1px solid rgba(139, 92, 246, 0.20);
+}
+
+.products-banner h1 {
+  font-size: clamp(30px, 4vw, 44px);
+  margin-bottom: 12px;
+  color: var(--violet-dark);
+}
+
+.products-banner p {
+  color: var(--text);
+  font-size: 16px;
+}
+
+/* PRODUCTS CONTAINER */
+
+.products-container {
+  padding: 55px 7%;
+  background: transparent;
+}
+
+.products-container h2 {
+  text-align: left;
+  margin-bottom: 30px;
+  font-size: 27px;
+  color: var(--dark);
+}
+
+/* PRODUCTS GRID */
+
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 25px;
+}
+
+/* PRODUCT CARD */
+
+.product-card {
+  position: relative;
+  background: var(--white);
+  border: 1px solid rgba(139, 92, 246, 0.12);
+  border-radius: 17px;
+  overflow: hidden;
+  transition:
+    transform 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.product-card:hover {
+  transform: translateY(-9px);
+  border-color: var(--mint);
+  box-shadow: 0 15px 35px rgba(16, 185, 129, 0.15);
+}
+
+/* PRODUCT IMAGE */
+
+.product-card img {
+  width: 100%;
+  height: 245px;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s ease;
+}
+
+.product-card:hover img {
+  transform: scale(1.06);
+}
+
+/* PRODUCT INFO */
+
+.product-info {
+  padding: 20px;
+  text-align: left;
+}
+
+.product-info h3 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  color: var(--dark);
+}
+
+.product-info p {
+  color: var(--mint-dark);
+  font-size: 21px;
+  font-weight: 800;
+  margin: 0 0 18px;
+}
+
+/* ADD TO CART BUTTON */
+
+.product-info button {
+  width: 100%;
+  padding: 13px;
+  background: transparent;
+  color: var(--mint-dark);
+  border: 1px solid var(--mint);
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 800;
+  transition: all 0.3s ease;
+}
+
+.product-info button:hover {
+  background: linear-gradient(
+    135deg,
+    var(--mint),
+    var(--violet)
+  );
+  color: var(--white);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 18px rgba(139, 92, 246, 0.2);
+}
+
+/* FOOTER */
+
+.products-footer {
+  text-align: center;
+  padding: 25px;
+  background: var(--white);
+  color: var(--text);
+  margin-top: 40px;
+  border-top: 1px solid rgba(139, 92, 246, 0.20);
+}
+
+/* TABLET */
+
+@media (max-width: 900px) {
+  .products-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .products-header {
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .products-header nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 15px;
+  }
+
+  .products-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .products-banner {
+    padding: 50px 15px;
+  }
+
+  .products-container {
+    padding: 35px 5%;
+  }
+}
