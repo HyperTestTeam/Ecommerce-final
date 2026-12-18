@@ -284,6 +284,15 @@ function SentAnnouncementHistory({ user }) {
                   <strong>
                     {item.recipient_name || item.recipient || t.all}
                   </strong>
+                  {item.recipient_role && (
+                    <span style={{ marginLeft: "8px", opacity: 0.8 }}>
+                      (
+                      {item.recipient_role === "zp-affiliate"
+                        ? "ZP-Affiliate"
+                        : "Customer"}
+                      )
+                    </span>
+                  )}
                 </div>
               </article>
             ))}

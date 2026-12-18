@@ -12,6 +12,7 @@ class AffiliateMemberSerializer(serializers.ModelSerializer):
             "full_name",
             "email",
             "mobile_number",
+            "role",
             "gender",
             "whatsapp_link",
             "email_verified",

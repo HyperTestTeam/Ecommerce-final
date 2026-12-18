@@ -203,6 +203,7 @@ function Notifications({ user }) {
 
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
+  const [recipientType, setRecipientType] = useState("all");
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState("");
 
@@ -322,6 +323,7 @@ const getHeaders = (includeJson = true) => {
       const formData = new FormData();
       formData.append("title", title.trim());
       formData.append("message", message.trim());
+      formData.append("recipient_type", recipientType);
       formData.append("language", language);
 
       if (image) formData.append("image", image);
@@ -340,6 +342,7 @@ const getHeaders = (includeJson = true) => {
 
       setTitle("");
       setMessage("");
+      setRecipientType("all");
       setImage(null);
       setPreview("");
       setSuccess(t.sent);
@@ -590,6 +593,25 @@ const getHeaders = (includeJson = true) => {
               placeholder={t.announcementMessage}
               rows={4}
             />
+
+            <select
+              value={recipientType}
+              onChange={(event) => setRecipientType(event.target.value)}
+              aria-label="Send announcement to"
+              style={{
+                width: "100%",
+                padding: "11px 14px",
+                borderRadius: "10px",
+                border: "1px solid #d9d0bd",
+                marginBottom: "12px",
+                fontSize: "0.95rem",
+                backgroundColor: "#fff",
+              }}
+            >
+              <option value="all">All (Customers &amp; ZP-Affiliates)</option>
+              <option value="customer">Customers Only</option>
+              <option value="zp-affiliate">ZP-Affiliates Only</option>
+            </select>
 
             <div className="announcement-form-bottom">
               <label className="notification-image-upload">
