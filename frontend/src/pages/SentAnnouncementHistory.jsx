@@ -115,6 +115,9 @@ function SentAnnouncementHistory({ user }) {
       });
 
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error("Your session has expired. Please log in again.");
+        }
         throw new Error(t.failed);
       }
 
@@ -149,6 +152,9 @@ function SentAnnouncementHistory({ user }) {
       });
 
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error("Your session has expired. Please log in again.");
+        }
         throw new Error(t.failed);
       }
 
@@ -289,7 +295,9 @@ function SentAnnouncementHistory({ user }) {
                       (
                       {item.recipient_role === "zp-affiliate"
                         ? "ZP-Affiliate"
-                        : "Customer"}
+                        : item.recipient_role === "all"
+                          ? "All"
+                          : "Customer"}
                       )
                     </span>
                   )}

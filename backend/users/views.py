@@ -336,9 +336,10 @@ def signup(request):
 @api_view(["POST"])
 def login(request):
     try:
-        email = str(
-            request.data.get("email", "")
-        ).strip().lower()
+        identifier = str(
+            request.data.get("email") or request.data.get("username") or ""
+        ).strip()
+        email = identifier.lower()
 
         password = request.data.get("password", "")
 
@@ -348,27 +349,42 @@ def login(request):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        user_obj = User.objects.filter(
-            email__iexact=email
-        ).first()
+        candidates = list(
+            User.objects.filter(
+                Q(email__iexact=email) | Q(username__iexact=identifier)
+            ).order_by("-is_staff", "-is_superuser", "id")
+        )
 
-        if user_obj is None:
+        if not candidates:
             return Response(
                 {"error": "Invalid email or password."},
                 status=status.HTTP_401_UNAUTHORIZED
             )
 
-        if not user_obj.is_active:
+        user = None
+        inactive_matched = False
+
+        # Try all accounts sharing an email or username so staff/non-first accounts can still sign in.
+        for candidate in candidates:
+            if not candidate.check_password(password):
+                continue
+            if not candidate.is_active:
+                inactive_matched = True
+                continue
+            auth_user = authenticate(
+                request,
+                username=candidate.username,
+                password=password
+            )
+            if auth_user is not None:
+                user = auth_user
+                break
+
+        if user is None and inactive_matched:
             return Response(
                 {"error": "Your account is inactive."},
                 status=status.HTTP_403_FORBIDDEN
             )
-
-        user = authenticate(
-            request,
-            username=user_obj.username,
-            password=password
-        )
 
         if user is None:
             return Response(
@@ -750,7 +766,6 @@ def send_notification(request):
 @permission_classes([IsAdminUser])
 def sent_announcements(request):
     announcements = Notification.objects.filter(
-        sender=request.user,
         notification_type="announcement"
     ).select_related(
         "recipient",
@@ -815,7 +830,6 @@ def sent_announcements(request):
 def delete_sent_announcement(request, notification_id):
     notification = Notification.objects.filter(
         id=notification_id,
-        sender=request.user,
         notification_type="announcement"
     ).first()
 

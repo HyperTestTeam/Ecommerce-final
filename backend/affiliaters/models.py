@@ -36,6 +36,8 @@ class AffiliateMember(models.Model):
 
     mobile_verified = models.BooleanField(default=False)
 
+    coupon_coins = models.PositiveBigIntegerField(default=0)
+
     source_created_at = models.DateTimeField(
         null=True,
         blank=True

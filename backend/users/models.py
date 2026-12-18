@@ -103,7 +103,8 @@ class Notification(models.Model):
     target_audience = models.CharField(
         max_length=20,
         choices=AUDIENCE_CHOICES,
-        default="all"
+        default="all",
+        db_default="all",
     )
 
     sender = models.ForeignKey(
