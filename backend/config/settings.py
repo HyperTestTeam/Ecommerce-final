@@ -361,7 +361,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ZAYLOPE AFFILIATE MEMBERS API
 # ==========================================
 
-<<<<<<< HEAD
+
 ZAYLOPE_AFFILIATE_API_URL = os.getenv(
     "ZAYLOPE_AFFILIATE_API_URL",
     "http://127.0.0.1:8000/api/v1/applicants/affiliate-members/export/"
@@ -387,7 +387,7 @@ ZAYLOPE_AFFILIATE_API_KEY = (
     or os.getenv("AFFILIATE_SYNC_API_KEY")
     or ""
 ).strip()
->>>>>>> origin/ecommerce-full-code
+
 
 ZAYLOPE_AFFILIATE_API_TIMEOUT = int(
     os.getenv("ZAYLOPE_AFFILIATE_API_TIMEOUT", "20")
