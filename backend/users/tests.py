@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -141,6 +142,24 @@ class SeparateAnnouncementTests(APITestCase):
         self.assertEqual(sent_res.status_code, status.HTTP_200_OK)
         self.assertEqual(sent_res.data["total"], 1)
         self.assertEqual(sent_res.data["announcements"][0]["title"], "Cross-Admin Notice")
+
+    @override_settings(ZAYLOPE_AFFILIATE_API_KEY="sync-key-123")
+    def test_sent_announcements_allows_valid_zaylope_sync_key(self):
+        unauth_res = self.client.get(self.sent_url)
+        self.assertEqual(unauth_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        Notification.objects.create(
+            sender=self.admin_user,
+            recipient_affiliate=self.affiliate_member,
+            target_audience="zp-affiliate",
+            title="Key Auth Notice",
+            message="Accessible to ZayloPe sync.",
+            notification_type="announcement",
+        )
+        key_res = self.client.get(self.sent_url, HTTP_X_ZAYLOPE_AFFILIATE_KEY="sync-key-123")
+        self.assertEqual(key_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(key_res.data["total"], 1)
+        self.assertEqual(key_res.data["announcements"][0]["title"], "Key Auth Notice")
 
 
 class DuplicateEmailAndUsernameLoginTests(APITestCase):

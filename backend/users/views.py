@@ -9,6 +9,7 @@ import uuid
 import traceback
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import urlparse
 
 import requests
 
@@ -614,6 +615,75 @@ def notifications_list(request):
 # ADMIN - SEND NOTIFICATIONS WITH IMAGE
 # =========================================
 
+def _has_valid_affiliate_sync_key(request):
+    expected_key = (getattr(settings, "ZAYLOPE_AFFILIATE_API_KEY", "") or "").strip()
+    supplied_key = (request.headers.get("X-ZayloPe-Affiliate-Key", "") or "").strip()
+    return bool(
+        expected_key and supplied_key and hmac.compare_digest(supplied_key, expected_key)
+    )
+
+
+def _push_announcement_to_zaylope(
+    request,
+    title,
+    message,
+    audience,
+    affiliate_recipients,
+    user_recipients,
+    created_notifications,
+):
+    """Best-effort push of ZP-Affiliate / All announcements to ZayloPe so they appear immediately."""
+    if audience not in ("zp-affiliate", "all"):
+        return
+
+    api_key = (getattr(settings, "ZAYLOPE_AFFILIATE_API_KEY", "") or "").strip()
+    raw_url = (getattr(settings, "ZAYLOPE_AFFILIATE_API_URL", "") or "").strip()
+    if not api_key or not raw_url:
+        return
+
+    parsed = urlparse(raw_url)
+    if not parsed.scheme or not parsed.netloc:
+        return
+
+    push_url = f"{parsed.scheme}://{parsed.netloc}/api/v1/notifications/ecommerce-push/"
+    image_url = ""
+    created_at = ""
+    if created_notifications:
+        first_item = created_notifications[0]
+        if first_item.image:
+            image_url = request.build_absolute_uri(first_item.image.url)
+        if first_item.created_at:
+            created_at = first_item.created_at.isoformat()
+
+    recipient_emails = sorted({
+        (member.email or "").strip().lower()
+        for member in affiliate_recipients
+        if (member.email or "").strip()
+    })
+    if audience == "zp-affiliate":
+        for aff_user in user_recipients:
+            if (aff_user.email or "").strip():
+                recipient_emails.append(aff_user.email.strip().lower())
+        recipient_emails = sorted(set(recipient_emails))
+
+    try:
+        requests.post(
+            push_url,
+            headers={"X-ZayloPe-Affiliate-Key": api_key},
+            json={
+                "title": title,
+                "message": message,
+                "target_audience": audience,
+                "recipient_emails": recipient_emails if audience == "zp-affiliate" else [],
+                "image": image_url or None,
+                "created_at": created_at,
+            },
+            timeout=4,
+        )
+    except requests.exceptions.RequestException:
+        logger.warning("ZayloPe announcement push skipped (upstream unreachable).")
+
+
 @api_view(["POST"])
 @permission_classes([IsAdminUser])
 def send_notification(request):
@@ -743,6 +813,16 @@ def send_notification(request):
                     save_notification_record(recipient_affiliate=affiliate)
                 )
 
+        _push_announcement_to_zaylope(
+            request=request,
+            title=title,
+            message=message,
+            audience=audience,
+            affiliate_recipients=affiliate_recipients,
+            user_recipients=user_recipients,
+            created_notifications=created_notifications,
+        )
+
         return Response(
             {
                 "message": "Notification sent successfully.",
@@ -768,8 +848,18 @@ def send_notification(request):
 # =========================================
 
 @api_view(["GET"])
-@permission_classes([IsAdminUser])
 def sent_announcements(request):
+    is_admin = bool(
+        request.user
+        and request.user.is_authenticated
+        and (request.user.is_staff or request.user.is_superuser)
+    )
+    if not is_admin and not _has_valid_affiliate_sync_key(request):
+        return Response(
+            {"detail": "Authentication credentials were not provided."},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
+
     announcements = Notification.objects.filter(
         notification_type="announcement"
     ).select_related(
