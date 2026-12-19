@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import requests
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
@@ -30,6 +31,7 @@ def _mock_response(status_code=200, payload=None):
 )
 class AffiliateMembersSyncTests(APITestCase):
     def setUp(self):
+        cache.clear()
         self.admin_user = User.objects.create_user(
             username="admin@zaylo.test",
             email="admin@zaylo.test",

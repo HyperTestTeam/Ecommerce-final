@@ -849,7 +849,7 @@ function AdminDashboard({ user, onLogout }) {
   useEffect(() => {
     loadProducts();
     loadUsers();
-    loadAffiliates();
+    loadAffiliates({ sync: false });
     loadNotifications("all");
   }, []);
 
