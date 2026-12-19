@@ -119,6 +119,12 @@ def sync_affiliate_members():
                 "source_created_at": source_created_at,
             }
 
+            if "coupon_coins" in item and item.get("coupon_coins") is not None:
+                try:
+                    defaults["coupon_coins"] = max(0, int(item["coupon_coins"]))
+                except (TypeError, ValueError):
+                    pass
+
             _, created = AffiliateMember.objects.update_or_create(
                 source_applicant_id=applicant_id,
                 defaults=defaults

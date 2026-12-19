@@ -491,7 +491,7 @@ export default function LoginPage({ onSignin, onBack, notice }) {
               <Mail size={17} />
 
               <input
-                type="email"
+                type="text"
                 name="email"
                 placeholder={t("Enter Your Email")}
                 value={formData.email}

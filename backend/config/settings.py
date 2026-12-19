@@ -4,6 +4,7 @@ Django settings for config project.
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -293,6 +294,12 @@ REST_FRAMEWORK = {
 
 }
 
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(hours=24),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
 
 # ==========================================
 # INTERNATIONALIZATION
@@ -361,17 +368,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # ZAYLOPE AFFILIATE MEMBERS API
 # ==========================================
 
-
-ZAYLOPE_AFFILIATE_API_URL = os.getenv(
-    "ZAYLOPE_AFFILIATE_API_URL",
-    "http://127.0.0.1:8000/api/v1/applicants/affiliate-members/export/"
-)
-
-ZAYLOPE_AFFILIATE_API_KEY = os.getenv(
-    "ZAYLOPE_AFFILIATE_API_KEY",
-    ""
-)
-
 _DEFAULT_ZAYLOPE_AFFILIATE_API_URL = (
     "https://hypertest-venu.onrender.com/api/v1/applicants/affiliate-members/export/"
     if os.getenv("RENDER")
@@ -387,7 +383,6 @@ ZAYLOPE_AFFILIATE_API_KEY = (
     or os.getenv("AFFILIATE_SYNC_API_KEY")
     or ""
 ).strip()
-
 
 ZAYLOPE_AFFILIATE_API_TIMEOUT = int(
     os.getenv("ZAYLOPE_AFFILIATE_API_TIMEOUT", "20")
