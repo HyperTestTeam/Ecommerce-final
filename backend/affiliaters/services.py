@@ -3,6 +3,7 @@ import logging
 import requests
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.utils.dateparse import parse_datetime
 
@@ -10,17 +11,19 @@ from .models import AffiliateMember
 
 
 logger = logging.getLogger(__name__)
+AUTO_SYNC_CACHE_KEY = "affiliaters_auto_sync_cooldown"
+AUTO_SYNC_COOLDOWN_SECONDS = 60
 
 
 class AffiliateSyncError(Exception):
     pass
 
 
-def sync_affiliate_members():
+def sync_affiliate_members(timeout_override=None):
 
     api_url = (getattr(settings, "ZAYLOPE_AFFILIATE_API_URL", "") or "").strip()
     api_key = (getattr(settings, "ZAYLOPE_AFFILIATE_API_KEY", "") or "").strip()
-    timeout = getattr(settings, "ZAYLOPE_AFFILIATE_API_TIMEOUT", 20)
+    timeout = timeout_override or getattr(settings, "ZAYLOPE_AFFILIATE_API_TIMEOUT", 20)
 
     if not api_url or not api_key:
         raise AffiliateSyncError(
@@ -147,22 +150,35 @@ def sync_affiliate_members():
     }
 
 
-def sync_affiliate_members_safely():
-    """Sync affiliates from ZayloPe without raising if ZayloPe is temporarily unreachable."""
+def sync_affiliate_members_safely(force=False, cooldown_seconds=AUTO_SYNC_COOLDOWN_SECONDS):
+    """Sync affiliates from ZayloPe with cooldown caching so slow upstream calls do not block views."""
+    if not force and cache.get(AUTO_SYNC_CACHE_KEY):
+        return {
+            "synced": False,
+            "cached": True,
+            "error": "",
+        }
+
+    configured_timeout = getattr(settings, "ZAYLOPE_AFFILIATE_API_TIMEOUT", 20)
+    auto_timeout = configured_timeout if force else min(int(configured_timeout or 20), 10)
+
     try:
-        result = sync_affiliate_members()
+        result = sync_affiliate_members(timeout_override=auto_timeout)
+        cache.set(AUTO_SYNC_CACHE_KEY, True, cooldown_seconds)
         return {
             "synced": True,
             "error": "",
             **result,
         }
     except AffiliateSyncError as exc:
+        cache.set(AUTO_SYNC_CACHE_KEY, True, cooldown_seconds)
         logger.warning("Affiliate auto-sync skipped: %s", exc)
         return {
             "synced": False,
             "error": str(exc),
         }
     except Exception:
+        cache.set(AUTO_SYNC_CACHE_KEY, True, cooldown_seconds)
         logger.exception("Unexpected error during affiliate auto-sync")
         return {
             "synced": False,

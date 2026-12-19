@@ -63,9 +63,9 @@ def get_user_role(user):
     if user.is_staff or user.is_superuser:
         return "admin"
 
-    profile = UserProfile.objects.filter(user=user).first()
-
-    if not profile:
+    try:
+        profile = user.profile
+    except UserProfile.DoesNotExist:
         return "customer"
 
     if profile.role not in SUPPORTED_ROLES:
@@ -453,7 +453,8 @@ def admin_users_list(request):
         Q(profile__role__in=SUPPORTED_ROLES) |
         Q(profile__isnull=True)
     ).select_related(
-        "profile"
+        "profile",
+        "language_preference"
     ).order_by("-date_joined")
 
     # Role filter
@@ -489,11 +490,15 @@ def admin_users_list(request):
 
     for user in users:
 
-        profile = getattr(user, "profile", None)
+        try:
+            profile = user.profile
+        except UserProfile.DoesNotExist:
+            profile = None
 
-        preference = LanguagePreference.objects.filter(
-            user=user
-        ).first()
+        try:
+            preference = user.language_preference
+        except LanguagePreference.DoesNotExist:
+            preference = None
 
         data.append({
             "id": user.id,
@@ -769,6 +774,7 @@ def sent_announcements(request):
         notification_type="announcement"
     ).select_related(
         "recipient",
+        "recipient__profile",
         "recipient_affiliate",
         "sender"
     ).order_by("-created_at")
@@ -782,9 +788,10 @@ def sent_announcements(request):
             recipient_email = item.recipient_affiliate.email
             recipient_role = "zp-affiliate"
         elif item.recipient_id:
-            profile = UserProfile.objects.filter(
-                user=item.recipient
-            ).first()
+            try:
+                profile = item.recipient.profile
+            except UserProfile.DoesNotExist:
+                profile = None
             recipient_id = item.recipient_id
             recipient_name = (
                 item.recipient.get_full_name()
