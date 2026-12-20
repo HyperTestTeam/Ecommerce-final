@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Routes,
   Route,
   Navigate,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
@@ -30,9 +31,19 @@ import Chatbot from "./components/Chatbot.jsx";
 
 import Notifications from "./pages/Notifications.jsx";
 import SentAnnouncementHistory from "./pages/SentAnnouncementHistory.jsx";
+import {
+  captureReferralFromUrl,
+  consumePostLoginRedirect,
+  peekPostLoginRedirect,
+  savePostLoginRedirect,
+} from "./utils/referral.js";
 
 function AppContent() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Capture referral params eagerly so a <Navigate to="/login" /> guard never drops them.
+  captureReferralFromUrl(location.pathname, location.search);
 
   const [user, setUser] = useState(() => {
     try {
@@ -118,7 +129,16 @@ function AppContent() {
   };
 
   const defaultAuthenticatedPath =
-    user?.role === "admin" ? "/admin" : "/home";
+    user?.role === "admin" ? "/admin" : peekPostLoginRedirect("/home");
+
+  useEffect(() => {
+    captureReferralFromUrl(location.pathname, location.search);
+    if (!user) {
+      savePostLoginRedirect(location.pathname, location.search);
+    } else if (user.role === "customer" && location.pathname !== "/login") {
+      consumePostLoginRedirect("/home");
+    }
+  }, [location.pathname, location.search, user]);
 
   return (
     <div className="app-shell">
@@ -161,7 +181,10 @@ function AppContent() {
             ) : user?.role === "admin" ? (
               <Navigate to="/admin" replace />
             ) : (
-              <Navigate to="/login" replace />
+              (() => {
+                savePostLoginRedirect(location.pathname, location.search);
+                return <Navigate to="/login" replace />;
+              })()
             )
           }
         >

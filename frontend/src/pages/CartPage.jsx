@@ -28,6 +28,10 @@ import {
   fetchUserProfileForOrder,
   loadRazorpayScript,
 } from "../utils/orders.js";
+import {
+  clearReferralAttribution,
+  getOrderReferralMetadata,
+} from "../utils/referral.js";
 import "./StorePages.css";
 
 function CartPage() {
@@ -143,6 +147,15 @@ function CartPage() {
     setFormError("");
 
     try {
+      const orderItems = cart.map((item) => ({
+        product_id: getProductId(item),
+        product_name: getProductName(item),
+        price: getProductPrice(item),
+        quantity: item.quantity || 1,
+        image: getProductImages(item)[0] || "",
+      }));
+      const referralMeta = getOrderReferralMetadata(orderItems);
+
       const orderPayload = {
         order_for: orderFor,
         recipient_name: recipientForm.name.trim(),
@@ -150,13 +163,7 @@ function CartPage() {
         recipient_phone: recipientForm.phone.trim(),
         alternate_phone: recipientForm.alternatePhone.trim(),
         delivery_address: recipientForm.address.trim(),
-        items: cart.map((item) => ({
-          product_id: getProductId(item),
-          product_name: getProductName(item),
-          price: getProductPrice(item),
-          quantity: item.quantity || 1,
-          image: getProductImages(item)[0] || "",
-        })),
+        items: orderItems,
         subtotal,
         coupon_code: appliedCoupon?.code || "",
         discount_amount: discountAmount,
@@ -167,9 +174,13 @@ function CartPage() {
         razorpay_payment_id: paymentId,
         razorpay_signature: rpSignature,
         payment_status: "Paid",
+        ...(referralMeta || {}),
       };
 
       const created = await createOrder(orderPayload);
+      if (referralMeta) {
+        clearReferralAttribution();
+      }
       setPlacedOrder(created);
       clearCart?.();
       setStep("confirmed");

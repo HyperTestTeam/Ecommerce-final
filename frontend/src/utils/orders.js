@@ -48,6 +48,7 @@ export const SHIPMENT_STATUSES = [
   "Order Placed",
   "Confirmed",
   "Packed",
+  "Dispatched",
   "Shipped",
   "Out for Delivery",
   "Delivered",

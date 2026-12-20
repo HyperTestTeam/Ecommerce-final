@@ -7,7 +7,7 @@ import logging
 import json
 import uuid
 import traceback
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -34,6 +34,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from affiliaters.models import AffiliateMember
 from affiliaters.services import sync_affiliate_members_safely
+from products.models import Product
 
 from .models import (
     UserProfile,
@@ -1756,6 +1757,217 @@ def reset_password(request):
 # ORDERS & SHIPMENT PROCESSING
 # =========================================
 
+DISPATCHED_SHIPMENT_STATUSES = {
+    "Dispatched",
+    "Shipped",
+    "Out for Delivery",
+    "Delivered",
+}
+
+
+def _resolve_zaylope_commission_credit_url():
+    explicit = (
+        getattr(settings, "ZAYLOPE_COMMISSION_CREDIT_URL", "") or ""
+    ).strip()
+    if explicit:
+        return explicit
+
+    export_url = (
+        getattr(settings, "ZAYLOPE_AFFILIATE_API_URL", "") or ""
+    ).strip()
+    if not export_url:
+        return ""
+
+    parsed = urlparse(export_url)
+    if not parsed.scheme or not parsed.netloc:
+        return ""
+
+    return (
+        f"{parsed.scheme}://{parsed.netloc}"
+        "/api/v1/registrations/affiliate/commissions/credit/"
+    )
+
+
+def _calculate_order_affiliate_commission(items):
+    if not isinstance(items, list) or not items:
+        return Decimal("0.00")
+
+    raw_ids = []
+    numeric_ids = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        pid = str(item.get("product_id") or "").strip()
+        if pid:
+            raw_ids.append(pid)
+            if pid.isdigit():
+                numeric_ids.append(int(pid))
+
+    products_by_pid = {
+        str(p.product_id): p
+        for p in Product.objects.filter(product_id__in=raw_ids)
+    }
+    products_by_pk = (
+        {
+            str(p.pk): p
+            for p in Product.objects.filter(pk__in=numeric_ids)
+        }
+        if numeric_ids else {}
+    )
+
+    total_commission = Decimal("0.00")
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        pid = str(item.get("product_id") or "").strip()
+        product = products_by_pid.get(pid) or products_by_pk.get(pid)
+        if not product or not product.affiliate_enabled:
+            continue
+
+        commission_val = Decimal(str(product.commission_value or 0))
+        if commission_val <= Decimal("0.00"):
+            continue
+
+        try:
+            qty = max(1, int(item.get("quantity") or 1))
+        except (TypeError, ValueError):
+            qty = 1
+
+        if product.commission_type == "Fixed":
+            item_commission = commission_val * Decimal(qty)
+        else:
+            raw_price = item.get("price")
+            try:
+                item_price = (
+                    Decimal(str(raw_price))
+                    if raw_price not in (None, "")
+                    else Decimal(str(product.selling_price or 0))
+                )
+            except (InvalidOperation, TypeError, ValueError):
+                item_price = Decimal(str(product.selling_price or 0))
+
+            selling_price = Decimal(str(product.selling_price or 0))
+            if item_price <= Decimal("0.00") or (
+                selling_price > Decimal("0.00") and item_price > selling_price
+            ):
+                unit_price = selling_price
+            else:
+                unit_price = item_price
+
+            item_commission = (
+                unit_price * Decimal(qty) * commission_val / Decimal("100")
+            )
+
+        total_commission += item_commission
+
+    return total_commission.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _credit_affiliate_commission_in_zaylope(order):
+    if not order or order.affiliate_commission_credited:
+        return {"attempted": False, "credited": bool(order and order.affiliate_commission_credited)}
+
+    if (
+        order.shipment_status not in DISPATCHED_SHIPMENT_STATUSES
+        or order.payment_status != "Paid"
+    ):
+        return {"attempted": False, "credited": False}
+
+    amount = Decimal(str(order.affiliate_commission_amount or 0))
+    if amount <= Decimal("0.00"):
+        return {"attempted": False, "credited": False}
+
+    if not (
+        order.affiliate_membership_id
+        or order.affiliate_link_token
+        or order.affiliate_ref
+    ):
+        return {"attempted": False, "credited": False}
+
+    credit_url = _resolve_zaylope_commission_credit_url()
+    api_key = (
+        getattr(settings, "ZAYLOPE_AFFILIATE_API_KEY", "") or ""
+    ).strip()
+    if not credit_url or not api_key:
+        logger.warning(
+            "Skipping ZayloPe commission credit for %s: URL or API key not configured.",
+            order.order_number,
+        )
+        return {
+            "attempted": False,
+            "credited": False,
+            "error": "ZayloPe commission sync is not configured.",
+        }
+
+    payload = {
+        "order_number": order.order_number,
+        "order_id": order.id,
+        "membership_id": order.affiliate_membership_id,
+        "unique_id": order.affiliate_link_token or order.affiliate_ref,
+        "ref": order.affiliate_ref or order.affiliate_link_token,
+        "commission_amount": f"{amount:.2f}",
+        "items": order.items or [],
+    }
+
+    try:
+        response = requests.post(
+            credit_url,
+            json=payload,
+            headers={
+                "X-ZayloPe-Affiliate-Key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=12,
+        )
+        resp_data = response.json() if response.content else {}
+    except Exception as exc:
+        logger.warning(
+            "Unable to credit ZayloPe commission for order %s: %s",
+            order.order_number,
+            exc,
+        )
+        return {
+            "attempted": True,
+            "credited": False,
+            "error": "Unable to reach ZayloPe commission endpoint.",
+        }
+
+    if response.status_code in (200, 201) and resp_data.get("success"):
+        now = timezone.now()
+        Order.objects.filter(
+            pk=order.pk,
+            affiliate_commission_credited=False,
+        ).update(
+            affiliate_commission_credited=True,
+            affiliate_commission_credited_at=now,
+        )
+        order.affiliate_commission_credited = True
+        order.affiliate_commission_credited_at = now
+        return {
+            "attempted": True,
+            "credited": True,
+            "duplicate": bool(resp_data.get("duplicate")),
+            "amount": resp_data.get("amount", f"{amount:.2f}"),
+        }
+
+    err_msg = (
+        resp_data.get("message")
+        or resp_data.get("error")
+        or f"ZayloPe commission endpoint returned HTTP {response.status_code}."
+    )
+    logger.warning(
+        "ZayloPe commission credit failed for order %s: %s",
+        order.order_number,
+        err_msg,
+    )
+    return {
+        "attempted": True,
+        "credited": False,
+        "error": err_msg,
+    }
+
+
 def serialize_order(order):
     return {
         "id": order.id,
@@ -1786,6 +1998,12 @@ def serialize_order(order):
         "tracking_number": order.tracking_number,
         "estimated_delivery": order.estimated_delivery,
         "shipment_notes": order.shipment_notes,
+        "affiliate_membership_id": order.affiliate_membership_id,
+        "affiliate_link_token": order.affiliate_link_token,
+        "affiliate_ref": order.affiliate_ref,
+        "affiliate_commission_amount": float(order.affiliate_commission_amount or 0),
+        "affiliate_commission_credited": bool(order.affiliate_commission_credited),
+        "affiliate_commission_credited_at": order.affiliate_commission_credited_at,
         "created_at": order.created_at,
         "updated_at": order.updated_at,
     }
@@ -1987,6 +2205,24 @@ def user_orders(request):
         f"{uuid.uuid4().hex[:6].upper()}"
     )
 
+    aff_membership_id = str(
+        data.get("affiliate_membership_id") or data.get("aff_member") or ""
+    ).strip().upper()[:40]
+    aff_link_token = str(
+        data.get("affiliate_link_token") or data.get("aff_token") or ""
+    ).strip()[:60]
+    aff_ref = str(
+        data.get("affiliate_ref") or data.get("ref") or aff_link_token or ""
+    ).strip()[:60]
+    has_affiliate_referral = bool(
+        aff_membership_id or aff_link_token or aff_ref
+    )
+    commission_amount = (
+        _calculate_order_affiliate_commission(items)
+        if has_affiliate_referral
+        else Decimal("0.00")
+    )
+
     order = Order.objects.create(
         user=request.user,
         order_number=order_number,
@@ -2023,6 +2259,10 @@ def user_orders(request):
             data.get("payment_status", "Paid")
         ),
         shipment_status="Order Placed",
+        affiliate_membership_id=aff_membership_id,
+        affiliate_link_token=aff_link_token,
+        affiliate_ref=aff_ref,
+        affiliate_commission_amount=commission_amount,
     )
 
     admin_users = User.objects.filter(
@@ -2114,6 +2354,8 @@ def admin_update_order(request, order_id):
 
     order.save()
 
+    commission_sync = _credit_affiliate_commission_in_zaylope(order)
+
     Notification.objects.create(
         recipient=order.user,
         sender=request.user,
@@ -2139,4 +2381,5 @@ def admin_update_order(request, order_id):
     return Response({
         "message": "Shipment details updated successfully.",
         "order": serialize_order(order),
+        "commission_sync": commission_sync,
     }, status=status.HTTP_200_OK)
