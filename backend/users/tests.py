@@ -355,3 +355,99 @@ class AffiliateOrderCommissionDispatchTests(APITestCase):
         )
         self.assertEqual(delivered_res.status_code, status.HTTP_200_OK)
         self.assertEqual(mock_post.call_count, 1)
+
+
+@override_settings(
+    ZAYLOPE_AFFILIATE_API_URL="https://hypertest-venu.onrender.com/api/v1/applicants/affiliate-members/export/",
+    ZAYLOPE_AFFILIATE_API_KEY="coupon-key-123",
+)
+class ZayloPeCouponCheckoutTests(APITestCase):
+    def setUp(self):
+        self.customer_user = User.objects.create_user(
+            username="coupon.buyer@zaylo.test",
+            email="coupon.buyer@zaylo.test",
+            password="StrongPassword123!",
+            first_name="Coupon Buyer",
+        )
+        self.validate_url = reverse("validate-coupon")
+        self.orders_url = reverse("user-orders")
+
+    @patch("users.views.requests.post")
+    def test_validate_zaylope_coupon_applies_15_percent_and_redeems_on_order(self, mock_post):
+        validate_resp = MagicMock()
+        validate_resp.status_code = 200
+        validate_resp.content = b'{"success": true, "valid": true, "coupon_code": "ZP-ABC1234567", "discount_percent": 15, "available_coins": 2000}'
+        validate_resp.json.return_value = {
+            "success": True,
+            "valid": True,
+            "coupon_code": "ZP-ABC1234567",
+            "discount_percent": 15,
+            "available_coins": 2000,
+        }
+
+        redeem_resp = MagicMock()
+        redeem_resp.status_code = 200
+        redeem_resp.content = b'{"success": true, "redeemed": true, "status": "EXPIRED", "coins_deducted": 150, "remaining_coins": 1850}'
+        redeem_resp.json.return_value = {
+            "success": True,
+            "redeemed": True,
+            "status": "EXPIRED",
+            "coins_deducted": 150,
+            "remaining_coins": 1850,
+        }
+        mock_post.side_effect = [validate_resp, redeem_resp]
+
+        self.client.force_authenticate(user=self.customer_user)
+        val_res = self.client.post(
+            self.validate_url,
+            {"coupon_code": "ZP-ABC1234567", "subtotal": 1000},
+            format="json",
+        )
+        self.assertEqual(val_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(val_res.data["valid"])
+        self.assertEqual(val_res.data["discount"], 150)
+        self.assertEqual(val_res.data["coupon"]["value"], 15)
+        self.assertEqual(
+            mock_post.call_args_list[0].args[0],
+            "https://hypertest-venu.onrender.com/api/v1/registrations/coupons/validate/",
+        )
+
+        order_res = self.client.post(
+            self.orders_url,
+            {
+                "order_for": "myself",
+                "recipient_name": "Coupon Buyer",
+                "recipient_email": "coupon.buyer@zaylo.test",
+                "recipient_phone": "9876543210",
+                "delivery_address": "123 Market Road, Hyderabad",
+                "items": [
+                    {
+                        "product_id": "PROD-1",
+                        "product_name": "Zaylo Tee",
+                        "price": 1000,
+                        "quantity": 1,
+                    }
+                ],
+                "subtotal": "1000.00",
+                "coupon_code": "ZP-ABC1234567",
+                "coupon_source": "zaylope",
+                "discount_amount": "150.00",
+                "shipping_fee": "79.00",
+                "total_amount": "929.00",
+                "payment_status": "Paid",
+            },
+            format="json",
+        )
+        self.assertEqual(order_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            mock_post.call_args_list[1].args[0],
+            "https://hypertest-venu.onrender.com/api/v1/registrations/coupons/redeem/",
+        )
+        self.assertEqual(
+            mock_post.call_args_list[1].kwargs["json"]["coupon_code"],
+            "ZP-ABC1234567",
+        )
+        self.assertEqual(
+            mock_post.call_args_list[1].kwargs["json"]["discount_amount"],
+            "150.00",
+        )

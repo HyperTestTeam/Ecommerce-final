@@ -22,6 +22,7 @@ from .views import (
     admin_enquiries_list,
     admin_update_enquiry,
     razorpay_config,
+    validate_coupon,
     user_orders,
     admin_orders_list,
     admin_update_order,
@@ -106,6 +107,12 @@ urlpatterns = [
         "orders/razorpay-config/",
         razorpay_config,
         name="razorpay-config"
+    ),
+
+    path(
+        "coupons/validate/",
+        validate_coupon,
+        name="validate-coupon"
     ),
 
     path(
