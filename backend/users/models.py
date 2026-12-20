@@ -248,6 +248,7 @@ class Order(models.Model):
         ("Order Placed", "Order Placed"),
         ("Confirmed", "Confirmed"),
         ("Packed", "Packed"),
+        ("Dispatched", "Dispatched"),
         ("Shipped", "Shipped"),
         ("Out for Delivery", "Out for Delivery"),
         ("Delivered", "Delivered"),
@@ -307,6 +308,23 @@ class Order(models.Model):
     tracking_number = models.CharField(max_length=100, blank=True, default="")
     estimated_delivery = models.CharField(max_length=100, blank=True, default="")
     shipment_notes = models.TextField(blank=True, default="")
+
+    affiliate_membership_id = models.CharField(
+        max_length=40, blank=True, default="", db_index=True
+    )
+    affiliate_link_token = models.CharField(
+        max_length=60, blank=True, default=""
+    )
+    affiliate_ref = models.CharField(
+        max_length=60, blank=True, default=""
+    )
+    affiliate_commission_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0
+    )
+    affiliate_commission_credited = models.BooleanField(default=False)
+    affiliate_commission_credited_at = models.DateTimeField(
+        null=True, blank=True
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

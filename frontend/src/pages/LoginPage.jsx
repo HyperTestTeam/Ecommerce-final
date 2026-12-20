@@ -18,6 +18,7 @@ import {
 
 import i18n from "../i18n";
 import { API_BASE_URL } from "../utils/api.js";
+import { peekPostLoginRedirect } from "../utils/referral.js";
 import "./LoginPage.css";
 
 const API_URL = `${API_BASE_URL}/users/login/`;
@@ -231,13 +232,12 @@ export default function LoginPage({ onSignin, onBack, notice }) {
         throw new Error(t("loginSessionHandlerError"));
       }
 
+      const nextCustomerPath =
+        role === "admin" ? "/admin" : peekPostLoginRedirect("/home");
+
       onSignin(authenticatedUser);
 
-      if (role === "admin") {
-        navigate("/admin", { replace: true });
-      } else {
-        navigate("/home", { replace: true });
-      }
+      navigate(nextCustomerPath, { replace: true });
 
     } catch (err) {
       console.error("Login error:", err);

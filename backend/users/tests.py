@@ -1,4 +1,5 @@
-from unittest.mock import patch
+from decimal import Decimal
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import User
 from django.test import override_settings
@@ -7,7 +8,8 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from affiliaters.models import AffiliateMember
-from .models import Notification, UserProfile
+from products.models import Product
+from .models import Notification, Order, UserProfile
 
 
 class SeparateAnnouncementTests(APITestCase):
@@ -205,3 +207,151 @@ class DuplicateEmailAndUsernameLoginTests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(res.data["user"]["id"], self.staff_user.id)
+
+
+@override_settings(
+    ZAYLOPE_AFFILIATE_API_URL="https://hypertest-venu.onrender.com/api/v1/applicants/affiliate-members/export/",
+    ZAYLOPE_AFFILIATE_API_KEY="sync-key-123",
+)
+class AffiliateOrderCommissionDispatchTests(APITestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_user(
+            username="dispatch.admin@zaylo.test",
+            email="dispatch.admin@zaylo.test",
+            password="StrongPassword123!",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.customer_user = User.objects.create_user(
+            username="buyer@zaylo.test",
+            email="buyer@zaylo.test",
+            password="StrongPassword123!",
+            first_name="Buyer",
+        )
+        self.pct_product = Product.objects.create(
+            product_id="PROD-PCT-1",
+            product_name="Silk Kurta",
+            category="Fashion",
+            mrp=Decimal("2000.00"),
+            selling_price=Decimal("1000.00"),
+            stock_quantity=10,
+            in_stock=True,
+            affiliate_enabled=True,
+            commission_type="Percentage",
+            commission_value=Decimal("15.00"),
+        )
+        self.fixed_product = Product.objects.create(
+            product_id="PROD-FIX-2",
+            product_name="Watch",
+            category="Accessories",
+            mrp=Decimal("1500.00"),
+            selling_price=Decimal("1200.00"),
+            stock_quantity=5,
+            in_stock=True,
+            affiliate_enabled=True,
+            commission_type="Fixed",
+            commission_value=Decimal("50.00"),
+        )
+        self.orders_url = reverse("user-orders")
+
+    @patch("users.views.requests.post")
+    def test_affiliate_commission_credited_only_once_on_dispatch(self, mock_post):
+        mock_resp = MagicMock()
+        mock_resp.status_code = 201
+        mock_resp.content = b'{"success": true, "credited": true, "amount": "400.00"}'
+        mock_resp.json.return_value = {
+            "success": True,
+            "credited": True,
+            "amount": "400.00",
+        }
+        mock_post.return_value = mock_resp
+
+        self.client.force_authenticate(user=self.customer_user)
+        create_res = self.client.post(
+            self.orders_url,
+            {
+                "order_for": "myself",
+                "recipient_name": "Buyer",
+                "recipient_email": "buyer@zaylo.test",
+                "recipient_phone": "9876543210",
+                "delivery_address": "123 Market Road, Hyderabad",
+                "items": [
+                    {
+                        "product_id": "PROD-PCT-1",
+                        "product_name": "Silk Kurta",
+                        "price": 1000,
+                        "quantity": 2,
+                    },
+                    {
+                        "product_id": "PROD-FIX-2",
+                        "product_name": "Watch",
+                        "price": 1200,
+                        "quantity": 2,
+                    },
+                ],
+                "subtotal": "4400.00",
+                "total_amount": "4400.00",
+                "payment_status": "Paid",
+                "affiliate_membership_id": "ZP-MEM-000012",
+                "affiliate_link_token": "tok_abc123",
+                "affiliate_ref": "tok_abc123",
+            },
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        order_id = create_res.data["order"]["id"]
+        # 2 * (1000 * 15%) + 2 * 50 = 300 + 100 = 400.00
+        self.assertEqual(
+            Decimal(str(create_res.data["order"]["affiliate_commission_amount"])),
+            Decimal("400.00"),
+        )
+        self.assertFalse(create_res.data["order"]["affiliate_commission_credited"])
+        self.assertEqual(mock_post.call_count, 0)
+
+        # Updating to Packed must not credit yet
+        self.client.force_authenticate(user=self.admin_user)
+        update_url = reverse("admin-update-order", args=[order_id])
+        packed_res = self.client.patch(
+            update_url,
+            {"shipment_status": "Packed"},
+            format="json",
+        )
+        self.assertEqual(packed_res.status_code, status.HTTP_200_OK)
+        self.assertFalse(packed_res.data["order"]["affiliate_commission_credited"])
+        self.assertEqual(mock_post.call_count, 0)
+
+        # Updating to Dispatched must credit ZayloPe once
+        dispatched_res = self.client.patch(
+            update_url,
+            {"shipment_status": "Dispatched", "courier_name": "Delhivery"},
+            format="json",
+        )
+        self.assertEqual(dispatched_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(dispatched_res.data["order"]["affiliate_commission_credited"])
+        self.assertTrue(dispatched_res.data["commission_sync"]["credited"])
+        self.assertEqual(mock_post.call_count, 1)
+        self.assertEqual(
+            mock_post.call_args.args[0],
+            "https://hypertest-venu.onrender.com/api/v1/registrations/affiliate/commissions/credit/",
+        )
+        self.assertEqual(
+            mock_post.call_args.kwargs["headers"]["X-ZayloPe-Affiliate-Key"],
+            "sync-key-123",
+        )
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"]["commission_amount"],
+            "400.00",
+        )
+        self.assertEqual(
+            mock_post.call_args.kwargs["json"]["membership_id"],
+            "ZP-MEM-000012",
+        )
+
+        # Updating to Delivered must NOT double-credit
+        delivered_res = self.client.patch(
+            update_url,
+            {"shipment_status": "Delivered"},
+            format="json",
+        )
+        self.assertEqual(delivered_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(mock_post.call_count, 1)

@@ -313,6 +313,33 @@ function AdminOrdersPanel() {
                         )
                       </div>
                     )}
+                    {(order.affiliate_membership_id ||
+                      order.affiliate_link_token ||
+                      Number(order.affiliate_commission_amount || 0) > 0) && (
+                      <div
+                        style={{
+                          fontSize: "0.78rem",
+                          marginTop: "4px",
+                          color: order.affiliate_commission_credited
+                            ? "#047857"
+                            : "#92400e",
+                          fontWeight: 700,
+                        }}
+                      >
+                        Affiliate{" "}
+                        {order.affiliate_membership_id ||
+                          order.affiliate_link_token}
+                        {" · "}₹
+                        {Number(
+                          order.affiliate_commission_amount || 0
+                        ).toLocaleString("en-IN")}{" "}
+                        (
+                        {order.affiliate_commission_credited
+                          ? "Credited to ZayloPe"
+                          : "Credits on Dispatch"}
+                        )
+                      </div>
+                    )}
                   </div>
                 </div>
 
