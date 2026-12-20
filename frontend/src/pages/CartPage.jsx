@@ -27,6 +27,7 @@ import {
   evaluateCoupon,
   fetchUserProfileForOrder,
   loadRazorpayScript,
+  validateCoupon,
 } from "../utils/orders.js";
 import {
   clearReferralAttribution,
@@ -50,6 +51,7 @@ function CartPage() {
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponMessage, setCouponMessage] = useState("");
   const [couponError, setCouponError] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
 
   const [orderFor, setOrderFor] = useState("myself");
   const [loadingProfile, setLoadingProfile] = useState(false);
@@ -71,7 +73,7 @@ function CartPage() {
   );
 
   const discountAmount = appliedCoupon
-    ? evaluateCoupon(appliedCoupon.code, subtotal).discount
+    ? evaluateCoupon(appliedCoupon.code, subtotal, appliedCoupon).discount
     : 0;
   const discountedSubtotal = Math.max(0, subtotal - discountAmount);
   const shippingFee = discountedSubtotal > 999 || subtotal === 0 ? 0 : 79;
@@ -117,22 +119,27 @@ function CartPage() {
     }
   };
 
-  const handleApplyCoupon = (codeOverride) => {
+  const handleApplyCoupon = async (codeOverride) => {
     const codeToTest =
       typeof codeOverride === "string" ? codeOverride : couponInput;
     setCouponError("");
     setCouponMessage("");
+    setCouponLoading(true);
 
-    const result = evaluateCoupon(codeToTest, subtotal);
-    if (!result.valid) {
-      setAppliedCoupon(null);
-      setCouponError(result.message);
-      return;
+    try {
+      const result = await validateCoupon(codeToTest, subtotal);
+      if (!result.valid) {
+        setAppliedCoupon(null);
+        setCouponError(result.message);
+        return;
+      }
+
+      setAppliedCoupon(result.coupon);
+      setCouponInput(result.coupon.code);
+      setCouponMessage(result.message);
+    } finally {
+      setCouponLoading(false);
     }
-
-    setAppliedCoupon(result.coupon);
-    setCouponInput(result.coupon.code);
-    setCouponMessage(result.message);
   };
 
   const handleRemoveCoupon = () => {
@@ -166,6 +173,7 @@ function CartPage() {
         items: orderItems,
         subtotal,
         coupon_code: appliedCoupon?.code || "",
+        coupon_source: appliedCoupon?.source || "",
         discount_amount: discountAmount,
         shipping_fee: shippingFee,
         total_amount: totalAmount,
@@ -644,7 +652,7 @@ function CartPage() {
                 <div className="coupon-input-row">
                   <input
                     type="text"
-                    placeholder="Enter coupon (e.g. ZAYLO10)"
+                    placeholder="Enter coupon (e.g. ZAYLO10 or ZP-...)"
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value)}
                   />
@@ -662,9 +670,10 @@ function CartPage() {
                       type="button"
                       className="zaylo-primary-cta"
                       style={{ padding: "8px 14px" }}
+                      disabled={couponLoading}
                       onClick={() => handleApplyCoupon()}
                     >
-                      Apply
+                      {couponLoading ? "Checking..." : "Apply"}
                     </button>
                   )}
                 </div>

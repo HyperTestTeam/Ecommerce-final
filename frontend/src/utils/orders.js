@@ -58,18 +58,25 @@ export const SHIPMENT_STATUSES = [
 /**
  * Validate and calculate coupon discount for a given subtotal.
  */
-export function evaluateCoupon(code, subtotal) {
+export function evaluateCoupon(code, subtotal, dynamicCoupon = null) {
   const normalized = String(code || "").trim().toUpperCase();
   if (!normalized) {
     return { valid: false, discount: 0, message: "Please enter a coupon code." };
   }
 
-  const coupon = AVAILABLE_COUPONS.find((item) => item.code === normalized);
+  const staticCoupon = AVAILABLE_COUPONS.find((item) => item.code === normalized);
+  const coupon =
+    staticCoupon ||
+    (dynamicCoupon &&
+    String(dynamicCoupon.code || "").trim().toUpperCase() === normalized
+      ? dynamicCoupon
+      : null);
+
   if (!coupon) {
     return { valid: false, discount: 0, message: "Invalid coupon code." };
   }
 
-  if (subtotal < coupon.minOrder) {
+  if (subtotal < Number(coupon.minOrder || 0)) {
     return {
       valid: false,
       discount: 0,
@@ -88,6 +95,62 @@ export function evaluateCoupon(code, subtotal) {
     discount,
     message: `${coupon.code} applied! You saved ₹${discount.toLocaleString("en-IN")}.`,
   };
+}
+
+/**
+ * Validate either a store coupon or a ZayloPe coupon via the Django backend.
+ */
+export async function validateCoupon(code, subtotal) {
+  const normalized = String(code || "").trim().toUpperCase();
+  if (!normalized) {
+    return { valid: false, discount: 0, message: "Please enter a coupon code." };
+  }
+
+  const localResult = evaluateCoupon(normalized, subtotal);
+  if (localResult.valid) {
+    return localResult;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/users/coupons/validate/`, {
+      method: "POST",
+      headers: authHeaders(true),
+      body: JSON.stringify({
+        coupon_code: normalized,
+        subtotal,
+      }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data?.valid && data?.coupon) {
+      return {
+        valid: true,
+        coupon: data.coupon,
+        discount: Number(data.discount || 0),
+        message:
+          data.message ||
+          `${data.coupon.code} applied! You saved ₹${Number(
+            data.discount || 0
+          ).toLocaleString("en-IN")}.`,
+      };
+    }
+
+    if (response.status !== 404 || data?.message) {
+      return {
+        valid: false,
+        discount: 0,
+        message: data?.message || data?.error || "Invalid or expired coupon code.",
+      };
+    }
+  } catch {
+    return {
+      valid: false,
+      discount: 0,
+      message: "Unable to validate coupon right now. Please try again.",
+    };
+  }
+
+  return localResult;
 }
 
 function readLocalOrders() {

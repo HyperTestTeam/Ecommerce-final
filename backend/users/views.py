@@ -1765,13 +1765,7 @@ DISPATCHED_SHIPMENT_STATUSES = {
 }
 
 
-def _resolve_zaylope_commission_credit_url():
-    explicit = (
-        getattr(settings, "ZAYLOPE_COMMISSION_CREDIT_URL", "") or ""
-    ).strip()
-    if explicit:
-        return explicit
-
+def _resolve_zaylope_registration_endpoint(path_suffix):
     export_url = (
         getattr(settings, "ZAYLOPE_AFFILIATE_API_URL", "") or ""
     ).strip()
@@ -1782,10 +1776,73 @@ def _resolve_zaylope_commission_credit_url():
     if not parsed.scheme or not parsed.netloc:
         return ""
 
-    return (
-        f"{parsed.scheme}://{parsed.netloc}"
-        "/api/v1/registrations/affiliate/commissions/credit/"
-    )
+    return f"{parsed.scheme}://{parsed.netloc}/api/v1/registrations/{path_suffix.lstrip('/')}"
+
+
+def _resolve_zaylope_commission_credit_url():
+    explicit = (
+        getattr(settings, "ZAYLOPE_COMMISSION_CREDIT_URL", "") or ""
+    ).strip()
+    if explicit:
+        return explicit
+
+    return _resolve_zaylope_registration_endpoint("affiliate/commissions/credit/")
+
+
+STATIC_ECOMMERCE_COUPONS = {
+    "ZAYLO10": {"code": "ZAYLO10", "type": "percent", "value": 10, "minOrder": 0, "label": "10% OFF on any order"},
+    "SAVE20": {"code": "SAVE20", "type": "percent", "value": 20, "minOrder": 999, "label": "20% OFF on orders ₹999+"},
+    "FLAT150": {"code": "FLAT150", "type": "flat", "value": 150, "minOrder": 500, "label": "₹150 OFF on orders ₹500+"},
+    "WELCOME50": {"code": "WELCOME50", "type": "flat", "value": 50, "minOrder": 0, "label": "₹50 OFF welcome discount"},
+}
+
+
+def _redeem_zaylope_coupon(coupon_code, order_number, subtotal, discount_amount):
+    redeem_url = (
+        getattr(settings, "ZAYLOPE_COUPON_REDEEM_URL", "") or ""
+    ).strip() or _resolve_zaylope_registration_endpoint("coupons/redeem/")
+    api_key = (
+        getattr(settings, "ZAYLOPE_AFFILIATE_API_KEY", "") or ""
+    ).strip()
+    if not redeem_url or not api_key:
+        return {
+            "ok": False,
+            "status_code": status.HTTP_503_SERVICE_UNAVAILABLE,
+            "message": "ZayloPe coupon redemption is not configured.",
+        }
+
+    try:
+        response = requests.post(
+            redeem_url,
+            json={
+                "coupon_code": coupon_code,
+                "order_number": order_number,
+                "subtotal": f"{Decimal(str(subtotal or 0)):.2f}",
+                "discount_amount": f"{Decimal(str(discount_amount or 0)):.2f}",
+            },
+            headers={
+                "X-ZayloPe-Affiliate-Key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=12,
+        )
+        resp_data = response.json() if response.content else {}
+    except Exception:
+        return {
+            "ok": False,
+            "status_code": status.HTTP_502_BAD_GATEWAY,
+            "message": "Unable to verify coupon redemption with ZayloPe.",
+        }
+
+    if response.status_code in (200, 201) and resp_data.get("success"):
+        return {"ok": True, "data": resp_data}
+
+    return {
+        "ok": False,
+        "status_code": status.HTTP_400_BAD_REQUEST if response.status_code < 500 else status.HTTP_502_BAD_GATEWAY,
+        "message": resp_data.get("message") or resp_data.get("error") or "Invalid or expired ZayloPe coupon.",
+    }
 
 
 def _calculate_order_affiliate_commission(items):
@@ -2099,6 +2156,125 @@ def razorpay_config(request):
     }, status=status.HTTP_200_OK)
 
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def validate_coupon(request):
+    code = str(
+        request.data.get("coupon_code") or request.data.get("code") or ""
+    ).strip().upper()
+    if not code:
+        return Response(
+            {"valid": False, "discount": 0, "message": "Please enter a coupon code."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        subtotal = Decimal(str(request.data.get("subtotal", 0) or 0))
+    except (InvalidOperation, TypeError, ValueError):
+        subtotal = Decimal("0")
+
+    static_coupon = STATIC_ECOMMERCE_COUPONS.get(code)
+    if static_coupon:
+        if subtotal < Decimal(str(static_coupon["minOrder"])):
+            return Response(
+                {
+                    "valid": False,
+                    "discount": 0,
+                    "message": f"Minimum order of ₹{static_coupon['minOrder']} required for {code}.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if static_coupon["type"] == "percent":
+            discount = int(
+                (subtotal * Decimal(str(static_coupon["value"])) / Decimal("100")).quantize(
+                    Decimal("1"), rounding=ROUND_HALF_UP
+                )
+            )
+        else:
+            discount = int(min(subtotal, Decimal(str(static_coupon["value"]))))
+        return Response(
+            {
+                "valid": True,
+                "coupon": {**static_coupon, "source": "store"},
+                "discount": discount,
+                "message": f"{code} applied! You saved ₹{discount:,}.",
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    validate_url = (
+        getattr(settings, "ZAYLOPE_COUPON_VALIDATE_URL", "") or ""
+    ).strip() or _resolve_zaylope_registration_endpoint("coupons/validate/")
+    api_key = (
+        getattr(settings, "ZAYLOPE_AFFILIATE_API_KEY", "") or ""
+    ).strip()
+
+    if not validate_url or not api_key:
+        return Response(
+            {"valid": False, "discount": 0, "message": "Invalid coupon code."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        zp_resp = requests.post(
+            validate_url,
+            json={"coupon_code": code},
+            headers={
+                "X-ZayloPe-Affiliate-Key": api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            timeout=12,
+        )
+        zp_data = zp_resp.json() if zp_resp.content else {}
+    except Exception:
+        return Response(
+            {
+                "valid": False,
+                "discount": 0,
+                "message": "Unable to validate ZayloPe coupon right now.",
+            },
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+
+    if zp_resp.status_code == 200 and zp_data.get("valid"):
+        discount_pct = int(zp_data.get("discount_percent") or 15)
+        discount = int(
+            (subtotal * Decimal(str(discount_pct)) / Decimal("100")).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP
+            )
+        )
+        return Response(
+            {
+                "valid": True,
+                "coupon": {
+                    "code": zp_data.get("coupon_code", code),
+                    "type": "percent",
+                    "value": discount_pct,
+                    "minOrder": 0,
+                    "source": "zaylope",
+                    "label": f"{discount_pct}% OFF ZayloPe Coupon",
+                },
+                "discount": discount,
+                "message": (
+                    f"{zp_data.get('coupon_code', code)} applied! "
+                    f"You saved ₹{discount:,} ({discount_pct}% OFF)."
+                ),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    return Response(
+        {
+            "valid": False,
+            "discount": 0,
+            "expired": bool(zp_data.get("expired")),
+            "message": zp_data.get("message") or "Invalid coupon code.",
+        },
+        status=status.HTTP_400_BAD_REQUEST,
+    )
+
+
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def user_orders(request):
@@ -2205,6 +2381,57 @@ def user_orders(request):
         f"{uuid.uuid4().hex[:6].upper()}"
     )
 
+    coupon_code = str(
+        data.get("coupon_code", "")
+    ).strip().upper()
+    coupon_source = str(
+        data.get("coupon_source", "")
+    ).strip().lower()
+    subtotal_dec = Decimal(str(data.get("subtotal", 0) or 0))
+    discount_dec = Decimal(str(data.get("discount_amount", 0) or 0))
+    shipping_dec = Decimal(str(data.get("shipping_fee", 0) or 0))
+    total_dec = Decimal(str(data.get("total_amount", 0) or 0))
+    payment_status_val = str(
+        data.get("payment_status", "Paid")
+    )
+
+    zaylope_redemption = None
+    is_zaylope_coupon = bool(
+        coupon_code
+        and (
+            coupon_code.startswith("ZP-")
+            or coupon_source == "zaylope"
+            or (
+                coupon_code not in STATIC_ECOMMERCE_COUPONS
+                and bool(_resolve_zaylope_registration_endpoint("coupons/redeem/"))
+            )
+        )
+    )
+    if is_zaylope_coupon and payment_status_val == "Paid":
+        if discount_dec <= Decimal("0") and subtotal_dec > Decimal("0"):
+            discount_dec = (subtotal_dec * Decimal("0.15")).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP
+            )
+            discounted_sub = max(Decimal("0"), subtotal_dec - discount_dec)
+            total_dec = discounted_sub + shipping_dec
+        zaylope_redemption = _redeem_zaylope_coupon(
+            coupon_code=coupon_code,
+            order_number=order_number,
+            subtotal=subtotal_dec,
+            discount_amount=discount_dec,
+        )
+        if not zaylope_redemption.get("ok"):
+            return Response(
+                {
+                    "error": zaylope_redemption.get(
+                        "message", "Invalid or expired ZayloPe coupon."
+                    )
+                },
+                status=zaylope_redemption.get(
+                    "status_code", status.HTTP_400_BAD_REQUEST
+                ),
+            )
+
     aff_membership_id = str(
         data.get("affiliate_membership_id") or data.get("aff_member") or ""
     ).strip().upper()[:40]
@@ -2233,19 +2460,11 @@ def user_orders(request):
         alternate_phone=alternate_phone,
         delivery_address=delivery_address,
         items=items,
-        subtotal=Decimal(str(data.get("subtotal", 0) or 0)),
-        coupon_code=str(
-            data.get("coupon_code", "")
-        ).strip().upper(),
-        discount_amount=Decimal(
-            str(data.get("discount_amount", 0) or 0)
-        ),
-        shipping_fee=Decimal(
-            str(data.get("shipping_fee", 0) or 0)
-        ),
-        total_amount=Decimal(
-            str(data.get("total_amount", 0) or 0)
-        ),
+        subtotal=subtotal_dec,
+        coupon_code=coupon_code,
+        discount_amount=discount_dec,
+        shipping_fee=shipping_dec,
+        total_amount=total_dec,
         payment_method=str(
             data.get("payment_method", "Razorpay Test")
         ),
@@ -2255,9 +2474,7 @@ def user_orders(request):
         razorpay_payment_id=str(
             data.get("razorpay_payment_id", "")
         ),
-        payment_status=str(
-            data.get("payment_status", "Paid")
-        ),
+        payment_status=payment_status_val,
         shipment_status="Order Placed",
         affiliate_membership_id=aff_membership_id,
         affiliate_link_token=aff_link_token,
