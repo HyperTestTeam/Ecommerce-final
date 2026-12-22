@@ -25,7 +25,6 @@ class UserProfile(models.Model):
 
     phone = models.CharField(
         max_length=10,
-        unique=True
     )
 
     # Address field
@@ -55,6 +54,14 @@ class UserProfile(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("phone", "role"),
+                name="uniq_userprofile_phone_role",
+            )
+        ]
 
     def __str__(self):
         return self.user.get_full_name() or self.user.username

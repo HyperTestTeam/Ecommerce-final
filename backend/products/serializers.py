@@ -43,6 +43,7 @@ ALLOWED_IMAGE_FORMATS = {
 def validate_image_url(url):
 
     try:
+
         parsed = urlparse(url)
 
         if parsed.scheme not in ("http", "https"):
@@ -61,9 +62,13 @@ def validate_image_url(url):
 
         # Block private and reserved IP addresses.
         try:
-            ip_addresses = [ipaddress.ip_address(hostname)]
+
+            ip_addresses = [
+                ipaddress.ip_address(hostname)
+            ]
 
         except ValueError:
+
             ip_addresses = [
                 ipaddress.ip_address(result[4][0])
                 for result in socket.getaddrinfo(
@@ -82,11 +87,13 @@ def validate_image_url(url):
                 or ip.is_reserved
                 or ip.is_unspecified
             ):
+
                 raise ValueError
 
         return True
 
     except Exception:
+
         raise serializers.ValidationError(
             f"Invalid or unsafe image URL: {url}"
         )
@@ -116,6 +123,7 @@ def download_product_image(image_url):
 
             # Do not follow redirects to potentially unsafe hosts.
             if response.status_code in (301, 302, 303, 307, 308):
+
                 raise serializers.ValidationError(
                     "Image URL redirects are not supported. "
                     "Please provide the direct image URL."
@@ -123,18 +131,23 @@ def download_product_image(image_url):
 
             response.raise_for_status()
 
-            content_length = response.headers.get("Content-Length")
+            content_length = response.headers.get(
+                "Content-Length"
+            )
 
             if content_length:
 
                 if int(content_length) > MAX_IMAGE_SIZE:
+
                     raise serializers.ValidationError(
                         "Image size cannot exceed 10 MB."
                     )
 
             image_content = bytearray()
 
-            for chunk in response.iter_content(chunk_size=8192):
+            for chunk in response.iter_content(
+                chunk_size=8192
+            ):
 
                 if not chunk:
                     continue
@@ -142,19 +155,22 @@ def download_product_image(image_url):
                 image_content.extend(chunk)
 
                 if len(image_content) > MAX_IMAGE_SIZE:
+
                     raise serializers.ValidationError(
                         "Image size cannot exceed 10 MB."
                     )
 
             if not image_content:
+
                 raise serializers.ValidationError(
                     "Downloaded image is empty."
                 )
 
         finally:
+
             response.close()
 
-        # Verify that the downloaded content is a real image.
+        # Verify downloaded content.
         try:
 
             image = PILImage.open(
@@ -166,11 +182,13 @@ def download_product_image(image_url):
             image.verify()
 
         except Exception:
+
             raise serializers.ValidationError(
                 "The provided URL does not contain a valid image."
             )
 
         if image_format not in ALLOWED_IMAGE_FORMATS:
+
             raise serializers.ValidationError(
                 "Only JPEG, PNG, WEBP and GIF images are allowed."
             )
@@ -185,14 +203,17 @@ def download_product_image(image_url):
         )
 
     except serializers.ValidationError:
+
         raise
 
     except requests.RequestException:
+
         raise serializers.ValidationError(
             f"Unable to download image from URL: {image_url}"
         )
 
     except Exception:
+
         raise serializers.ValidationError(
             f"Unable to process image URL: {image_url}"
         )
@@ -207,8 +228,13 @@ class ProductImageSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
 
     class Meta:
+
         model = ProductImage
-        fields = ["id", "image"]
+
+        fields = [
+            "id",
+            "image"
+        ]
 
     def get_image(self, obj):
 
@@ -220,7 +246,10 @@ class ProductImageSerializer(serializers.ModelSerializer):
         image_url = obj.image.url
 
         if request:
-            return request.build_absolute_uri(image_url)
+
+            return request.build_absolute_uri(
+                image_url
+            )
 
         return image_url
 
@@ -251,7 +280,7 @@ class ProductSerializer(serializers.ModelSerializer):
         allow_empty=True
     )
 
-    # Accept comma-separated string or a list of URLs.
+    # Accept comma-separated string or list of URLs.
     image_urls = serializers.JSONField(
         write_only=True,
         required=False
@@ -272,6 +301,13 @@ class ProductSerializer(serializers.ModelSerializer):
             "in_stock",
             "created_at",
             "updated_at",
+
+            # ==================================
+            # TODAY'S TOP DEAL - 24 HOURS
+            # ==================================
+
+            "today_top_deal_start",
+            "today_top_deal_end",
         ]
 
     # ======================================
@@ -285,7 +321,10 @@ class ProductSerializer(serializers.ModelSerializer):
 
         if isinstance(raw_urls, str):
 
-            raw_urls = raw_urls.replace("\n", ",").split(",")
+            raw_urls = raw_urls.replace(
+                "\n",
+                ","
+            ).split(",")
 
         if not isinstance(raw_urls, list):
 
@@ -298,6 +337,7 @@ class ProductSerializer(serializers.ModelSerializer):
         for url in raw_urls:
 
             if not isinstance(url, str):
+
                 raise serializers.ValidationError(
                     "Each image URL must be a string."
                 )
@@ -308,6 +348,7 @@ class ProductSerializer(serializers.ModelSerializer):
                 continue
 
             if len(url) > 2048:
+
                 raise serializers.ValidationError(
                     "Image URL is too long."
                 )
@@ -341,16 +382,23 @@ class ProductSerializer(serializers.ModelSerializer):
         if mrp is not None and selling_price is not None:
 
             if mrp <= 0:
+
                 raise serializers.ValidationError({
-                    "mrp": "Actual price must be greater than zero."
+                    "mrp": (
+                        "Actual price must be greater than zero."
+                    )
                 })
 
             if selling_price < 0:
+
                 raise serializers.ValidationError({
-                    "selling_price": "Selling price cannot be negative."
+                    "selling_price": (
+                        "Selling price cannot be negative."
+                    )
                 })
 
             if selling_price > mrp:
+
                 raise serializers.ValidationError({
                     "selling_price": (
                         "Selling price cannot be greater than actual price."
@@ -363,22 +411,38 @@ class ProductSerializer(serializers.ModelSerializer):
 
         affiliate_enabled = attrs.get(
             "affiliate_enabled",
-            getattr(self.instance, "affiliate_enabled", False)
+            getattr(
+                self.instance,
+                "affiliate_enabled",
+                False
+            )
         )
 
         affiliate_platform = attrs.get(
             "affiliate_platform",
-            getattr(self.instance, "affiliate_platform", "")
+            getattr(
+                self.instance,
+                "affiliate_platform",
+                ""
+            )
         )
 
         commission_type = attrs.get(
             "commission_type",
-            getattr(self.instance, "commission_type", "Percentage")
+            getattr(
+                self.instance,
+                "commission_type",
+                "Percentage"
+            )
         )
 
         commission_value = attrs.get(
             "commission_value",
-            getattr(self.instance, "commission_value", Decimal("0"))
+            getattr(
+                self.instance,
+                "commission_value",
+                Decimal("0")
+            )
         )
 
         errors = {}
@@ -415,15 +479,23 @@ class ProductSerializer(serializers.ModelSerializer):
                 )
 
         if errors:
-            raise serializers.ValidationError(errors)
+
+            raise serializers.ValidationError(
+                errors
+            )
 
         # ----------------------------------
         # IMAGE VALIDATION
         # ----------------------------------
 
-        image_files = attrs.get("image_files", [])
+        image_files = attrs.get(
+            "image_files",
+            []
+        )
 
-        image_urls_provided = "image_urls" in attrs
+        image_urls_provided = (
+            "image_urls" in attrs
+        )
 
         if image_urls_provided:
 
@@ -437,7 +509,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
             image_urls = []
 
-        # Existing ProductImage records only.
+        # Existing ProductImage records.
         existing_image_count = 0
 
         if self.instance:
@@ -507,7 +579,10 @@ class ProductSerializer(serializers.ModelSerializer):
         )
 
         # Never save image URLs in Product.images.
-        validated_data.pop("images", None)
+        validated_data.pop(
+            "images",
+            None
+        )
 
         validated_data.setdefault(
             "product_url",
@@ -551,13 +626,22 @@ class ProductSerializer(serializers.ModelSerializer):
             []
         )
 
-        # Never update the legacy images field.
-        validated_data.pop("images", None)
+        # Never update legacy images field.
+        validated_data.pop(
+            "images",
+            None
+        )
 
         for attr, value in validated_data.items():
 
-            setattr(instance, attr, value)
+            setattr(
+                instance,
+                attr,
+                value
+            )
 
+        # Model save automatically initializes
+        # the 24-hour timer when newly enabled.
         instance.save()
 
         # Add uploaded images.

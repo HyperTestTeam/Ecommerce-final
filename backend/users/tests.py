@@ -12,6 +12,91 @@ from products.models import Product
 from .models import Notification, Order, UserProfile
 
 
+class SignupRoleDuplicateTests(APITestCase):
+    def setUp(self):
+        self.signup_url = reverse("signup")
+        self.base_data = {
+            "name": "Test Customer",
+            "email": "same@example.test",
+            "phone": "9876543210",
+            "password": "ValidPassword!234",
+        }
+
+    def test_same_email_can_register_once_per_role(self):
+        customer_res = self.client.post(
+            self.signup_url,
+            {**self.base_data, "role": "customer"},
+            format="json",
+        )
+        self.assertEqual(customer_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            UserProfile.objects.get(user__email=self.base_data["email"]).role,
+            "customer",
+        )
+
+        duplicate_customer = self.client.post(
+            self.signup_url,
+            {
+                **self.base_data,
+                "phone": "9876543211",
+                "role": "customer",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            duplicate_customer.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertEqual(
+            duplicate_customer.data["error"],
+            "This email is already registered.",
+        )
+
+        affiliate_res = self.client.post(
+            self.signup_url,
+            {
+                **self.base_data,
+                "role": "affiliate",
+            },
+            format="json",
+        )
+        self.assertEqual(affiliate_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            UserProfile.objects.filter(
+                user__email=self.base_data["email"],
+                role="affiliate",
+            ).count(),
+            1,
+        )
+        duplicate_affiliate = self.client.post(
+            self.signup_url,
+            {
+                **self.base_data,
+                "role": "affiliate",
+            },
+            format="json",
+        )
+        self.assertEqual(
+            duplicate_affiliate.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertEqual(
+            duplicate_affiliate.data["error"],
+            "This email is already registered.",
+        )
+        self.assertEqual(
+            User.objects.filter(email=self.base_data["email"]).count(),
+            2,
+        )
+        self.assertEqual(
+            User.objects.filter(email=self.base_data["email"])
+            .values_list("username", flat=True)
+            .distinct()
+            .count(),
+            2,
+        )
+
+
 class SeparateAnnouncementTests(APITestCase):
     def setUp(self):
         self.admin_user = User.objects.create_user(

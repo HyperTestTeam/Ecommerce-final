@@ -1602,3 +1602,34 @@ html {
   }
 }
 
+/* ==========================================
+   TODAY'S TOP DEAL COUNTDOWN
+========================================== */
+
+.top-deal-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 9px 12px;
+  background: #fff3e8;
+  border: 1px solid #f2d5bd;
+  border-radius: 6px;
+}
+
+.top-deal-countdown span {
+  color: #75421f;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.top-deal-countdown strong {
+  color: #d35400;
+  font-size: 14px;
+  
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+

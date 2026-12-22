@@ -68,12 +68,14 @@ def get_user_role(user):
     try:
         profile = user.profile
     except UserProfile.DoesNotExist:
-        return "customer"
+        return "affiliate"
 
-    if profile.role not in SUPPORTED_ROLES:
-        return "customer"
+    role = str(profile.role or "").strip().lower()
 
-    return profile.role
+    if role not in SUPPORTED_ROLES:
+        return "unknown"
+
+    return role
 
 
 def valid_image(image, max_size):
@@ -216,21 +218,23 @@ def signup(request):
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Duplicate email validation
-    if User.objects.filter(email__iexact=email).exists():
-        return Response(
-            {"error": "This email is already registered."},
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-    if User.objects.filter(username__iexact=email).exists():
+    # Prevent duplicate accounts only when the email and effective role match.
+    existing_accounts = User.objects.filter(
+        email__iexact=email
+    ).select_related("profile")
+    if any(
+        not existing_user.is_staff
+        and not existing_user.is_superuser
+        and get_user_role(existing_user) == role
+        for existing_user in existing_accounts
+    ):
         return Response(
             {"error": "This email is already registered."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
     # Duplicate phone validation
-    if UserProfile.objects.filter(phone=phone).exists():
+    if UserProfile.objects.filter(phone=phone, role=role).exists():
         return Response(
             {"error": "This phone number is already registered."},
             status=status.HTTP_400_BAD_REQUEST
@@ -261,11 +265,21 @@ def signup(request):
     first_name = name_parts[0]
     last_name = " ".join(name_parts[1:])
 
+    username = email[:150]
+    if User.objects.filter(username__iexact=username).exists():
+        suffix = f"_{role}"
+        username = f"{email[:150 - len(suffix)]}{suffix}"
+        suffix_number = 2
+        while User.objects.filter(username__iexact=username).exists():
+            numbered_suffix = f"_{role}_{suffix_number}"
+            username = f"{email[:150 - len(numbered_suffix)]}{numbered_suffix}"
+            suffix_number += 1
+
     try:
         with transaction.atomic():
 
             user = User.objects.create_user(
-                username=email,
+                username=username,
                 email=email,
                 password=password,
                 first_name=first_name,
@@ -345,10 +359,12 @@ def signup(request):
 def login(request):
     try:
         identifier = str(
-            request.data.get("email") or request.data.get("username") or ""
+            request.data.get("email")
+            or request.data.get("username")
+            or ""
         ).strip()
-        email = identifier.lower()
 
+        email = identifier.lower()
         password = request.data.get("password", "")
 
         if not email or not password:
@@ -359,8 +375,13 @@ def login(request):
 
         candidates = list(
             User.objects.filter(
-                Q(email__iexact=email) | Q(username__iexact=identifier)
-            ).order_by("-is_staff", "-is_superuser", "id")
+                Q(email__iexact=email)
+                | Q(username__iexact=identifier)
+            ).select_related("profile").order_by(
+                "-is_staff",
+                "-is_superuser",
+                "id"
+            )
         )
 
         if not candidates:
@@ -371,40 +392,80 @@ def login(request):
 
         user = None
         inactive_matched = False
+        restricted_role_matched = False
 
-        # Try all accounts sharing an email or username so staff/non-first accounts can still sign in.
+        # Allow only customer and admin accounts
+        allowed_roles = ["customer", "admin"]
+
         for candidate in candidates:
+
+            # Validate password
             if not candidate.check_password(password):
                 continue
+
+            # Validate account role
+            candidate_role = get_user_role(candidate)
+
+            if candidate_role not in allowed_roles:
+                restricted_role_matched = True
+                continue
+
+            # Validate account status
             if not candidate.is_active:
                 inactive_matched = True
                 continue
+
             auth_user = authenticate(
                 request,
                 username=candidate.username,
                 password=password
             )
+
             if auth_user is not None:
                 user = auth_user
                 break
 
-        if user is None and inactive_matched:
-            return Response(
-                {"error": "Your account is inactive."},
-                status=status.HTTP_403_FORBIDDEN
-            )
-
         if user is None:
+
+            if inactive_matched:
+                return Response(
+                    {"error": "Your account is inactive."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            if restricted_role_matched:
+                return Response(
+                    {
+                        "error": (
+                            "This account is not authorized "
+                            "to login to Zaylo Ecommerce. "
+                            "Please use the ZayloPe portal "
+                            "if you are an affiliate."
+                        )
+                    },
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
             return Response(
                 {"error": "Invalid email or password."},
                 status=status.HTTP_401_UNAUTHORIZED
             )
 
+        # Final role validation before generating tokens
         role = get_user_role(user)
 
-        preference, created = LanguagePreference.objects.get_or_create(
-            user=user,
-            defaults={"language": "en"}
+        if role not in allowed_roles:
+            return Response(
+                {"error": "Access denied."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        # Get language preference
+        preference, created = (
+            LanguagePreference.objects.get_or_create(
+                user=user,
+                defaults={"language": "en"}
+            )
         )
 
         saved_language = preference.language
@@ -414,6 +475,7 @@ def login(request):
             preference.language = saved_language
             preference.save()
 
+        # Generate tokens only for authorized users
         refresh = RefreshToken.for_user(user)
 
         return Response(
@@ -424,7 +486,10 @@ def login(request):
                 "language": saved_language,
                 "user": {
                     "id": user.id,
-                    "name": user.get_full_name() or user.username,
+                    "name": (
+                        user.get_full_name()
+                        or user.username
+                    ),
                     "email": user.email,
                     "role": role
                 }
@@ -436,10 +501,11 @@ def login(request):
         logger.exception("ZAYLO LOGIN FAILED")
 
         return Response(
-            {"error": "Login failed due to a server error."},
+            {
+                "error": "Login failed due to a server error."
+            },
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
-
 
 # =========================================
 # ADMIN - REGISTERED USERS
@@ -1552,8 +1618,10 @@ def user_profile(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    profile_role = profile.role if profile else get_user_role(user)
     if phone and UserProfile.objects.filter(
-        phone=phone
+        phone=phone,
+        role=profile_role,
     ).exclude(user=user).exists():
         return Response(
             {"error": "This phone number is already registered to another account."},
@@ -2274,7 +2342,7 @@ def _credit_affiliate_commission_in_zaylope(order):
         )
         resp_data = response.json() if response.content else {}
     except Exception as exc:
-        logger.warning(
+        logger.warning(     
             "Unable to credit ZayloPe commission for order %s: %s",
             order.order_number,
             exc,

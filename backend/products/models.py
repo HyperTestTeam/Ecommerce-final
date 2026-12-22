@@ -1,7 +1,9 @@
 
 from decimal import Decimal
+from datetime import timedelta
 
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
@@ -187,12 +189,24 @@ class Product(models.Model):
     share_count = models.PositiveIntegerField(default=0)
 
     # =====================================
-    # TODAY'S TOP DEALS
+    # TODAY'S TOP DEALS - 24 HOURS
     # =====================================
 
     is_today_top_deal = models.BooleanField(
         default=False,
         verbose_name="Show in Today's Top Deals"
+    )
+
+    today_top_deal_start = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Top Deal Start Time"
+    )
+
+    today_top_deal_end = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Top Deal Expiry Time"
     )
 
     # =====================================
@@ -261,6 +275,7 @@ class Product(models.Model):
 
         self.full_clean()
 
+        # Generate unique slug
         if not self.slug:
 
             base_slug = slugify(self.product_name) or "product"
@@ -276,6 +291,7 @@ class Product(models.Model):
 
             self.slug = unique_slug
 
+        # Calculate discount
         if self.mrp and self.mrp > 0:
 
             discount = (
@@ -287,9 +303,85 @@ class Product(models.Model):
                 min(Decimal("100"), discount)
             )
 
+        # Update stock status
         self.in_stock = self.stock_quantity > 0
 
+        # =====================================
+        # TODAY'S TOP DEAL - 24 HOUR TIMER
+        # =====================================
+
+        if self.is_today_top_deal:
+
+            previous_enabled = False
+
+            if self.pk:
+
+                previous_enabled = (
+                    Product.objects.filter(pk=self.pk)
+                    .values_list(
+                        "is_today_top_deal",
+                        flat=True
+                    )
+                    .first()
+                ) or False
+
+            # Start timer when newly enabled
+            # Also initialize missing timer values
+            if (
+                not previous_enabled
+                or not self.today_top_deal_start
+                or not self.today_top_deal_end
+            ):
+
+                now = timezone.now()
+
+                self.today_top_deal_start = now
+
+                self.today_top_deal_end = (
+                    now + timedelta(hours=24)
+                )
+
+        else:
+
+            # Clear timer when disabled
+            self.today_top_deal_start = None
+            self.today_top_deal_end = None
+
+        # Preserve fields during partial updates
+        update_fields = kwargs.get("update_fields")
+
+        if update_fields is not None:
+
+            update_fields = set(update_fields)
+
+            update_fields.update({
+                "slug",
+                "discount_percentage",
+                "in_stock",
+                "today_top_deal_start",
+                "today_top_deal_end",
+            })
+
+            kwargs["update_fields"] = update_fields
+
         super().save(*args, **kwargs)
+
+    # =====================================
+    # TODAY'S TOP DEAL STATUS
+    # =====================================
+
+    @property
+    def is_today_top_deal_active(self):
+
+        now = timezone.now()
+
+        return (
+            self.is_today_top_deal
+            and self.today_top_deal_start is not None
+            and self.today_top_deal_end is not None
+            and self.today_top_deal_start <= now
+            and self.today_top_deal_end > now
+        )
 
     def __str__(self):
         return self.product_name
@@ -385,7 +477,6 @@ class ProductImage(models.Model):
         upload_to="products/"
     )
 
-    # FIX: Matches the existing MySQL created_at column
     created_at = models.DateTimeField(
         auto_now_add=True
     )

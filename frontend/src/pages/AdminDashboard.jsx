@@ -1871,9 +1871,40 @@ function AdminDashboard({ user, onLogout }) {
                         </small>
                       )}
 
+                      {customer.gender && (
+                        <small>Gender: {customer.gender}</small>
+                      )}
+
+                      {customer.address && (
+                        <small>Address: {customer.address}</small>
+                      )}
+
+                      {customer.location &&
+                        customer.location !== customer.address && (
+                          <small>Location: {customer.location}</small>
+                        )}
+
                       <small>
                         Role: {getUserRole(customer) || "Customer"}
                       </small>
+
+                      {customer.profile && (
+                        <>
+                          <small>Profile ID: {customer.profile.id}</small>
+                          <small>
+                            Profile created:{" "}
+                            {new Date(
+                              customer.profile.created_at
+                            ).toLocaleString("en-IN")}
+                          </small>
+                          <small>
+                            Profile updated:{" "}
+                            {new Date(
+                              customer.profile.updated_at
+                            ).toLocaleString("en-IN")}
+                          </small>
+                        </>
+                      )}
                     </div>
 
                     <span className="status-pill">

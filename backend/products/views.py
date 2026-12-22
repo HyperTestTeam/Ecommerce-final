@@ -1,6 +1,7 @@
 
-from django.db import transaction
+from django.db import transaction, connection
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from rest_framework import generics, status
 from rest_framework.parsers import (
@@ -381,6 +382,80 @@ class ProductDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
             status=status.HTTP_200_OK,
         )
 
+    # --------------------------------------
+    # 7. SAFE PRODUCT DELETE
+    # --------------------------------------
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        """
+        If product has existing orders:
+            Deactivate product instead of deleting it.
+            Preserve order history, images and variants.
+
+        If product has no existing orders:
+            Delete its variants and permanently delete product.
+        """
+
+        # Lock product before performing delete/deactivation.
+        product = Product.objects.select_for_update().get(
+            pk=instance.pk
+        )
+
+        with connection.cursor() as cursor:
+
+            # ----------------------------------
+            # 1. CHECK EXISTING ORDER REFERENCES
+            # ----------------------------------
+
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM orders_orderitem
+                WHERE product_id = %s
+                """,
+                [product.pk],
+            )
+
+            order_count = cursor.fetchone()[0]
+
+            # ----------------------------------
+            # 2. PRODUCT HAS EXISTING ORDERS
+            # ----------------------------------
+
+            if order_count > 0:
+
+                # Do not delete order-related product data.
+                # Preserve ProductImage and ProductVariant records.
+
+                product.status = False
+
+                product.save(
+                    update_fields=["status"]
+                )
+
+                return
+
+            # ----------------------------------
+            # 3. NO ORDERS - DELETE VARIANTS
+            # ----------------------------------
+
+            cursor.execute(
+                """
+                DELETE FROM products_productvariant
+                WHERE product_id = %s
+                """,
+                [product.pk],
+            )
+
+        # ----------------------------------
+        # 4. PERMANENTLY DELETE PRODUCT
+        # ----------------------------------
+
+        # ProductImage records are handled by Django's
+        # existing relationship deletion behavior.
+        product.delete()
+
 
 # ==========================================
 # TRENDING NOW
@@ -438,7 +513,7 @@ class MostSharedDealsAPIView(generics.ListAPIView):
 
 
 # ==========================================
-# TODAY'S TOP DEALS
+# TODAY'S TOP DEALS - 24 HOURS
 # ==========================================
 
 class TodayTopDealsAPIView(generics.ListAPIView):
@@ -447,12 +522,18 @@ class TodayTopDealsAPIView(generics.ListAPIView):
 
     permission_classes = [AllowAny]
 
-    queryset = Product.objects.filter(
-        status=True,
-        is_today_top_deal=True,
-    ).prefetch_related(
-        "product_images"
-    ).order_by("-created_at")
+    def get_queryset(self):
+
+        now = timezone.now()
+
+        return Product.objects.filter(
+            status=True,
+            is_today_top_deal=True,
+            today_top_deal_start__lte=now,
+            today_top_deal_end__gt=now,
+        ).prefetch_related(
+            "product_images"
+        ).order_by("-created_at")
 
 
 # ==========================================

@@ -140,7 +140,9 @@ const getProductName = (product) => {
       value.trim().length > 0
   );
 
-  return actualName ? actualName.trim() : "Product Name Not Available";
+  return actualName
+    ? actualName.trim()
+    : "Product Name Not Available";
 };
 
 // ==========================================
@@ -232,6 +234,58 @@ const isDealActive = (product, now) => {
   }
 
   return endTime > now;
+};
+
+// ==========================================
+// TODAY'S TOP DEAL STATUS
+// ==========================================
+
+const isTopDealActive = (product, currentTime) => {
+  if (!product.today_top_deal_end) {
+    return false;
+  }
+
+  const endTime = new Date(
+    product.today_top_deal_end
+  ).getTime();
+
+  if (!Number.isFinite(endTime)) {
+    return false;
+  }
+
+  return (
+    Boolean(product.is_today_top_deal) &&
+    endTime > currentTime
+  );
+};
+
+// ==========================================
+// COUNTDOWN FORMATTER
+// ==========================================
+
+const formatRemainingTime = (endTime, currentTime) => {
+  const expiryTime = new Date(endTime).getTime();
+
+  if (!Number.isFinite(expiryTime)) {
+    return "--:--:--";
+  }
+
+  const remaining = Math.max(
+    0,
+    Math.floor((expiryTime - currentTime) / 1000)
+  );
+
+  const hours = Math.floor(remaining / 3600);
+
+  const minutes = Math.floor(
+    (remaining % 3600) / 60
+  );
+
+  const seconds = remaining % 60;
+
+  return `${String(hours).padStart(2, "0")}:${String(
+    minutes
+  ).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 };
 
 // ==========================================
@@ -426,15 +480,21 @@ function HomePage() {
           .filter(isPublished)
           .map(normalizeProduct);
 
-        const normalizedTopDeals = (
-          dealsWithImages.length > 0
-            ? dealsWithImages
-            : productsWithImages.filter(
-                (product) => product.is_today_top_deal
-              )
-        )
+        // Only use the Today Top Deals API response.
+        // Do not use all-products fallback here because
+        // expired deals must not reappear.
+        const normalizedTopDeals = dealsWithImages
           .filter(isPublished)
-          .map(normalizeProduct);
+          .map(normalizeProduct)
+          .filter((product) => {
+            return (
+              product.is_today_top_deal === true &&
+              product.today_top_deal_end &&
+              new Date(
+                product.today_top_deal_end
+              ).getTime() > Date.now()
+            );
+          });
 
         const normalizedFlashDeals = (
           flashWithImages.length > 0
@@ -501,7 +561,8 @@ function HomePage() {
   }, [slides.length]);
 
   // ==========================================
-  // FLASH DEAL TIMER
+  // COUNTDOWN CLOCK
+  // Shared by Top Deals and Flash Deals
   // ==========================================
 
   useEffect(() => {
@@ -511,6 +572,20 @@ function HomePage() {
 
     return () => clearInterval(timer);
   }, []);
+
+  // ==========================================
+  // ACTIVE TODAY'S TOP DEALS
+  // ==========================================
+
+  const activeTopDeals = useMemo(() => {
+    return topDeals.filter((product) =>
+      isTopDealActive(product, now)
+    );
+  }, [topDeals, now]);
+
+  // ==========================================
+  // ACTIVE FLASH DEALS
+  // ==========================================
 
   const activeFlashDeals = useMemo(() => {
     return flashDeals.filter((product) =>
@@ -607,7 +682,8 @@ function HomePage() {
 
   const renderProductCards = (
     items,
-    showDiscount = false
+    showDiscount = false,
+    showTopDealTimer = false
   ) => {
     if (loading) {
       return (
@@ -713,6 +789,22 @@ function HomePage() {
                 </del>
               )}
             </p>
+
+            {/* TODAY'S TOP DEAL COUNTDOWN */}
+
+            {showTopDealTimer &&
+              product.today_top_deal_end && (
+                <div className="top-deal-countdown">
+                  <span>Deal ends in</span>
+
+                  <strong>
+                    {formatRemainingTime(
+                      product.today_top_deal_end,
+                      now
+                    )}
+                  </strong>
+                </div>
+              )}
 
             <button
               className="add-cart-btn"
@@ -863,7 +955,8 @@ function HomePage() {
 
         <div className="product-grid">
           {renderProductCards(
-            getPreviewProducts(topDeals),
+            getPreviewProducts(activeTopDeals),
+            true,
             true
           )}
         </div>
