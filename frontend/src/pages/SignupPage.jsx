@@ -19,50 +19,10 @@ import {
 } from "lucide-react";
 
 import i18n from "../i18n";
-import { signupUser } from "../utils/api.js";
+import { API_BASE_URL } from "../utils/api.js";
 import "./SignupPage.css";
 
-// Extract readable errors from Django REST Framework responses.
-const getApiErrorMessage = (data) => {
-  if (!data || typeof data !== "object") {
-    return "Registration failed. Please try again.";
-  }
-
-  const preferredKeys = [
-    "error",
-    "detail",
-    "message",
-    "non_field_errors",
-    "email",
-    "phone",
-    "password",
-    "name",
-  ];
-
-  for (const key of preferredKeys) {
-    const value = data[key];
-
-    if (typeof value === "string" && value.trim()) {
-      return value;
-    }
-
-    if (Array.isArray(value) && value.length > 0) {
-      return value
-        .map((item) =>
-          typeof item === "string" ? item : JSON.stringify(item)
-        )
-        .join(" ");
-    }
-  }
-
-  const messages = Object.values(data)
-    .flatMap((value) => (Array.isArray(value) ? value : [value]))
-    .filter((value) => typeof value === "string");
-
-  return messages.length
-    ? messages.join(" ")
-    : "Registration failed. Please try again.";
-};
+const API_URL = `${API_BASE_URL}/users/register/`;
 
 export default function SignupPage({ onSignup, onBack, notice }) {
   const navigate = useNavigate();
@@ -89,6 +49,7 @@ export default function SignupPage({ onSignup, onBack, notice }) {
     if (!["en", "te", "hi"].includes(language)) return;
 
     await i18n.changeLanguage(language);
+
     localStorage.setItem("zaylo_language", language);
   };
 
@@ -115,43 +76,28 @@ export default function SignupPage({ onSignup, onBack, notice }) {
     const name = formData.name.trim();
     const email = formData.email.trim().toLowerCase();
     const phone = formData.phone.trim();
-    const password = formData.password;
-    const confirmPassword = formData.confirmPassword;
 
-    // FULL NAME VALIDATION
     if (!name) {
       setError(t("signupEnterFullName"));
       return;
     }
 
-    // EMAIL VALIDATION
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError(t("signupValidEmail"));
       return;
     }
 
-    // PHONE VALIDATION
     if (!/^[0-9]{10}$/.test(phone)) {
       setError(t("signupValidPhone"));
       return;
     }
 
-    // PASSWORD LENGTH
-    if (password.length < 8) {
+    if (formData.password.length < 8) {
       setError(t("signupPasswordLength"));
       return;
     }
 
-    // PREVENT ENTIRELY NUMERIC PASSWORD
-    if (/^[0-9]+$/.test(password)) {
-      setError(
-        "Password cannot contain only numbers. Please include letters and numbers."
-      );
-      return;
-    }
-
-    // CONFIRM PASSWORD
-    if (password !== confirmPassword) {
+    if (formData.password !== formData.confirmPassword) {
       setError(t("signupPasswordMismatch"));
       return;
     }
@@ -165,46 +111,57 @@ export default function SignupPage({ onSignup, onBack, notice }) {
         ? i18n.resolvedLanguage
         : "en";
 
-      // CALL SIGNUP API FROM api.js
-      const { response, data } = await signupUser({
-        name,
-        email,
-        phone,
-        gender: formData.gender,
-        password,
-        language: selectedLanguage,
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          phone,
+          gender: formData.gender,
+          password: formData.password,
+          language: selectedLanguage,
+        }),
       });
 
-      // HANDLE API ERRORS
-      if (!response.ok) {
-        console.error("Registration API error:", {
-          status: response.status,
-          response: data,
-        });
+      const responseText = await response.text();
+      let data = {};
 
-        if (response.status >= 500) {
-          throw new Error(
-            "Registration failed due to a backend server error. Check Django terminal for the actual error."
-          );
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        console.error("Backend returned non-JSON response:", responseText);
+        throw new Error(
+          `${t("loginInvalidServerResponse")} HTTP Status: ${response.status}.`
+        );
+      }
+
+      if (!response.ok) {
+        const errorMessage = data.error || data.detail || data.message;
+
+        if (Array.isArray(errorMessage)) {
+          throw new Error(errorMessage.join(" "));
         }
 
-        throw new Error(getApiErrorMessage(data));
+        if (typeof errorMessage === "string") {
+          throw new Error(errorMessage);
+        }
+
+        throw new Error(t("signupFailedDetails"));
       }
 
-      // SAVE LANGUAGE
+      // SAVE SELECTED LANGUAGE LOCALLY
       localStorage.setItem("zaylo_language", selectedLanguage);
-
-      // SUCCESS CALLBACK, IF PROVIDED
-      if (typeof onSignup === "function") {
-        onSignup(data);
-      }
 
       // NAVIGATE TO LOGIN
       navigate("/login", {
         replace: true,
         state: {
           notice: t("signupSuccessNotice"),
-          email,
+          email: email,
         },
       });
 
@@ -214,9 +171,7 @@ export default function SignupPage({ onSignup, onBack, notice }) {
       if (err instanceof TypeError) {
         setError(t("loginServerConnectionError"));
       } else {
-        setError(
-          err.message || t("signupFailed")
-        );
+        setError(err.message || t("signupFailed"));
       }
 
     } finally {
@@ -238,6 +193,7 @@ export default function SignupPage({ onSignup, onBack, notice }) {
 
         <div className="auth-top-actions">
 
+          {/* LANGUAGE SELECTOR */}
           <div className="navbar-language-wrap auth-language-wrap">
 
             <Globe
@@ -322,7 +278,6 @@ export default function SignupPage({ onSignup, onBack, notice }) {
               <br />
               <span>{t("YOUR WAY")}</span>
             </div>
-
           </div>
 
         </div>
@@ -348,10 +303,8 @@ export default function SignupPage({ onSignup, onBack, notice }) {
 
           </div>
 
-          <form
-            className="auth-form"
-            onSubmit={handleSubmit}
-          >
+
+          <form className="auth-form" onSubmit={handleSubmit}>
 
             {/* FULL NAME */}
             <label className="field-label">
@@ -468,13 +421,9 @@ export default function SignupPage({ onSignup, onBack, notice }) {
               <button
                 type="button"
                 className="reveal-btn"
-                onClick={() =>
-                  setShowPassword((prev) => !prev)
-                }
+                onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={
-                  showPassword
-                    ? t("hidePassword")
-                    : t("showPassword")
+                  showPassword ? t("hidePassword") : t("showPassword")
                 }
               >
                 {showPassword ? (
@@ -486,6 +435,7 @@ export default function SignupPage({ onSignup, onBack, notice }) {
 
             </div>
 
+            
             {/* CONFIRM PASSWORD */}
             <label className="field-label">
               {t("Confirm Password")}
@@ -507,13 +457,9 @@ export default function SignupPage({ onSignup, onBack, notice }) {
               <button
                 type="button"
                 className="reveal-btn"
-                onClick={() =>
-                  setShowConfirmPassword((prev) => !prev)
-                }
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
                 aria-label={
-                  showConfirmPassword
-                    ? t("hidePassword")
-                    : t("showPassword")
+                  showConfirmPassword ? t("hidePassword") : t("showPassword")
                 }
               >
                 {showConfirmPassword ? (
@@ -522,7 +468,6 @@ export default function SignupPage({ onSignup, onBack, notice }) {
                   <Eye size={17} />
                 )}
               </button>
-
             </div>
 
             {/* ERROR MESSAGE */}

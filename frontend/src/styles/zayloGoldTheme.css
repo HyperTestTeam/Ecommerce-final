@@ -233,10 +233,10 @@
 }
 
 .admin-top {
-  background: var(--zaylo-gold-gradient) !important;
-  color: var(--zaylo-espresso) !important;
+  background: #ffffff !important;
+  color: #142b4a !important;
   border-bottom: 1px solid #d8b45f !important;
-  box-shadow: 0 5px 20px rgba(120, 85, 25, 0.16) !important;
+  box-shadow: 0 3px 12px rgba(20, 43, 74, 0.06) !important;
 }
 
 .admin-brand,

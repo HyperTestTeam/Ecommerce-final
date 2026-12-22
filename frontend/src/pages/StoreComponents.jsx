@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 
 import {
@@ -147,11 +148,19 @@ const getUploadedImageRecords = (product) =>
     ? product.product_images
     : [];
 
-// All product images are returned through the product_images relationship.
-const getImages = (product) =>
-  getUploadedImageRecords(product)
+const getImages = (product) => {
+  const urlImages = Array.isArray(product?.images)
+    ? product.images
+    : typeof product?.images === "string"
+      ? product.images.split(",").map((item) => item.trim()).filter(Boolean)
+      : [];
+
+  const uploadedImages = getUploadedImageRecords(product)
     .map((item) => item?.image)
     .filter(Boolean);
+
+  return [...new Set([...uploadedImages, ...urlImages])];
+};
 
 // ==========================================
 // FLASH DEAL DATE & TIME HELPERS
@@ -438,11 +447,7 @@ function buildProductFormData(form, productId) {
     .map((url) => url.trim())
     .filter(Boolean);
 
-  // External image URLs are sent separately so the backend can download
-  // each image and create a ProductImage record.
-  if (imageUrls.length) {
-    data.append("image_urls", imageUrls.join(","));
-  }
+  data.append("images", imageUrls.join(","));
 
   form.newImages.forEach((item) => {
     data.append("uploaded_images", item.file);
@@ -694,14 +699,19 @@ function productToForm(product) {
     })
   );
 
+  const urlImages = Array.isArray(product.images)
+    ? product.images
+    : typeof product.images === "string"
+      ? product.images.split(",").map((item) => item.trim()).filter(Boolean)
+      : [];
+
   return {
     ...emptyProductForm(),
     type: getProductType(product),
     product_name: product.product_name || "",
     description: product.description || "",
-    // Existing uploaded and URL-based images are both ProductImage records.
     existingImages: uploadedImages,
-    imageUrls: "",
+    imageUrls: urlImages.join("\n"),
     mrp: String(getActualPrice(product) || ""),
     selling_price: String(getPrice(product) || ""),
     flash_deal_price: String(product.flash_deal_price ?? ""),
@@ -2065,13 +2075,15 @@ function EditProductModal({ product, onClose, onSave }) {
 // ALL PRODUCTS - ADMIN CRUD
 // ==========================================
 
-export const CustomerProducts = () => {
+export const CustomerProducts = ({ selectedCategory = "All" }) => {
   const { t } = useTranslation();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [sortOrder, setSortOrder] = useState("ascending");
-  const [categoryFilter, setCategoryFilter] = useState("All Categories");
+  const [categoryFilter, setCategoryFilter] = useState(
+    selectedCategory === "All" ? "All Categories" : selectedCategory
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [notice, setNotice] = useState("");
@@ -2101,11 +2113,29 @@ export const CustomerProducts = () => {
     loadProducts();
   }, []);
 
-  const filteredProducts = products.filter(
-    (product) =>
-      categoryFilter === "All Categories" ||
-      product.category === categoryFilter
-  );
+  useEffect(() => {
+    setCategoryFilter(
+      selectedCategory === "All" ? "All Categories" : selectedCategory
+    );
+    setCurrentPage(1);
+  }, [selectedCategory]);
+
+const dashboardMainCategories = [
+  "Fashion",
+  "Footwear",
+  "Accessories",
+  "Electronics",
+];
+
+const filteredProducts = products.filter((product) => {
+  if (categoryFilter === "All Categories") return true;
+
+  if (categoryFilter === "Other Products") {
+    return !dashboardMainCategories.includes(product.category);
+  }
+
+  return product.category === categoryFilter;
+});
 
   const sortedProducts = useMemo(
     () =>
@@ -2220,7 +2250,10 @@ export const CustomerProducts = () => {
                 {translateCategory(category, t)}
               </option>
             ))}
-          </select>
+
+            {/* ADD HERE */}
+            <option value="Other Products">Other Products</option>
+</select>
         </label>
 
         <label className="admin-price-sort">
@@ -2467,6 +2500,6 @@ export const EditableProfile = ({ user }) => {
   );
 };
 
-export const CustomerProductsAdmin = () => {
-  return <CustomerProducts />;
+export const CustomerProductsAdmin = ({ selectedCategory = "All" }) => {
+  return <CustomerProducts selectedCategory={selectedCategory} />;
 };

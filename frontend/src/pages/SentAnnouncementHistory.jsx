@@ -10,6 +10,7 @@ import {
   Users,
   Image as ImageIcon,
   Inbox,
+  ShoppingBag,
 } from "lucide-react";
 
 import { API_BASE_URL, getAuthToken } from "../utils/api.js";
@@ -87,6 +88,15 @@ function SentAnnouncementHistory({ user }) {
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 6;
+
+  const totalPages = Math.ceil(announcements.length / ITEMS_PER_PAGE);
+
+  const currentAnnouncements = announcements.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
 
   const getHeaders = () => {
     const token = getAuthToken();
@@ -143,7 +153,9 @@ function SentAnnouncementHistory({ user }) {
   }, [language, isAdmin]);
 
   const handleDelete = async (id) => {
-    if (!window.confirm(t.confirm)) return;
+    if (!window.confirm(t.confirm)) {
+      return;
+    }
 
     try {
       const response = await fetch(`${API}sent/${id}/delete/`, {
@@ -152,18 +164,24 @@ function SentAnnouncementHistory({ user }) {
       });
 
       if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          throw new Error("Your session has expired. Please log in again.");
-        }
-        throw new Error(t.failed);
+        throw new Error("Failed to delete announcement.");
       }
 
-      setAnnouncements((previous) =>
-        previous.filter((item) => item.id !== id)
+      const updatedAnnouncements = announcements.filter(
+        (item) => item.id !== id
       );
+
+      setAnnouncements(updatedAnnouncements);
+
+      const lastPage = Math.max(
+        1,
+        Math.ceil(updatedAnnouncements.length / ITEMS_PER_PAGE)
+      );
+
+      setCurrentPage((page) => Math.min(page, lastPage));
     } catch (err) {
-      console.error("Announcement delete error:", err);
-      setError(t.failed);
+      console.error("Failed to delete announcement:", err);
+      setError(err.message);
     }
   };
 
@@ -189,40 +207,47 @@ function SentAnnouncementHistory({ user }) {
             <h1>{t.title}</h1>
             <p>{t.description}</p>
           </div>
-
-          <div className="sent-history-header-actions">
-            <button
-              type="button"
-              className="sent-history-refresh"
-              onClick={fetchHistory}
-              disabled={loading}
-            >
-              <RefreshCw
-                size={16}
-                className={loading ? "refresh-spinning" : ""}
-              />
-              {t.refresh}
-            </button>
-          </div>
         </header>
 
-        <button
-          type="button"
-          className="sent-history-back-btn"
-          onClick={handleBack}
-        >
-          {t.back}
-        </button>
+        <div className="sent-history-summary-row">
+          {/* TOTAL ANNOUNCEMENTS */}
+          <section className="sent-history-summary">
+            <div className="sent-history-summary-icon">
+              <Megaphone size={23} />
+            </div>
 
-        <section className="sent-history-summary">
-          <div className="sent-history-summary-icon">
-            <Megaphone size={23} />
-          </div>
-          <div>
-            <span>{t.total}</span>
-            <strong>{announcements.length}</strong>
-          </div>
-        </section>
+            <div>
+              <span>{t.total}</span>
+              <strong>{announcements.length}</strong>
+            </div>
+          </section>
+
+          {/* REFRESH BUTTON */}
+          <button
+            type="button"
+            className="sent-history-refresh"
+            onClick={fetchHistory}
+            disabled={loading}
+            title="Refresh"
+            aria-label="Refresh"
+          >
+            <RefreshCw
+              size={15}
+              className={loading ? "refresh-spinning" : ""}
+            />
+          </button>
+
+          {/* ANIMATED BAG - BACK TO NOTIFICATIONS */}
+          <button
+            type="button"
+            className="sent-history-bag-btn"
+            onClick={handleBack}
+            title="Back to Notifications"
+            aria-label="Back to Notifications"
+          >
+            <ShoppingBag size={21} />
+          </button>
+        </div>
 
         {error && <div className="sent-history-error">{error}</div>}
 
@@ -240,8 +265,9 @@ function SentAnnouncementHistory({ user }) {
             <p>{t.emptyMessage}</p>
           </div>
         ) : (
+          <>
           <section className="sent-history-list">
-            {announcements.map((item) => (
+            {currentAnnouncements.map((item) => (
               <article className="sent-history-card" key={item.id}>
                 <div className="sent-history-card-heading">
                   <div className="sent-history-card-icon">
@@ -305,6 +331,30 @@ function SentAnnouncementHistory({ user }) {
               </article>
             ))}
           </section>
+          {totalPages > 1 && (
+            <div className="sent-history-pagination">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => page - 1)}
+                disabled={currentPage === 1}
+              >
+                Previous
+              </button>
+
+              <span>
+                Page {currentPage} of {totalPages}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => page + 1)}
+                disabled={currentPage === totalPages}
+              >
+                Next
+              </button>
+            </div>
+          )}
+          </>
         )}
       </div>
     </main>

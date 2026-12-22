@@ -2,31 +2,18 @@
 import { useState } from 'react';
 import './Auth.css';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from './utils/api.js';
 
 function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
   const [resetMode, setResetMode] = useState(false);
-  const [resetStep, setResetStep] = useState('email');
-
-  const [resetEmail, setResetEmail] = useState('');
-  const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [resetMessage, setResetMessage] = useState('');
-  const [messageType, setMessageType] = useState('');
-
   const navigate = useNavigate();
 
   const passwordPattern =
     /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,128}$/;
-
-  // ==========================================
-  // LOGIN
-  // Existing functionality preserved
-  // ==========================================
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -36,163 +23,26 @@ function Login() {
     }
   };
 
-  const showMessage = (message, type = 'error') => {
-    setResetMessage(message);
-    setMessageType(type);
-  };
-
-  // ==========================================
-  // FORGOT PASSWORD - SEND OTP
-  // ==========================================
-
-  const handleForgotPassword = async (e) => {
-    e.preventDefault();
-
-    const email = e.target.email.value.trim();
-
-    if (!email) {
-      showMessage('Please enter your registered email address.');
-      return;
-    }
-
-    setLoading(true);
-    setResetMessage('');
-
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/users/forgot-password/`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ email }),
-        }
-      );
-
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-          result.error ||
-          result.detail ||
-          'Unable to send OTP. Please try again.'
-        );
-      }
-
-      setResetEmail(email);
-      setResetStep('reset');
-
-      showMessage(
-        result.message || 'OTP sent successfully to your email.',
-        'success'
-      );
-
-    } catch (error) {
-      showMessage(
-        error.message || 'Something went wrong. Please try again.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ==========================================
-  // VERIFY OTP AND RESET PASSWORD
-  // ==========================================
-
-  const handleReset = async (e) => {
+  const handleReset = (e) => {
     e.preventDefault();
 
     const data = new FormData(e.target);
-
-    const otp = data.get('otp')?.toString().trim();
     const password = data.get('newPassword');
     const confirm = data.get('confirmNewPassword');
 
-    if (!/^\d{6}$/.test(otp)) {
-      showMessage('Please enter a valid 6-digit OTP.');
-      return;
-    }
-
     if (!passwordPattern.test(password)) {
-      showMessage(
+      setResetMessage(
         'Use at least 8 characters with uppercase, lowercase, a number and a special character.'
       );
       return;
     }
 
     if (password !== confirm) {
-      showMessage('New password and confirmation do not match.');
+      setResetMessage('New password and confirmation do not match.');
       return;
     }
 
-    setLoading(true);
-    setResetMessage('');
-
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/users/reset-password/`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: resetEmail,
-            otp: otp,
-            new_password: password,
-          }),
-        }
-      );
-
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-          result.error ||
-          result.detail ||
-          'Password reset failed. Please try again.'
-        );
-      }
-
-      setResetMessage(
-        result.message || 'Password reset successfully.'
-      );
-
-      setMessageType('success');
-      setSuccess(true);
-
-      setTimeout(() => {
-        setSuccess(false);
-        setResetMode(false);
-        setResetStep('email');
-        setResetEmail('');
-        setResetMessage('');
-        setMessageType('');
-      }, 2000);
-
-    } catch (error) {
-      showMessage(
-        error.message || 'Unable to reset password. Please try again.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // ==========================================
-  // BACK TO LOGIN
-  // ==========================================
-
-  const handleBackToLogin = () => {
-    setResetMode(false);
-    setResetStep('email');
-    setResetEmail('');
-    setResetMessage('');
-    setMessageType('');
+    setResetMessage('Password reset service is not connected yet.');
   };
 
   return (
@@ -245,7 +95,6 @@ function Login() {
             <div id="loginPanel">
 
               <h2>Welcome Back!</h2>
-
               <p className="card-subtitle">
                 Sign in to continue your journey
               </p>
@@ -254,7 +103,6 @@ function Login() {
 
                 <label className="field">
                   <span>✉</span>
-
                   <input
                     type="text"
                     name="identity"
@@ -293,9 +141,6 @@ function Login() {
                     onClick={(e) => {
                       e.preventDefault();
                       setResetMode(true);
-                      setResetStep('email');
-                      setResetMessage('');
-                      setMessageType('');
                     }}
                   >
                     Forgot Password?
@@ -309,7 +154,7 @@ function Login() {
               </form>
 
               <p className="switch-link">
-                New to ZAYLO? <a href="/signup">Create an account</a>
+                New to ZAYLO? <a href="/signup">Create an account </a>
               </p>
 
               <p className="fine-print">
@@ -322,172 +167,73 @@ function Login() {
 
             <div id="resetPanel">
 
-              {resetStep === 'email' ? (
+              <h2>Reset Password</h2>
 
-                <>
-                  <h2>Forgot Password?</h2>
+              <p className="card-subtitle">
+                Create a new password for your account
+              </p>
 
-                  <p className="card-subtitle">
-                    Enter your registered email address. We'll send you an OTP.
-                  </p>
+              <form onSubmit={handleReset}>
 
-                  <form onSubmit={handleForgotPassword}>
+                <div className="field">
+                  <span>♙</span>
 
-                    <label className="field">
-                      <span>✉</span>
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    name="newPassword"
+                    placeholder="New Password"
+                    minLength="8"
+                    maxLength="128"
+                    required
+                  />
 
-                      <input
-                        type="email"
-                        name="email"
-                        placeholder="Registered Email Address"
-                        autoComplete="email"
-                        required
-                      />
-                    </label>
+                  <button
+                    className="password-toggle"
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                  >
+                    {showNewPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
 
-                    <button
-                      className="submit-btn"
-                      type="submit"
-                      disabled={loading}
-                    >
-                      {loading ? 'Sending OTP...' : 'Send OTP'}
-                      {!loading && <span>→</span>}
-                    </button>
+                <div className="field">
+                  <span>♙</span>
 
-                    {resetMessage && (
-                      <p
-                        className="form-message"
-                        aria-live="polite"
-                        style={{
-                          color: messageType === 'success' ? 'green' : 'red',
-                        }}
-                      >
-                        {resetMessage}
-                      </p>
-                    )}
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    name="confirmNewPassword"
+                    placeholder="Confirm New Password"
+                    minLength="8"
+                    maxLength="128"
+                    required
+                  />
 
-                  </form>
-                </>
+                  <button
+                    className="password-toggle"
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  >
+                    {showConfirmPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
 
-              ) : (
+                <button className="submit-btn" type="submit">
+                  Reset Password <span>→</span>
+                </button>
 
-                <>
-                  <h2>Reset Password</h2>
+                <p className="form-message" aria-live="polite">
+                  {resetMessage}
+                </p>
 
-                  <p className="card-subtitle">
-                    Enter the OTP sent to {resetEmail} and create a new password.
-                  </p>
-
-                  <form onSubmit={handleReset}>
-
-                    <label className="field">
-                      <span>✉</span>
-
-                      <input
-                        type="text"
-                        name="otp"
-                        placeholder="Enter 6-digit OTP"
-                        inputMode="numeric"
-                        pattern="[0-9]{6}"
-                        maxLength="6"
-                        autoComplete="one-time-code"
-                        required
-                      />
-                    </label>
-
-                    <div className="field">
-                      <span>♙</span>
-
-                      <input
-                        type={showNewPassword ? 'text' : 'password'}
-                        name="newPassword"
-                        placeholder="New Password"
-                        minLength="8"
-                        maxLength="128"
-                        autoComplete="new-password"
-                        required
-                      />
-
-                      <button
-                        className="password-toggle"
-                        type="button"
-                        onClick={() => setShowNewPassword(!showNewPassword)}
-                      >
-                        {showNewPassword ? 'Hide' : 'Show'}
-                      </button>
-                    </div>
-
-                    <div className="field">
-                      <span>♙</span>
-
-                      <input
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        name="confirmNewPassword"
-                        placeholder="Confirm New Password"
-                        minLength="8"
-                        maxLength="128"
-                        autoComplete="new-password"
-                        required
-                      />
-
-                      <button
-                        className="password-toggle"
-                        type="button"
-                        onClick={() =>
-                          setShowConfirmPassword(!showConfirmPassword)
-                        }
-                      >
-                        {showConfirmPassword ? 'Hide' : 'Show'}
-                      </button>
-                    </div>
-
-                    <button
-                      className="submit-btn"
-                      type="submit"
-                      disabled={loading}
-                    >
-                      {loading ? 'Resetting Password...' : 'Reset Password'}
-                      {!loading && <span>→</span>}
-                    </button>
-
-                    {resetMessage && (
-                      <p
-                        className="form-message"
-                        aria-live="polite"
-                        style={{
-                          color: messageType === 'success' ? 'green' : 'red',
-                        }}
-                      >
-                        {resetMessage}
-                      </p>
-                    )}
-
-                  </form>
-
-                  <p className="switch-link">
-                    <a
-                      href="#"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setResetStep('email');
-                        setResetMessage('');
-                        setMessageType('');
-                      }}
-                    >
-                      ← Change Email Address
-                    </a>
-                  </p>
-
-                </>
-
-              )}
+              </form>
 
               <p className="switch-link">
                 <a
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
-                    handleBackToLogin();
+                    setResetMode(false);
+                    setResetMessage('');
                   }}
                 >
                   ← Back to Login
@@ -506,20 +252,12 @@ function Login() {
           <div className="success-card">
             <div className="success-icon">✓</div>
 
-            <h2>Password Reset Successful!</h2>
+            <h2>Login Successful!</h2>
 
-            <p>Your password has been updated. Please login again.</p>
+            <p>You can see the website.</p>
 
-            <a
-              className="success-action"
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                setSuccess(false);
-                handleBackToLogin();
-              }}
-            >
-              Go to Login <span>→</span>
+            <a className="success-action" href="/">
+              Visit Website <span>→</span>
             </a>
           </div>
         </div>

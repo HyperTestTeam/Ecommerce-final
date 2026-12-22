@@ -228,10 +228,9 @@ function OrdersPage() {
                         </p>
                       ))}
                       {order.coupon_code && (
-                        <p style={{ color: "#047857", fontWeight: 700 }}>
+                        <p className="order-coupon-details">
                           Coupon: {order.coupon_code} (−₹
-                          {Number(order.discount_amount || 0).toLocaleString("en-IN")}
-                          )
+                          {Number(order.discount_amount || 0).toLocaleString("en-IN")})
                         </p>
                       )}
                       <p style={{ marginTop: "4px", color: "#52647a" }}>
