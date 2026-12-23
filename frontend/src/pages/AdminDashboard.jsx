@@ -2096,10 +2096,7 @@ const categoryChartBackground = totalCategoryProducts
           {active === "Registered Users" && (
             <section className="admin-panel full-panel total-users-page">
               <div className="panel-heading">
-                <div>
-                 
-                </div>
-
+                <h2>Registered Users</h2>
                 <span className="total-users-count">
                   Registered Users: {usersList.length}
                 </span>
@@ -2112,68 +2109,32 @@ const categoryChartBackground = totalCategoryProducts
               ) : usersList.length === 0 ? (
                 <p className="panel-muted">No registered users found.</p>
               ) : (
-                usersList.map((customer) => (
-                  <div className="request-item" key={customer.id}>
-                    <span className="request-icon">
-                      <UserRound size={17} />
-                    </span>
+                <>
+                  <div className="total-users-grid">
+                    {usersList
+                      .slice(
+                        (usersPage - 1) * USERS_PER_PAGE,
+                        usersPage * USERS_PER_PAGE
+                      )
+                      .map((customer) => {
+                        const phone =
+                          customer.phone ||
+                          customer.phone_number ||
+                          customer.mobile ||
+                          customer.mobile_number ||
+                          "";
 
-                    <div>
-                      <b>{getCustomerName(customer)}</b>
-                      <small>{customer.email || "No email available"}</small>
-
-                      {(customer.phone ||
-                        customer.phone_number ||
-                        customer.mobile ||
-                        customer.mobile_number) && (
-                        <small>
-                          Phone:{" "}
-                          {customer.phone ||
-                            customer.phone_number ||
-                            customer.mobile ||
-                            customer.mobile_number}
-                        </small>
-                      )}
-
-                      {customer.gender && (
-                        <small>Gender: {customer.gender}</small>
-                      )}
-
-                      {customer.address && (
-                        <small>Address: {customer.address}</small>
-                      )}
-
-                      {customer.location &&
-                        customer.location !== customer.address && (
-                          <small>Location: {customer.location}</small>
-                        )}
-
-                      <small>
-                        Role: {getUserRole(customer) || "Customer"}
-                      </small>
-
-                      {customer.profile && (
-                        <>
-                          <small>Profile ID: {customer.profile.id}</small>
-                          <small>
-                            Profile created:{" "}
-                            {new Date(
-                              customer.profile.created_at
-                            ).toLocaleString("en-IN")}
-                          </small>
-                          <small>
-                            Profile updated:{" "}
-                            {new Date(
-                              customer.profile.updated_at
-                            ).toLocaleString("en-IN")}
-                          </small>
-                        </>
-                      )}
-                    </div>
-
-                              <span className={`total-user-status ${
-                                customer.is_active ? "active" : "inactive"
-                              }`}>
+                        return (
+                          <article className="total-user-card" key={customer.id}>
+                            <div className="total-user-card-header">
+                              <span className="total-user-avatar">
+                                <UserRound size={20} />
+                              </span>
+                              <span
+                                className={`total-user-status ${
+                                  customer.is_active ? "active" : "inactive"
+                                }`}
+                              >
                                 {customer.is_active ? "Active" : "Inactive"}
                               </span>
                             </div>
@@ -2188,16 +2149,53 @@ const categoryChartBackground = totalCategoryProducts
                                 <span>USER ID</span>
                                 <strong>#{customer.id}</strong>
                               </div>
-
                               <div>
                                 <span>PHONE NUMBER</span>
                                 <strong>{phone || "Not provided"}</strong>
                               </div>
-
+                              <div>
+                                <span>GENDER</span>
+                                <strong>{customer.gender || "Not provided"}</strong>
+                              </div>
                               <div>
                                 <span>ACCOUNT ROLE</span>
                                 <strong>{getUserRole(customer) || "Customer"}</strong>
                               </div>
+                              <div>
+                                <span>ADDRESS</span>
+                                <strong>{customer.address || "Not provided"}</strong>
+                              </div>
+                              {customer.location &&
+                                customer.location !== customer.address && (
+                                  <div>
+                                    <span>LOCATION</span>
+                                    <strong>{customer.location}</strong>
+                                  </div>
+                                )}
+                              {customer.profile && (
+                                <>
+                                  <div>
+                                    <span>PROFILE ID</span>
+                                    <strong>#{customer.profile.id}</strong>
+                                  </div>
+                                  <div>
+                                    <span>PROFILE CREATED</span>
+                                    <strong>
+                                      {new Date(
+                                        customer.profile.created_at
+                                      ).toLocaleString("en-IN")}
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span>PROFILE UPDATED</span>
+                                    <strong>
+                                      {new Date(
+                                        customer.profile.updated_at
+                                      ).toLocaleString("en-IN")}
+                                    </strong>
+                                  </div>
+                                </>
+                              )}
                             </div>
                           </article>
                         );

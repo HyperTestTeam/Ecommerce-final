@@ -103,6 +103,25 @@ const getPrice = (value) => {
   return Number.isFinite(price) ? price : 0;
 };
 
+const formatRemainingTime = (endTime, now) => {
+  const endTimestamp = new Date(endTime).getTime();
+
+  if (!Number.isFinite(endTimestamp)) {
+    return "--:--:--";
+  }
+
+  const remaining = Math.max(
+    0,
+    Math.floor((endTimestamp - now) / 1000)
+  );
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const seconds = remaining % 60;
+
+  return `${String(hours).padStart(2, "0")}:${String(minutes)
+    .padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+};
+
 // ==========================================
 // PRODUCT NAME
 // ==========================================
@@ -326,7 +345,7 @@ function HomePage() {
         // Only use the Today Top Deals API response.
         // Do not use all-products fallback here because
         // expired deals must not reappear.
-        const normalizedTopDeals = dealsWithImages
+        const normalizedTopDeals = todayDeals
           .filter(isPublished)
           .map(normalizeProduct);
 
@@ -603,6 +622,7 @@ function HomePage() {
               {t("addToCart")} +
             </button>
           </div>
+        </div>
         </div>
       );
     });

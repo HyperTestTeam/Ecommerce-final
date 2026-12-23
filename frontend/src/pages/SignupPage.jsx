@@ -12,17 +12,18 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  Sparkles,
   CheckCircle2,
   UserPlus,
   Globe,
 } from "lucide-react";
 
 import i18n from "../i18n";
-import { signupUser } from "../utils/api.js";
+import authEcommerceImage from "../assets/auth-ecommerce.png";
+import {
+  signupUser,
+  warmUpBackend,
+} from "../utils/api.js";
 import "./SignupPage.css";
-
-const API_URL = `${API_BASE_URL}/users/register/`;
 
 export default function SignupPage({ onSignup, onBack, notice }) {
   const navigate = useNavigate();
@@ -62,7 +63,7 @@ export default function SignupPage({ onSignup, onBack, notice }) {
   // FORM INPUT CHANGE
   const handleChange = (e) => {
     const { name } = e.target;
-    const value = name === "phone" ? e.target.value.replace(/\\D/g, "").slice(0, 10) : e.target.value;
+    const value = name === "phone" ? e.target.value.replace(/\D/g, "").slice(0, 10) : e.target.value;
 
     setFormData((prev) => ({
       ...prev,
@@ -316,218 +317,144 @@ export default function SignupPage({ onSignup, onBack, notice }) {
             onSubmit={handleSubmit}
           >
 
-            {/* FULL NAME */}
-            <label className="field-label">
-              {t("Full Name")}
-            </label>
-
-            <div className="input-wrap">
-              <UserRound size={17} />
-
-              <input
-                type="text"
-                name="name"
-                placeholder={t("Enter FullName")}
-                value={formData.name}
-                onChange={handleChange}
-                autoComplete="name"
-                required
-              />
+            <div className="auth-signup-field">
+              <label className="field-label">{t("Full Name")}</label>
+              <div className="input-wrap">
+                <UserRound size={17} />
+                <input
+                  type="text"
+                  name="name"
+                  placeholder={t("Enter FullName")}
+                  value={formData.name}
+                  onChange={handleChange}
+                  autoComplete="name"
+                  required
+                />
+              </div>
             </div>
 
-            
-</div>
-
             <div className="auth-signup-field">
-{/* EMAIL */}
-            <label className="field-label">
-              {t("Email Address")}
-            </label>
-
-            <div className="input-wrap">
-              <Mail size={17} />
-
-              <input
-                type="email"
-                name="email"
-                placeholder={t("Enter Your Email")}
-                value={formData.email}
-                onChange={handleChange}
-                autoComplete="email"
-                required
-              />
+              <label className="field-label">{t("Email Address")}</label>
+              <div className="input-wrap">
+                <Mail size={17} />
+                <input
+                  type="email"
+                  name="email"
+                  placeholder={t("Enter Your Email")}
+                  value={formData.email}
+                  onChange={handleChange}
+                  autoComplete="email"
+                  required
+                />
+              </div>
             </div>
 
-            
-</div>
-
             <div className="auth-signup-field">
-{/* PHONE */}
-            <label className="field-label">
-              {t("Phone Number")}
-            </label>
-
-            <div className="input-wrap">
-              <Phone size={17} />
-
-              <input
-                type="tel"
-                name="phone"
-                placeholder={t("Enter 10 Digit Phone")}
-                value={formData.phone}
-                onChange={handleChange}
-                maxLength={10}
-                autoComplete="tel"
-                required
-              />
+              <label className="field-label">{t("Phone Number")}</label>
+              <div className="input-wrap">
+                <Phone size={17} />
+                <input
+                  type="tel"
+                  name="phone"
+                  placeholder={t("Enter 10 Digit Phone")}
+                  value={formData.phone}
+                  onChange={handleChange}
+                  maxLength={10}
+                  autoComplete="tel"
+                  required
+                />
+              </div>
             </div>
 
-            
-</div>
-
             <div className="auth-signup-field">
-{/* GENDER */}
-            <label className="field-label">
-              {t("Gender")} <span>({t("Optional")})</span>
-            </label>
-
-            <div className="input-wrap">
-              <UserRound size={17} />
-
-              <select
-                name="gender"
-                value={formData.gender}
-                onChange={handleChange}
-              >
-                <option value="">
-                  {t("Select Gender")}
-                </option>
-
-                <option value="Female">
-                  {t("Female")}
-                </option>
-
-                <option value="Male">
-                  {t("Male")}
-                </option>
-
-                <option value="Other">
-                  {t("Other")}
-                </option>
-
-                <option value="Prefer not to say">
-                  {t("Prefer not to say")}
-                </option>
-
-              </select>
+              <label className="field-label">
+                {t("Gender")} <span>({t("Optional")})</span>
+              </label>
+              <div className="input-wrap">
+                <UserRound size={17} />
+                <select
+                  name="gender"
+                  value={formData.gender}
+                  onChange={handleChange}
+                >
+                  <option value="">{t("Select Gender")}</option>
+                  <option value="Female">{t("Female")}</option>
+                  <option value="Male">{t("Male")}</option>
+                  <option value="Other">{t("Other")}</option>
+                  <option value="Prefer not to say">
+                    {t("Prefer not to say")}
+                  </option>
+                </select>
+              </div>
             </div>
 
-            
-</div>
-
             <div className="auth-signup-field">
-{/* PASSWORD */}
-            <label className="field-label">
-              {t("Password")}
-            </label>
+              <label className="field-label">{t("Password")}</label>
+              <div className="input-wrap">
+                <LockKeyhole size={17} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  placeholder={t("Create Password")}
+                  value={formData.password}
+                  onChange={handleChange}
+                  autoComplete="new-password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="reveal-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword ? t("hidePassword") : t("showPassword")
+                  }
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
 
-            <div className="input-wrap">
-              <LockKeyhole size={17} />
+              <label className="field-label">{t("Confirm Password")}</label>
+              <div className="input-wrap">
+                <LockKeyhole size={17} />
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  name="confirmPassword"
+                  placeholder={t("Confirm Your Password")}
+                  value={formData.confirmPassword}
+                  onChange={handleChange}
+                  autoComplete="new-password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="reveal-btn"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  aria-label={
+                    showConfirmPassword ? t("hidePassword") : t("showPassword")
+                  }
+                >
+                  {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
 
-              <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                placeholder={t("Create Password")}
-                value={formData.password}
-                onChange={handleChange}
-                autoComplete="new-password"
-                required
-              />
+              {error && <div className="inline-error">{error}</div>}
+              {notice && <div className="inline-notice">{notice}</div>}
 
               <button
-                type="button"
-                className="reveal-btn"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={
-                  showPassword ? t("hidePassword") : t("showPassword")
-                }
+                type="submit"
+                className="auth-submit"
+                disabled={loading}
               >
-                {showPassword ? (
-                  <EyeOff size={17} />
+                <span>
+                  {loading ? t("creatingAccount") : t("createAccount")}
+                </span>
+                {loading ? (
+                  <span className="signup-loader">...</span>
                 ) : (
-                  <Eye size={17} />
+                  <ArrowRight size={19} />
                 )}
               </button>
-
             </div>
-
-            {/* CONFIRM PASSWORD */}
-            <label className="field-label">
-              {t("Confirm Password")}
-            </label>
-
-            <div className="input-wrap">
-              <LockKeyhole size={17} />
-
-              <input
-                type={showConfirmPassword ? "text" : "password"}
-                name="confirmPassword"
-                placeholder={t("Confirm Your Password")}
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                autoComplete="new-password"
-                required
-              />
-
-              <button
-                type="button"
-                className="reveal-btn"
-                onClick={() => setShowConfirmPassword((prev) => !prev)}
-                aria-label={
-                  showConfirmPassword ? t("hidePassword") : t("showPassword")
-                }
-              >
-                {showConfirmPassword ? (
-                  <EyeOff size={17} />
-                ) : (
-                  <Eye size={17} />
-                )}
-              </button>
-
-            </div>
-
-            {/* ERROR MESSAGE */}
-            {error && (
-              <div className="inline-error">
-                {error}
-              </div>
-            )}
-
-            {/* NOTICE */}
-            {notice && (
-              <div className="inline-notice">
-                {notice}
-              </div>
-            )}
-
-            {/* SUBMIT */}
-            <button
-              type="submit"
-              className="auth-submit"
-              disabled={loading}
-            >
-              <span>
-                {loading
-                  ? t("creatingAccount")
-                  : t("createAccount")}
-              </span>
-
-              {loading ? (
-                <span className="signup-loader">...</span>
-              ) : (
-                <ArrowRight size={19} />
-              )}
-            </button>
 
           </form>
 

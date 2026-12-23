@@ -24,11 +24,25 @@ export function getAuthToken() {
   );
 }
 
-<<<<<<< HEAD
-/**
- * Resolve a relative or absolute media path against the configured backend URL.
- */
-=======
+let refreshPromise = null;
+
+function getRefreshToken() {
+  if (typeof window === "undefined") return null;
+
+  return (
+    sessionStorage.getItem("zaylo_refresh_token") ||
+    localStorage.getItem("refresh") ||
+    null
+  );
+}
+
+function saveAccessToken(token) {
+  if (typeof window === "undefined") return;
+
+  sessionStorage.setItem("zaylo_access_token", token);
+  localStorage.setItem("access", token);
+}
+
 // ==========================================
 // REFRESH EXPIRED ACCESS TOKEN
 // ==========================================
@@ -118,7 +132,9 @@ export async function authFetch(url, options = {}) {
 // RESOLVE MEDIA URL
 // ==========================================
 
->>>>>>> d6ca18d (Describe your changes)
+/**
+ * Resolve a relative or absolute media path against the configured backend URL.
+ */
 export function resolveMediaUrl(path) {
   if (!path || typeof path !== "string") return "";
 
@@ -184,6 +200,23 @@ export async function fetchWithTimeout(
       onExternalAbort
     );
   }
+}
+
+export async function signupUser(signupData) {
+  const response = await fetchWithTimeout(
+    `${API_BASE_URL}/users/register/`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(signupData),
+    }
+  );
+  const data = await response.json().catch(() => ({}));
+
+  return { response, data };
 }
 
 // ==========================================
