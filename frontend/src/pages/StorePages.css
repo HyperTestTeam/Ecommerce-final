@@ -1817,3 +1817,284 @@ main.zaylo-subpage.product-details-page,
  .product-details-page .product-detail-card { grid-template-columns:minmax(0,1fr) !important; padding:12px !important; }
  .product-details-page .product-detail-specs { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+/* ==========================================
+   ZAYLO – PREMIUM GOLD QUICK SHORTCUTS
+   Bigger & Bold Icons
+========================================== */
+
+/* Quick Shortcuts Card */
+.zaylo-subpage:has(.checkout-panel-card) .cart-summary-card {
+  background: linear-gradient(
+    145deg,
+    #fff9e9 0%,
+    #f7e7bd 50%,
+    #fffaf0 100%
+  ) !important;
+
+  border: 2px solid #c9a448 !important;
+  border-radius: 24px !important;
+  padding: 32px !important;
+
+  box-shadow: 0 14px 35px rgba(157, 112, 24, .16) !important;
+}
+
+/* Heading */
+.zaylo-subpage:has(.checkout-panel-card)
+.cart-summary-card h2 {
+  font-size: 27px !important;
+  font-weight: 900 !important;
+  color: #53390d !important;
+  margin-bottom: 22px !important;
+}
+
+/* Shortcut Buttons */
+.zaylo-subpage:has(.checkout-panel-card)
+.cart-summary-card .zaylo-secondary-cta {
+  min-height: 68px !important;
+  padding: 16px 22px !important;
+
+  display: flex !important;
+  align-items: center !important;
+  gap: 16px !important;
+
+  background: linear-gradient(
+    110deg,
+    #fffdf6,
+    #f8edcf
+  ) !important;
+
+  border: 1.5px solid #d5b45e !important;
+  border-radius: 16px !important;
+
+  color: #174632 !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+
+  box-shadow: 0 5px 14px rgba(157,112,24,.09) !important;
+  transition: all .3s ease !important;
+}
+
+/* BIG & BOLD ICONS */
+.zaylo-subpage:has(.checkout-panel-card)
+.cart-summary-card .zaylo-secondary-cta svg {
+  width: 29px !important;
+  height: 29px !important;
+  min-width: 29px !important;
+
+  stroke-width: 2.8 !important;
+  color: #98701b !important;
+}
+
+/* Font icons fallback */
+.zaylo-subpage:has(.checkout-panel-card)
+.cart-summary-card .zaylo-secondary-cta i {
+  font-size: 27px !important;
+  color: #98701b !important;
+  min-width: 29px !important;
+}
+
+/* Hover Effect */
+.zaylo-subpage:has(.checkout-panel-card)
+.cart-summary-card .zaylo-secondary-cta:hover {
+  background: linear-gradient(
+    120deg,
+    #d9b45a,
+    #a87919
+  ) !important;
+
+  color: #ffffff !important;
+  border-color: #a87919 !important;
+
+  transform: translateY(-4px) !important;
+  box-shadow: 0 10px 22px rgba(157,112,24,.25) !important;
+}
+
+/* Hover Icon */
+.zaylo-subpage:has(.checkout-panel-card)
+.cart-summary-card .zaylo-secondary-cta:hover svg,
+.zaylo-subpage:has(.checkout-panel-card)
+.cart-summary-card .zaylo-secondary-cta:hover i {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+  transform: scale(1.12);
+}
+
+/* Mobile Responsive */
+@media(max-width:600px) {
+  .zaylo-subpage:has(.checkout-panel-card)
+  .cart-summary-card {
+    padding: 20px !important;
+  }
+
+  .zaylo-subpage:has(.checkout-panel-card)
+  .cart-summary-card h2 {
+    font-size: 23px !important;
+  }
+
+  .zaylo-subpage:has(.checkout-panel-card)
+  .cart-summary-card .zaylo-secondary-cta {
+    min-height: 62px !important;
+    font-size: 16px !important;
+  }
+
+  .zaylo-subpage:has(.checkout-panel-card)
+  .cart-summary-card .zaylo-secondary-cta svg {
+    width: 27px !important;
+    height: 27px !important;
+  }
+}
+
+/* Product detail: keep purchase controls together and simplify the information rows. */
+.product-details-page .product-detail-purchase {
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.product-details-page .product-detail-prices {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 6px 10px;
+  margin: 0 !important;
+}
+.product-details-page .product-detail-actions {
+  flex: 0 0 auto;
+  width: auto !important;
+  gap: 8px;
+}
+.product-details-page .product-detail-specs {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 16px;
+  overflow: visible;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.product-details-page .product-detail-specs > .product-detail-spec {
+  min-height: 72px;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 13px !important;
+  border: 1px solid #e8dfca !important;
+  border-radius: 12px;
+  background: #fffdf8 !important;
+  box-shadow: 0 2px 8px rgba(65, 48, 18, .045);
+}
+.product-details-page .product-detail-spec small {
+  color: #81765f;
+  font-family: "DM Sans", "Segoe UI", Arial, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  line-height: 1.2;
+}
+.product-details-page .product-detail-spec span {
+  color: #263c35;
+  font-family: "DM Sans", "Segoe UI", Arial, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.product-details-page .product-detail-info .zaylo-service-strip {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 12px 8px !important;
+  align-items: start;
+  padding: 12px 0 !important;
+}
+.product-details-page .product-detail-info .zaylo-service-item,
+.product-details-page .product-detail-info .zaylo-service-item:nth-child(n) {
+  min-width: 0;
+  padding: 4px !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+.product-details-page .product-detail-info .zaylo-service-item > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.product-details-page .product-detail-info .zaylo-service-item strong,
+.product-details-page .product-detail-info .zaylo-service-item small {
+  overflow-wrap: anywhere;
+}
+.product-details-page .product-detail-info .zaylo-service-icon {
+  width: 42px !important;
+  height: 42px !important;
+  flex: 0 0 42px !important;
+  border-color: #d6b56c !important;
+  background: #fffaf0 !important;
+}
+.product-details-page .product-detail-info .zaylo-service-icon svg {
+  width: 23px;
+  height: 23px;
+}
+.product-details-page .product-detail-info .zaylo-service-item strong {
+  color: #253c32;
+  font-family: "DM Sans", "Segoe UI", Arial, sans-serif;
+  font-size: 0.82rem !important;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+.product-details-page .product-detail-info .zaylo-service-item small {
+  color: #68736d !important;
+  font-family: "DM Sans", "Segoe UI", Arial, sans-serif;
+  font-size: 0.72rem !important;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+@media (max-width: 900px) {
+  .product-details-page .product-detail-info .zaylo-service-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 700px) {
+  .product-details-page .product-detail-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .product-details-page .product-detail-stock {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 480px) {
+  .product-details-page .product-detail-specs {
+    gap: 8px;
+  }
+  .product-details-page .product-detail-specs > .product-detail-spec {
+    min-height: 66px;
+    padding: 10px !important;
+  }
+  .product-details-page .product-detail-spec span {
+    font-size: 0.94rem;
+  }
+  .product-details-page .product-detail-actions {
+    gap: 6px;
+  }
+  .product-details-page .product-detail-actions button {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+  }
+  .product-details-page .product-detail-prices {
+    gap: 4px 6px;
+  }
+  .product-details-page .product-detail-info .zaylo-service-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+.product-details-page .product-detail-size-selector {
+  flex: 0 1 360px;
+  width: min(100%, 360px);
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+.product-details-page .product-detail-meta .product-detail-badge:not(.out-of-stock-label) {
+  background: #8b5e24 !important;
+  color: #fff !important;
+}
+.product-details-page .product-detail-meta .product-detail-badge.out-of-stock-label {
+  background: #a33b31 !important;
+  color: #fff !important;
+}

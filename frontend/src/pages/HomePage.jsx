@@ -1,3 +1,4 @@
+
 import ProductQuantityControl from "../components/ProductQuantityControl.jsx";
 
 import React, { useState, useEffect, useMemo } from "react";
@@ -9,68 +10,116 @@ import {
   fetchTrendingProducts,
   fetchFlashDeals,
   fetchTodayTopDeals,
+  fetchProductImages,
 } from "../utils/store.js";
 
 import { BACKEND_URL } from "../utils/api.js";
 import "./HomePage.css";
 
 // ==========================================
-// PRODUCT IMAGE HELPERS
+// CONSTANTS
 // ==========================================
 
 const FALLBACK_IMAGE =
-  "https://placehold.co/600x600?text=ZAYLO+Product";
+  "https://placehold.co/600x600?text=Image+Not+Available";
+
+const DEAL_DURATION = 24 * 60 * 60 * 1000;
+const DEAL_EXPIRY_KEY = "zaylo_today_top_deal_expiry";
+
+// ==========================================
+// DEAL EXPIRY HELPERS
+// ==========================================
+
+const getSavedDealExpiries = () => {
+  try {
+    return JSON.parse(
+      localStorage.getItem(DEAL_EXPIRY_KEY) || "{}"
+    );
+  } catch {
+    return {};
+  }
+};
+
+const formatDealCountdown = (expiry, now) => {
+  const remaining = Math.max(
+    0,
+    Math.floor((expiry - now) / 1000)
+  );
+
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const seconds = remaining % 60;
+
+  return `${String(hours).padStart(2, "0")}:${String(
+    minutes
+  ).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+};
+
+// ==========================================
+// IMAGE RESPONSE NORMALIZER
+// ==========================================
+
+const extractProductImages = (data) => {
+  if (Array.isArray(data)) {
+    return data;
+  }
+
+  if (Array.isArray(data?.product_images)) {
+    return data.product_images;
+  }
+
+  if (Array.isArray(data?.results)) {
+    return data.results;
+  }
+
+  if (Array.isArray(data?.data)) {
+    return data.data;
+  }
+
+  return [];
+};
+
+// ==========================================
+// PRODUCT IMAGE HELPER
+// ONLY product_images RELATIONSHIP
+// ==========================================
 
 const getProductImage = (product) => {
-  if (!product) return FALLBACK_IMAGE;
+  const images = extractProductImages(
+    product?.product_images
+  );
 
-  let imageValue = null;
-
-  // Images array
-  if (Array.isArray(product.images) && product.images.length > 0) {
-    const firstImage = product.images[0];
-
-    imageValue =
-      typeof firstImage === "string"
-        ? firstImage
-        : firstImage?.image ||
-          firstImage?.url ||
-          firstImage?.image_url;
-  }
-
-  // Product images array
-  if (!imageValue && Array.isArray(product.product_images)) {
-    const firstImage = product.product_images[0];
-
-    if (firstImage) {
-      imageValue =
-        typeof firstImage === "string"
-          ? firstImage
-          : firstImage?.image ||
-            firstImage?.url ||
-            firstImage?.image_url;
-    }
-  }
-
-  // Single image field
-  if (!imageValue && product.image) {
-    imageValue =
-      typeof product.image === "string"
-        ? product.image
-        : product.image?.image ||
-          product.image?.url ||
-          product.image?.image_url;
-  }
-
-  if (!imageValue || typeof imageValue !== "string") {
+  if (!images.length) {
     return FALLBACK_IMAGE;
   }
 
+  const validImage = images.find((item) => {
+    const value =
+      typeof item === "string"
+        ? item
+        : item?.image ||
+          item?.image_url ||
+          item?.url;
+
+    return (
+      typeof value === "string" &&
+      value.trim().length > 0
+    );
+  });
+
+  if (!validImage) {
+    return FALLBACK_IMAGE;
+  }
+
+  const imageValue =
+    typeof validImage === "string"
+      ? validImage
+      : validImage.image ||
+        validImage.image_url ||
+        validImage.url;
+
   const imageUrl = imageValue.trim();
 
-  if (!imageUrl) return FALLBACK_IMAGE;
-
-  // Absolute image URLs
   if (
     imageUrl.startsWith("http://") ||
     imageUrl.startsWith("https://") ||
@@ -80,16 +129,15 @@ const getProductImage = (product) => {
     return imageUrl;
   }
 
-  // Relative backend image URLs
   try {
     const backendBase = BACKEND_URL.replace(/\/+$/, "");
 
     return new URL(
-      imageUrl,
+      imageUrl.replace(/^\/+/, ""),
       `${backendBase}/`
     ).href;
   } catch (error) {
-    console.error("Invalid product image URL:", imageUrl);
+    console.error("Invalid image URL:", imageUrl, error);
     return FALLBACK_IMAGE;
   }
 };
@@ -99,27 +147,13 @@ const getProductImage = (product) => {
 // ==========================================
 
 const getPrice = (value) => {
-  const price = Number(value);
-  return Number.isFinite(price) ? price : 0;
-};
-
-const formatRemainingTime = (endTime, now) => {
-  const endTimestamp = new Date(endTime).getTime();
-
-  if (!Number.isFinite(endTimestamp)) {
-    return "--:--:--";
+  if (value === null || value === undefined || value === "") {
+    return 0;
   }
 
-  const remaining = Math.max(
-    0,
-    Math.floor((endTimestamp - now) / 1000)
-  );
-  const hours = Math.floor(remaining / 3600);
-  const minutes = Math.floor((remaining % 3600) / 60);
-  const seconds = remaining % 60;
+  const price = Number(value);
 
-  return `${String(hours).padStart(2, "0")}:${String(minutes)
-    .padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  return Number.isFinite(price) ? price : 0;
 };
 
 // ==========================================
@@ -171,24 +205,29 @@ const normalizeProduct = (product) => {
   const sellingPrice = getPrice(product.selling_price);
   const flashPrice = getPrice(product.flash_deal_price);
 
-  const price =
-    flashPrice > 0 && product.is_flash_deal
-      ? flashPrice
-      : sellingPrice;
+  const isFlashActive =
+    Boolean(product.is_flash_deal) &&
+    flashPrice > 0;
+
+  const price = isFlashActive
+    ? flashPrice
+    : sellingPrice;
+
+  const discount =
+    getPrice(product.discount_percentage) ||
+    (mrp > price && mrp > 0
+      ? Math.round(((mrp - price) / mrp) * 100)
+      : 0);
 
   return {
     ...product,
     id: product.product_id || product.id,
-    name: product.name || "ZAYLO Product",
-    category: product.category || "Fashion",
+    name: getProductName(product),
+    category: getProductCategory(product),
     image: getProductImage(product),
     price,
     oldPrice: mrp,
-    discountPercentage:
-      getPrice(product.discount_percentage) ||
-      (mrp > price && mrp > 0
-        ? Math.round(((mrp - price) / mrp) * 100)
-        : 0),
+    discountPercentage: discount,
   };
 };
 
@@ -213,7 +252,9 @@ const isDealActive = (product, now) => {
     return true;
   }
 
-  const endTime = new Date(product.flash_deal_end).getTime();
+  const endTime = new Date(
+    product.flash_deal_end
+  ).getTime();
 
   if (Number.isNaN(endTime)) {
     return true;
@@ -251,6 +292,8 @@ function HomePage() {
 
   const [now, setNow] = useState(Date.now());
 
+  const [dealExpiries, setDealExpiries] = useState({});
+
   // ==========================================
   // HERO SLIDES
   // ==========================================
@@ -277,7 +320,62 @@ function HomePage() {
   ];
 
   // ==========================================
-  // FETCH PRODUCTS FROM DJANGO BACKEND
+  // FETCH IMAGES FOR PRODUCTS
+  // ==========================================
+
+  const loadProductImages = async (items) => {
+    return Promise.all(
+      items.map(async (product) => {
+        const existingImages = extractProductImages(
+          product.product_images
+        );
+
+        if (existingImages.length > 0) {
+          return {
+            ...product,
+            product_images: existingImages,
+          };
+        }
+
+        const productId =
+          product.product_id || product.id;
+
+        if (!productId) {
+          return {
+            ...product,
+            product_images: [],
+          };
+        }
+
+        try {
+          const imageResponse =
+            await fetchProductImages(productId);
+
+          const fetchedImages =
+            extractProductImages(imageResponse);
+
+          return {
+            ...product,
+            product_images: fetchedImages,
+          };
+        } catch (error) {
+          console.error(
+            "Product image fetch failed:",
+            productId,
+            error
+          );
+
+          return {
+            ...product,
+            product_images: [],
+          };
+        }
+      })
+    );
+  };
+
+  // ==========================================
+  // FETCH PRODUCTS FROM BACKEND
   // ==========================================
 
   useEffect(() => {
@@ -305,54 +403,73 @@ function HomePage() {
         ] = results;
 
         const allProducts =
-          allProductsResult.status === "fulfilled" &&
-          Array.isArray(allProductsResult.value)
+          allProductsResult.status === "fulfilled"
             ? allProductsResult.value
             : [];
 
         const trending =
-          trendingResult.status === "fulfilled" &&
-          Array.isArray(trendingResult.value)
+          trendingResult.status === "fulfilled"
             ? trendingResult.value
             : [];
 
         const todayDeals =
-          topDealsResult.status === "fulfilled" &&
-          Array.isArray(topDealsResult.value)
+          topDealsResult.status === "fulfilled"
             ? topDealsResult.value
             : [];
 
         const flash =
-          flashDealsResult.status === "fulfilled" &&
-          Array.isArray(flashDealsResult.value)
+          flashDealsResult.status === "fulfilled"
             ? flashDealsResult.value
             : [];
 
-        const normalizedProducts = allProducts
-          .filter(isPublished)
-          .map(normalizeProduct);
+        const [
+          productsWithImages,
+          trendingWithImages,
+          dealsWithImages,
+          flashWithImages,
+        ] = await Promise.all([
+          loadProductImages(allProducts),
+          loadProductImages(trending),
+          loadProductImages(todayDeals),
+          loadProductImages(flash),
+        ]);
+
+        if (!isMounted) return;
+
+        console.log(
+          "HOME PRODUCTS:",
+          productsWithImages
+        );
+
+        const normalizedProducts =
+          productsWithImages
+            .filter(isPublished)
+            .map(normalizeProduct);
 
         const normalizedTrending = (
-          trending.length > 0
-            ? trending
-            : normalizedProducts.filter(
+          trendingWithImages.length > 0
+            ? trendingWithImages
+            : productsWithImages.filter(
                 (product) => product.is_trending
               )
         )
           .filter(isPublished)
           .map(normalizeProduct);
 
-        // Only use the Today Top Deals API response.
-        // Do not use all-products fallback here because
-        // expired deals must not reappear.
-        const normalizedTopDeals = todayDeals
+        const normalizedTopDeals = (
+          dealsWithImages.length > 0
+            ? dealsWithImages
+            : productsWithImages.filter(
+                (product) => product.is_today_top_deal
+              )
+        )
           .filter(isPublished)
           .map(normalizeProduct);
 
         const normalizedFlashDeals = (
-          flash.length > 0
-            ? flash
-            : normalizedProducts.filter(
+          flashWithImages.length > 0
+            ? flashWithImages
+            : productsWithImages.filter(
                 (product) => product.is_flash_deal
               )
         )
@@ -375,7 +492,10 @@ function HomePage() {
           );
         }
       } catch (error) {
-        console.error("Home page product loading error:", error);
+        console.error(
+          "Home page loading error:",
+          error
+        );
 
         if (isMounted) {
           setLoadError(
@@ -402,14 +522,16 @@ function HomePage() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrent((prev) => (prev + 1) % slides.length);
+      setCurrent(
+        (prev) => (prev + 1) % slides.length
+      );
     }, 4000);
 
     return () => clearInterval(timer);
   }, [slides.length]);
 
   // ==========================================
-  // FLASH DEAL TIMER
+  // FLASH DEAL + TOP DEAL TIMER CLOCK
   // ==========================================
 
   useEffect(() => {
@@ -419,6 +541,63 @@ function HomePage() {
 
     return () => clearInterval(timer);
   }, []);
+
+  // ==========================================
+  // INITIALIZE TODAY'S TOP DEAL EXPIRIES
+  // ==========================================
+
+  useEffect(() => {
+    if (!topDeals.length) return;
+
+    const savedExpiries = getSavedDealExpiries();
+    const updatedExpiries = { ...savedExpiries };
+
+    topDeals.forEach((product) => {
+      const productId = product.product_id || product.id;
+
+      if (!productId) return;
+
+      const existingExpiry = Number(
+        updatedExpiries[productId]
+      );
+
+      if (
+        !Number.isFinite(existingExpiry) ||
+        existingExpiry <= 0
+      ) {
+        updatedExpiries[productId] =
+          Date.now() + DEAL_DURATION;
+      }
+    });
+
+    try {
+      localStorage.setItem(
+        DEAL_EXPIRY_KEY,
+        JSON.stringify(updatedExpiries)
+      );
+    } catch (error) {
+      console.error("Unable to save deal expiry:", error);
+    }
+
+    setDealExpiries(updatedExpiries);
+  }, [topDeals]);
+
+  // ==========================================
+  // ACTIVE TODAY'S TOP DEALS
+  // ==========================================
+
+  const activeTopDeals = useMemo(() => {
+    return topDeals.filter((product) => {
+      const productId = product.product_id || product.id;
+      const expiry = Number(dealExpiries[productId]);
+
+      return !expiry || expiry > now;
+    });
+  }, [topDeals, dealExpiries, now]);
+
+  // ==========================================
+  // ACTIVE FLASH DEALS
+  // ==========================================
 
   const activeFlashDeals = useMemo(() => {
     return flashDeals.filter((product) =>
@@ -430,7 +609,9 @@ function HomePage() {
     const expiryTimes = activeFlashDeals
       .map((product) =>
         product.flash_deal_end
-          ? new Date(product.flash_deal_end).getTime()
+          ? new Date(
+              product.flash_deal_end
+            ).getTime()
           : null
       )
       .filter(
@@ -452,33 +633,36 @@ function HomePage() {
 
     const remaining = Math.max(
       0,
-      Math.floor((nearestFlashExpiry - now) / 1000)
+      Math.floor(
+        (nearestFlashExpiry - now) / 1000
+      )
     );
 
     const hours = Math.floor(remaining / 3600);
-    const minutes = Math.floor((remaining % 3600) / 60);
+
+    const minutes = Math.floor(
+      (remaining % 3600) / 60
+    );
+
     const seconds = remaining % 60;
 
-    return `${String(hours).padStart(2, "0")}:${String(minutes)
-      .padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    return `${String(hours).padStart(2, "0")}:${String(
+      minutes
+    ).padStart(2, "0")}:${String(
+      seconds
+    ).padStart(2, "0")}`;
   };
 
   // ==========================================
-  // PRODUCT SECTIONS
+  // REGULAR PRODUCTS
   // ==========================================
-
-  const bestSellers = useMemo(() => {
-    return products.filter(
-      (product) => product.is_best_seller === true
-    );
-  }, [products]);
 
   const regularProducts = useMemo(() => {
     return products;
   }, [products]);
 
   // ==========================================
-  // SHOW ONLY FOUR PRODUCTS ON HOME PAGE
+  // SHOW FOUR PRODUCTS
   // ==========================================
 
   const getPreviewProducts = (items) => {
@@ -497,7 +681,9 @@ function HomePage() {
 
     setLocalWishlist((prev) =>
       prev.includes(product.id)
-        ? prev.filter((item) => item !== product.id)
+        ? prev.filter(
+            (item) => item !== product.id
+          )
         : [...prev, product.id]
     );
   };
@@ -509,12 +695,20 @@ function HomePage() {
   const renderProductCards = (
     items,
     showDiscount = false,
-    showTopDealTimer = false
+    showTopDealCountdown = false
   ) => {
     if (loading) {
       return (
         <p className="no-products">
           Loading products...
+        </p>
+      );
+    }
+
+    if (loadError && !items.length) {
+      return (
+        <p className="no-products">
+          {loadError}
         </p>
       );
     }
@@ -535,11 +729,15 @@ function HomePage() {
       return (
         <div
           className="product-card"
-          key={`${product.id}-${product.is_flash_deal ? "flash" : "regular"}`}
+          key={`${product.id}-${
+            product.is_flash_deal ? "flash" : "regular"
+          }`}
         >
           <div className="product-image">
             <Link
-              to={`/product/${encodeURIComponent(product.id)}`}
+              to={`/product/${encodeURIComponent(
+                product.id
+              )}`}
             >
               <img
                 src={product.image || FALLBACK_IMAGE}
@@ -553,26 +751,23 @@ function HomePage() {
                   );
 
                   event.currentTarget.onerror = null;
-                  event.currentTarget.src = FALLBACK_IMAGE;
+                  event.currentTarget.src =
+                    FALLBACK_IMAGE;
                 }}
               />
             </Link>
 
             {product.discountPercentage > 0 && (
               <span className="deal-badge">
-                {product.discountPercentage > 0
-                  ? `${product.discountPercentage}% OFF`
-                  : t(
-                      product.is_flash_deal
-                        ? "limitedDeal"
-                        : "specialSavings"
-                    )}
+                {`${product.discountPercentage}% OFF`}
               </span>
             )}
 
             <button
               className="wishlist-btn"
-              onClick={() => toggleWishlist(product)}
+              onClick={() =>
+                toggleWishlist(product)
+              }
               aria-label={t("addToWishlist")}
             >
               {wishlisted ? "♥" : "♡"}
@@ -581,48 +776,45 @@ function HomePage() {
 
           <div className="product-info">
             <span>
-              {t(String(product.category).toLowerCase())}
+              {t(
+                String(product.category).toLowerCase()
+              )}
             </span>
 
             <h3>{product.name}</h3>
 
+            {showTopDealCountdown && (
+              <div className="home-top-deal-countdown">
+                <span>⏰ Deal ends in</span>
+
+                <strong>
+                  {dealExpiries[product.id]
+                    ? formatDealCountdown(
+                        Number(dealExpiries[product.id]),
+                        now
+                      )
+                    : "24:00:00"}
+                </strong>
+              </div>
+            )}
+
             <div className="home-price-quantity">
-            <p>
-              ₹{product.price.toLocaleString("en-IN")}
+              <p>
+                ₹{product.price.toLocaleString("en-IN")}
 
-              {product.oldPrice > product.price && (
-                <del>
-                  {" "}₹{product.oldPrice.toLocaleString("en-IN")}
-                </del>
-              )}
-            </p>
-
-            {/* TODAY'S TOP DEAL COUNTDOWN */}
-
-            {showTopDealTimer &&
-              product.today_top_deal_end && (
-                <div className="top-deal-countdown">
-                  <span>Deal ends in</span>
-
-                  <strong>
-                    {formatRemainingTime(
-                      product.today_top_deal_end,
-                      now
+                {product.oldPrice > product.price && (
+                  <del>
+                    {" "}₹
+                    {product.oldPrice.toLocaleString(
+                      "en-IN"
                     )}
-                  </strong>
-                </div>
-              )}
+                  </del>
+                )}
+              </p>
 
-            <button
-              className="add-cart-btn"
-              onClick={() =>
-                addToCart?.(product)
-              }
-            >
-              {t("addToCart")} +
-            </button>
+              <ProductQuantityControl product={product} />
+            </div>
           </div>
-        </div>
         </div>
       );
     });
@@ -675,7 +867,8 @@ function HomePage() {
             className="slide-arrow previous"
             onClick={() =>
               setCurrent(
-                (current - 1 + slides.length) % slides.length
+                (current - 1 + slides.length) %
+                  slides.length
               )
             }
           >
@@ -685,7 +878,9 @@ function HomePage() {
           <button
             className="slide-arrow next"
             onClick={() =>
-              setCurrent((current + 1) % slides.length)
+              setCurrent(
+                (current + 1) % slides.length
+              )
             }
           >
             ❯
@@ -707,10 +902,7 @@ function HomePage() {
             <h3>{t("footwear")}</h3>
           </Link>
 
-          <Link
-            to="/accessories"
-            className="category-card accessories"
-          >
+          <Link to="/accessories" className="category-card accessories">
             <h3>{t("accessories")}</h3>
           </Link>
 
@@ -763,7 +955,8 @@ function HomePage() {
 
         <div className="product-grid">
           {renderProductCards(
-            getPreviewProducts(topDeals),
+            getPreviewProducts(activeTopDeals),
+            true,
             true
           )}
         </div>
@@ -788,7 +981,10 @@ function HomePage() {
             <strong>{formatTime()}</strong>
           </div>
 
-          <Link to="/flash-deals" className="primary-btn">
+          <Link
+            to="/flash-deals"
+            className="primary-btn"
+          >
             {t("viewAll")} →
           </Link>
         </div>
@@ -797,30 +993,6 @@ function HomePage() {
           {renderProductCards(
             getPreviewProducts(activeFlashDeals),
             true
-          )}
-        </div>
-      </section>
-
-      {/* BEST SELLERS */}
-
-      <section className="featured-section">
-        <div className="section-heading">
-          <div>
-            <span className="small-heading">
-              {t("customerFavourites")}
-            </span>
-
-            <h2>{t("bestSellers")}</h2>
-          </div>
-
-          <Link to="/best-sellers">
-            {t("viewAll")} →
-          </Link>
-        </div>
-
-        <div className="product-grid">
-          {renderProductCards(
-            getPreviewProducts(bestSellers)
           )}
         </div>
       </section>

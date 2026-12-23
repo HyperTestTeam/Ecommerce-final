@@ -324,6 +324,555 @@
   color: #35F0B0;
 }
 
+.flash-page {
+  min-height: 100vh;
+  background: #06111F;
+  color: #F5F7FC;
+  font-family: "DM Sans", sans-serif;
+}
+
+/* HERO */
+
+.flash-hero {
+  position: relative;
+  min-height: 480px;
+  padding: 85px 8% 65px;
+  overflow: hidden;
+  background: linear-gradient(120deg, #06111F, #0B1D2B 60%, #17152E);
+  border-bottom: 1px solid rgba(53, 240, 176, 0.18);
+}
+
+.flash-hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 620px;
+}
+
+.flash-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #35F0B0;
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 2px;
+}
+
+.flash-hero h1 {
+  margin: 22px 0;
+  font-family: Georgia, serif;
+  font-size: clamp(42px, 5vw, 68px);
+  line-height: 1.1;
+  font-weight: 400;
+}
+
+.flash-hero h1 span {
+  color: #35F0B0;
+}
+
+.flash-hero-content p {
+  max-width: 480px;
+  color: #AAB8C8;
+  line-height: 1.8;
+  font-size: 15px;
+}
+
+.flash-shop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 15px 23px;
+  border-radius: 7px;
+  background: #35F0B0;
+  color: #06111F;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: .3s;
+}
+
+.flash-shop-btn:hover {
+  background: #914BEE;
+  color: white;
+  transform: translateY(-3px);
+}
+
+/* HERO ART */
+
+.flash-hero-art {
+  position: absolute;
+  top: 40px;
+  right: 10%;
+  width: 360px;
+  height: 330px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flash-glow {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: #35F0B0;
+  opacity: .12;
+  filter: blur(55px);
+}
+
+.flash-circle {
+  width: 230px;
+  height: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(53, 240, 176, .5);
+  border-radius: 50%;
+  color: #35F0B0;
+  background: rgba(53, 240, 176, .06);
+  box-shadow: 0 0 60px rgba(53, 240, 176, .12);
+}
+
+.flash-art-label,
+.flash-art-small {
+  position: absolute;
+  color: #914BEE;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 3px;
+}
+
+.flash-art-label {
+  right: 0;
+  top: 45px;
+}
+
+.flash-art-small {
+  bottom: 35px;
+  left: 0;
+  color: #35F0B0;
+}
+
+.flash-hero-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 30px;
+  margin-top: 55px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(53, 240, 176, .18);
+}
+
+.flash-hero-bottom span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #B9C6D4;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+/* PRODUCTS */
+
+.flash-products-section {
+  width: 90%;
+  max-width: 1600px;
+  margin: auto;
+  padding: 75px 0;
+}
+
+.flash-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  margin-bottom: 35px;
+}
+
+.flash-section-label {
+  color: #35F0B0;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 3px;
+}
+
+.flash-section-header h2 {
+  margin: 12px 0;
+  font-family: Georgia, serif;
+  font-size: clamp(30px, 4vw, 43px);
+  font-weight: 400;
+}
+
+.flash-section-header p {
+  color: #8998A9;
+  font-size: 14px;
+}
+
+.flash-view-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #35F0B0;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.flash-view-all:hover {
+  color: #914BEE;
+}
+
+/* GRID */
+
+.flash-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.flash-card {
+  overflow: hidden;
+  min-width: 0;
+  background: #0B1D2B;
+  border: 1px solid rgba(53, 240, 176, .18);
+  border-radius: 16px;
+  transition: .3s;
+}
+
+.flash-card:hover {
+  transform: translateY(-7px);
+  border-color: #35F0B0;
+  box-shadow: 0 12px 30px rgba(53, 240, 176, .1);
+}
+
+.flash-image-wrap {
+  position: relative;
+  display: block;
+  height: 275px;
+  overflow: hidden;
+  background: #071522;
+}
+
+.flash-image-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .5s;
+}
+
+.flash-card:hover .flash-image-wrap img {
+  transform: scale(1.09);
+}
+
+.flash-discount,
+.flash-sold {
+  position: absolute;
+  top: 13px;
+  padding: 8px 11px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.flash-discount {
+  left: 12px;
+  color: white;
+  background: linear-gradient(135deg, #10B981, #914BEE);
+}
+
+.flash-sold {
+  right: 12px;
+  color: white;
+  background: #06111F;
+  border: 1px solid #35F0B0;
+}
+
+.flash-no-image {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #35F0B0;
+}
+
+.flash-card-details {
+  padding: 18px;
+}
+
+.flash-brand {
+  display: block;
+  margin-bottom: 10px;
+  color: #35F0B0;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.5px;
+}
+
+.flash-product-name {
+  display: block;
+  min-height: 44px;
+  margin-bottom: 16px;
+  color: #F5F7FC;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.flash-product-name:hover {
+  color: #35F0B0;
+}
+
+.flash-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(53, 240, 176, .16);
+}
+
+.flash-price-row div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.flash-price-row strong {
+  color: #35F0B0;
+  font-size: 18px;
+}
+
+.flash-price-row del {
+  color: #8998A9;
+  font-size: 12px;
+}
+
+.flash-price-row button {
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  border: 1px solid #35F0B0;
+  background: #35F0B0;
+  color: #06111F;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.flash-price-row button:hover:not(:disabled) {
+  background: #914BEE;
+  color: white;
+  border-color: #914BEE;
+}
+
+.flash-price-row button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.flash-message,
+.flash-empty {
+  padding: 55px 20px;
+  text-align: center;
+  color: #AAB8C8;
+  border: 1px solid rgba(53, 240, 176, .18);
+  border-radius: 15px;
+  background: #0B1D2B;
+}
+
+.flash-empty svg {
+  color: #35F0B0;
+}
+
+.flash-empty h3 {
+  margin: 16px 0 8px;
+  color: white;
+}
+
+.flash-empty a {
+  display: inline-block;
+  margin-top: 20px;
+  color: #35F0B0;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1050px) {
+  .flash-hero-art {
+    right: 3%;
+    opacity: .45;
+  }
+
+  .flash-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .flash-hero {
+    padding: 65px 6% 35px;
+    min-height: 430px;
+  }
+
+  .flash-hero-art {
+    width: 180px;
+    height: 180px;
+    top: 40px;
+    right: -25px;
+    opacity: .18;
+  }
+
+  .flash-circle {
+    width: 150px;
+    height: 150px;
+  }
+
+  .flash-circle svg {
+    width: 65px;
+  }
+
+  .flash-art-label,
+  .flash-art-small {
+    display: none;
+  }
+
+  .flash-hero-content {
+    position: relative;
+    z-index: 2;
+  }
+
+  .flash-hero-content p {
+    font-size: 13px;
+  }
+
+  .flash-hero-bottom {
+    gap: 15px;
+    margin-top: 35px;
+  }
+
+  .flash-hero-bottom span {
+    font-size: 9px;
+  }
+
+  .flash-products-section {
+    width: 92%;
+    padding: 50px 0;
+  }
+
+  .flash-section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .flash-grid {
+    gap: 13px;
+  }
+
+  .flash-image-wrap {
+    height: 190px;
+  }
+
+  .flash-card-details {
+    padding: 12px 10px;
+  }
+
+  .flash-product-name {
+    font-size: 12px;
+  }
+
+  .flash-price-row strong {
+    font-size: 14px;
+  }
+
+  .flash-price-row del {
+    font-size: 10px;
+  }
+
+  .flash-price-row button {
+    width: 30px;
+    height: 30px;
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 390px) {
+  .flash-image-wrap {
+    height: 155px;
+  }
+
+  .flash-card-details {
+    padding: 10px 8px;
+  }
+
+  .flash-product-name {
+    font-size: 11px;
+  }
+}
+
+
+/* PREMIUM GOLD DEALS HERO */
+.flash-hero {
+  background: radial-gradient(circle at 82% 35%, rgba(255,255,255,.48), transparent 27%),
+    linear-gradient(118deg, #6f4b12 0%, #b8862e 34%, #e5c77f 67%, #a87924 100%);
+  border-bottom: 1px solid rgba(116, 78, 17, .35);
+}
+.flash-eyebrow, .flash-hero h1 span, .flash-circle, .flash-art-small { color: #fff8e8; }
+.flash-hero-content p, .flash-hero-bottom span { color: #fff8e8; }
+.flash-shop-btn { background: #fff; color: #795315; box-shadow: 0 9px 24px rgba(70,45,8,.2); }
+.flash-shop-btn:hover { background: #49330f; color: #fff; }
+.flash-glow { background: #fff1c9; opacity: .25; }
+.flash-circle { border-color: rgba(255,255,255,.6); background: rgba(255,255,255,.12); box-shadow: 0 0 60px rgba(255,255,255,.16); }
+.flash-art-label { color: #fff; }
+.flash-hero-bottom { border-top-color: rgba(255,255,255,.35); }
+
+
+/* GOLD FLASH DEALS HERO + CLEAR SHOP BUTTONS */
+.flash-hero {
+  background: radial-gradient(circle at 82% 35%, rgba(255,239,190,.42), transparent 28%),
+              linear-gradient(115deg, #5C3D0B 0%, #9B6B19 30%, #D5AD55 66%, #F1D994 100%) !important;
+  color:#fffaf0 !important; border-bottom:1px solid #C99D43 !important;
+}
+.flash-hero-content h1, .flash-hero-content p, .flash-eyebrow,
+.flash-hero-bottom, .flash-hero-bottom span { color:#fffaf0 !important; }
+.flash-hero h1 span { color:#FFF0BE !important; }
+.flash-circle { color:#FFF0BE !important; background:rgba(255,240,190,.13) !important; box-shadow:0 0 65px rgba(255,240,190,.22) !important; }
+.flash-glow { background:#FFF0BE !important; }
+.flash-art-label { background:#FFF0BE !important; color:#5C3D0B !important; }
+.flash-art-small { background:#805713 !important; color:#fff !important; }
+.flash-shop-btn, .flash-view-all, .flash-empty a {
+  display:inline-flex !important; align-items:center; justify-content:center; gap:9px;
+  padding:11px 18px !important; border:1px solid #A87924 !important; border-radius:8px !important;
+  background:#A87924 !important; color:#fff !important; text-decoration:none !important; font-weight:800 !important;
+}
+.flash-shop-btn:hover, .flash-view-all:hover, .flash-empty a:hover { background:#805713 !important; border-color:#805713 !important; color:#fff !important; }
+.zaylo-page-back-wrap { display:flex; justify-content:flex-start; padding:14px 5% 8px; }
+.zaylo-page-back { display:inline-flex !important; align-items:center; gap:9px; min-height:40px; padding:10px 17px !important; border:1px solid #A87924 !important; border-radius:8px !important; background:#fff !important; color:#805713 !important; font-weight:800 !important; cursor:pointer; box-shadow:0 4px 12px rgba(117,78,18,.10); }
+.zaylo-page-back:hover { background:#A87924 !important; color:#fff !important; }
+
+
+/* IMAGE-LED GOLD FLASH DEALS HERO */
+.flash-page { background:#fffdf8; color:#30230e; }
+.flash-hero { min-height:370px; padding:62px 8% 48px; background:linear-gradient(90deg,rgba(43,28,5,.94) 0%,rgba(111,75,13,.78) 52%,rgba(111,75,13,.10) 100%),url('/banners/zaylo-electronics-banner.jpg') center/cover no-repeat; border:0; }
+.flash-hero-content { max-width:650px; }
+.flash-eyebrow,.flash-hero h1 span,.flash-hero-content p,.flash-hero-bottom span { color:#fff4d4 !important; }
+.flash-hero h1 { color:#fff; }
+.flash-hero-content::before { content:'UP TO 90% OFF TODAY'; display:inline-flex; margin-bottom:8px; padding:8px 13px; border:1px solid rgba(255,240,190,.65); border-radius:30px; background:rgba(255,240,190,.15); color:#fff0be; font-size:11px; font-weight:900; letter-spacing:2px; }
+.flash-shop-btn { background:#f4dfaa; color:#563b0d; }
+.flash-shop-btn:hover { background:#fff; color:#563b0d; }
+.flash-hero-art { opacity:.82; }
+.flash-circle { color:#fff0be; border-color:rgba(255,240,190,.6); background:rgba(255,240,190,.12); }
+.flash-hero-bottom { border-top-color:rgba(255,240,190,.35); }
+.flash-products-section { color:#30230e; }
+.flash-section-label { color:#a87924; }
+.flash-section-header h2 { color:#174f35; }
+.flash-card { background:#fff; border:1px solid #e9dfc9; box-shadow:0 5px 18px rgba(61,45,17,.07); }
+.flash-card h3,.flash-card a { color:#243d2e; }
+/* ZAYLO campaign banner image */.flash-hero { background:linear-gradient(90deg,rgba(3,24,13,.90),rgba(4,38,20,.18)),url('/banners/zaylo-flash-deals-gold.jpg') center/cover no-repeat !important; }
+
+
 /* ==========================================
    FLASH DEAL COUNTDOWN TIMER
 ========================================== */
@@ -619,5 +1168,248 @@
 
   .flash-time-box strong {
     font-size: 13px;
+  }
+}
+
+/* ==========================================
+   TODAY'S TOP DEALS STYLE - FLASH DEAL TIMER
+   ========================================== */
+
+.flash-countdown {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 10px 0 14px !important;
+  padding: 9px 12px !important;
+
+  background: linear-gradient(110deg, #fff3d2, #ffdf91) !important;
+  border: 1px solid #d6a83e !important;
+  border-radius: 8px !important;
+
+  color: #704b0a !important;
+  box-shadow: 0 3px 9px rgba(166, 119, 30, .13) !important;
+}
+
+.flash-countdown-heading {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  margin: 0 !important;
+  color: #76500e !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+}
+
+.flash-countdown-heading svg {
+  color: #76500e !important;
+}
+
+.flash-timer-units {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 5px !important;
+  margin-left: auto !important;
+  color: #704b0a !important;
+}
+
+.flash-time-box {
+  min-width: 37px !important;
+  padding: 5px 7px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  background: #174f35 !important;
+  border: 1px solid #174f35 !important;
+  border-radius: 5px !important;
+}
+
+.flash-time-box strong {
+  color: #fff1bf !important;
+  font-size: 15px !important;
+  font-weight: 950 !important;
+  line-height: 1.2 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.flash-time-box small {
+  color: #f4dfaa !important;
+  font-size: 8px !important;
+  font-weight: 800 !important;
+}
+
+.flash-timer-unavailable {
+  color: #704b0a !important;
+  font-weight: 800 !important;
+}
+
+@media (max-width: 650px) {
+  .flash-countdown {
+    gap: 6px !important;
+    padding: 7px 8px !important;
+  }
+
+  .flash-countdown-heading {
+    font-size: 9px !important;
+  }
+
+  .flash-timer-units {
+    gap: 3px !important;
+  }
+
+  .flash-time-box {
+    min-width: 29px !important;
+    padding: 4px 5px !important;
+  }
+
+  .flash-time-box strong {
+    font-size: 12px !important;
+  }
+
+  .flash-time-box small {
+    font-size: 7px !important;
+  }
+}
+/* ==========================================
+   FLASH DEALS - TIMER ALIGNMENT FIX
+========================================== */
+
+.flash-countdown {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+
+  width: 100% !important;
+  min-height: 66px !important;
+  box-sizing: border-box !important;
+
+  margin: 10px 0 14px !important;
+  padding: 9px 10px !important;
+
+  background: linear-gradient(110deg, #fff3d2, #ffdf91) !important;
+  border: 1px solid #d6a83e !important;
+  border-radius: 9px !important;
+}
+
+/* LEFT LABEL */
+.flash-countdown-heading {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  gap: 5px !important;
+
+  margin: 0 !important;
+  color: #704b0a !important;
+  font-size: 10px !important;
+  font-weight: 900 !important;
+  white-space: nowrap !important;
+}
+
+.flash-countdown-heading svg {
+  width: 14px !important;
+  height: 14px !important;
+  color: #704b0a !important;
+}
+
+/* RIGHT TIMER */
+.flash-timer-units {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+
+  min-width: 0 !important;
+  margin-left: auto !important;
+  color: #704b0a !important;
+}
+
+/* EACH TIMER BOX */
+.flash-time-box {
+  display: flex !important;
+  flex: 1 1 0 !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  min-width: 0 !important;
+  max-width: 43px !important;
+  padding: 6px 3px !important;
+
+  background: #174f35 !important;
+  border: 1px solid #174f35 !important;
+  border-radius: 6px !important;
+}
+
+.flash-time-box strong {
+  color: #fff1bf !important;
+  font-size: 14px !important;
+  font-weight: 950 !important;
+  line-height: 1.2 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.flash-time-box small {
+  color: #f4dfaa !important;
+  font-size: 8px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase !important;
+}
+
+.flash-timer-units > span {
+  flex: 0 0 auto !important;
+  color: #704b0a !important;
+  font-weight: 900 !important;
+}
+
+.flash-timer-unavailable {
+  color: #704b0a !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+}
+
+/* MOBILE */
+@media (max-width: 650px) {
+  .flash-countdown {
+    gap: 5px !important;
+    padding: 8px 6px !important;
+    min-height: 58px !important;
+  }
+
+  .flash-countdown-heading {
+    gap: 3px !important;
+    font-size: 8px !important;
+  }
+
+  .flash-countdown-heading svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .flash-timer-units {
+    gap: 2px !important;
+  }
+
+  .flash-time-box {
+    padding: 5px 2px !important;
+  }
+
+  .flash-time-box strong {
+    font-size: 11px !important;
+  }
+
+  .flash-time-box small {
+    font-size: 6px !important;
   }
 }

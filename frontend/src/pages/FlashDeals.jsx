@@ -10,26 +10,39 @@ import {
   Flame,
   Tag,
 } from "lucide-react";
+
 import { resolveMediaUrl } from "../utils/api.js";
 import { fetchFlashDeals } from "../utils/store.js";
 import "./FlashDeals.css";
 
+import PageBanner from "../components/PageBanner.jsx";
+import ProductQuantityControl from "../components/ProductQuantityControl.jsx";
+
 // ==========================================
-// IMAGE
+// PRODUCT IMAGE
+// Uses product_images relationship only
 // ==========================================
 
 const getImage = (product) => {
-  const image =
-    product.product_images?.[0]?.image ||
-    product.images?.[0] ||
-    product.image ||
-    "";
+  const productImages = Array.isArray(product?.product_images)
+    ? product.product_images
+    : [];
 
-  return resolveMediaUrl(image);
+  const imageItem = productImages.find(
+    (item) => item?.image
+  );
+
+  const imageUrl = imageItem?.image;
+
+  if (!imageUrl || typeof imageUrl !== "string") {
+    return "";
+  }
+
+  return resolveMediaUrl(imageUrl);
 };
 
 // ==========================================
-// DATE HELPERS
+// DEAL DATE HELPERS
 // ==========================================
 
 const getDealStart = (product) => {
@@ -42,17 +55,28 @@ const getDealEnd = (product) => {
   return value ? new Date(value).getTime() : null;
 };
 
+// ==========================================
+// COUNTDOWN FORMAT
+// ==========================================
+
 const formatCountdown = (endTime, currentTime) => {
   const difference = Math.max(0, endTime - currentTime);
 
-  const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+  const days = Math.floor(
+    difference / (1000 * 60 * 60 * 24)
+  );
+
   const hours = Math.floor(
     (difference / (1000 * 60 * 60)) % 24
   );
+
   const minutes = Math.floor(
     (difference / (1000 * 60)) % 60
   );
-  const seconds = Math.floor((difference / 1000) % 60);
+
+  const seconds = Math.floor(
+    (difference / 1000) % 60
+  );
 
   return {
     days: String(days).padStart(2, "0"),
@@ -68,6 +92,7 @@ const formatCountdown = (endTime, currentTime) => {
 
 function FlashDeals() {
   const { t } = useTranslation();
+
   const outletContext = useOutletContext() || {};
   const { addToCart } = outletContext;
 
@@ -75,7 +100,6 @@ function FlashDeals() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Current time updates every second for countdown
   const [currentTime, setCurrentTime] = useState(Date.now());
 
   // ==========================================
@@ -108,6 +132,9 @@ function FlashDeals() {
           ? response
           : response?.results || response?.data || [];
 
+        // Debug API response
+        console.log("FLASH DEAL PRODUCT DATA:", data);
+
         if (active) {
           setProducts(data);
         }
@@ -139,13 +166,21 @@ function FlashDeals() {
     const startTime = getDealStart(product);
     const endTime = getDealEnd(product);
 
-    // Future deals should not appear yet
-    if (startTime && !Number.isNaN(startTime) && currentTime < startTime) {
+    // Future deals should not appear yet.
+    if (
+      startTime &&
+      !Number.isNaN(startTime) &&
+      currentTime < startTime
+    ) {
       return false;
     }
 
-    // Expired deals should disappear automatically
-    if (endTime && !Number.isNaN(endTime) && currentTime >= endTime) {
+    // Expired deals should disappear automatically.
+    if (
+      endTime &&
+      !Number.isNaN(endTime) &&
+      currentTime >= endTime
+    ) {
       return false;
     }
 
@@ -170,10 +205,11 @@ function FlashDeals() {
     }
 
     const dealPrice = Number(
-      product.flash_deal_price || product.selling_price || 0
+      product.flash_deal_price ||
+      product.selling_price ||
+      0
     );
 
-    // Send Flash Deal price to cart
     const cartProduct = {
       ...product,
       selling_price: dealPrice,
@@ -199,65 +235,18 @@ function FlashDeals() {
   return (
     <main className="flash-page">
 
-      {/* HERO */}
-      <section className="flash-hero">
-        <div className="flash-hero-content">
-          <span className="flash-eyebrow">
-            <Zap size={15} fill="currentColor" />
-            {t("exclusiveLimitedOffers")}
-          </span>
-
-          <h1>
-            {t("flash")} <span>{t("dealsTitle")}</span>
-            <br />
-            {t("unmissablePrices")}
-          </h1>
-
-          <p>{t("flashHeroDescription")}</p>
-
-          <Link to="/shop" className="flash-shop-btn">
-            {t("exploreAllProducts")}
-            <ArrowRight size={18} />
-          </Link>
-        </div>
-
-        <div className="flash-hero-art">
-          <div className="flash-glow"></div>
-
-          <div className="flash-circle">
-            <Zap size={105} fill="currentColor" />
-          </div>
-
-          <span className="flash-art-label">
-            {t("hotDeals")}
-          </span>
-
-          <span className="flash-art-small">
-            {t("limitedOffers")}
-          </span>
-        </div>
-
-        <div className="flash-hero-bottom">
-          <span>
-            <Flame size={16} />
-            {t("hottestOffers")}
-          </span>
-
-          <span>
-            <Clock size={16} />
-            {t("limitedStock")}
-          </span>
-
-          <span>
-            <Tag size={16} />
-            {t("amazingDiscounts")}
-          </span>
-        </div>
-      </section>
+      {/* PAGE BANNER */}
+      <PageBanner
+        image="/banners/zaylo-dark-flash-deals.jpg"
+        title="Flash Deals - Limited Time Offers"
+        to="/shop"
+      />
 
       {/* DEALS SECTION */}
       <section className="flash-products-section">
+
         <div className="flash-section-header">
+
           <div>
             <span className="flash-section-label">
               {t("dontMissOut")}
@@ -272,6 +261,7 @@ function FlashDeals() {
             {t("shopAll")}
             <ArrowRight size={17} />
           </Link>
+
         </div>
 
         {/* LOADING */}
@@ -291,6 +281,7 @@ function FlashDeals() {
         {/* EMPTY */}
         {!loading && !error && activeProducts.length === 0 && (
           <div className="flash-empty">
+
             <Zap size={45} />
 
             <h3>{t("noFlashDeals")}</h3>
@@ -300,19 +291,25 @@ function FlashDeals() {
             <Link to="/shop">
               {t("exploreShopAll")}
             </Link>
+
           </div>
         )}
 
         {/* PRODUCT GRID */}
         {!loading && !error && activeProducts.length > 0 && (
           <div className="flash-grid">
-            {activeProducts.map((product) => {
+
+            {activeProducts.slice(0, 4).map((product) => {
+
               const name =
                 product.product_name ||
                 product.name ||
                 "ZAYLO Product";
 
-              // Flash Deal price
+              const productId =
+                product.product_id || product.id;
+
+              // Flash deal price
               const price = Number(
                 product.flash_deal_price ||
                 product.selling_price ||
@@ -346,25 +343,52 @@ function FlashDeals() {
                 ? formatCountdown(endTime, currentTime)
                 : null;
 
-              const productId =
-                product.product_id || product.id;
+              // Pass flash deal price to cart control.
+              const cartProduct = {
+                ...product,
+                selling_price: price,
+                price,
+              };
+
+              const productImage = getImage(product);
 
               return (
                 <article
                   className="flash-card"
                   key={productId}
                 >
+
                   {/* PRODUCT IMAGE */}
                   <Link
                     to={`/product/${productId}`}
                     className="flash-image-wrap"
                   >
-                    {getImage(product) ? (
-                      <img
-                        src={getImage(product)}
-                        alt={name}
-                        loading="lazy"
-                      />
+
+                    {productImage ? (
+                      <>
+                        <img
+                          src={productImage}
+                          alt={name}
+                          loading="lazy"
+                          onError={(event) => {
+                            event.currentTarget.style.display = "none";
+
+                            const fallback =
+                              event.currentTarget.nextElementSibling;
+
+                            if (fallback) {
+                              fallback.style.display = "flex";
+                            }
+                          }}
+                        />
+
+                        <div
+                          className="flash-no-image"
+                          style={{ display: "none" }}
+                        >
+                          <ShoppingBag size={36} />
+                        </div>
+                      </>
                     ) : (
                       <div className="flash-no-image">
                         <ShoppingBag size={36} />
@@ -387,16 +411,16 @@ function FlashDeals() {
                         {t("soldOut")}
                       </span>
                     )}
+
                   </Link>
 
+                  {/* PRODUCT DETAILS */}
                   <div className="flash-card-details">
 
-                    {/* BRAND */}
                     <span className="flash-brand">
                       {product.brand || "ZAYLO"}
                     </span>
 
-                    {/* PRODUCT NAME */}
                     <Link
                       to={`/product/${productId}`}
                       className="flash-product-name"
@@ -404,8 +428,9 @@ function FlashDeals() {
                       {name}
                     </Link>
 
-                    {/* COUNTDOWN TIMER */}
+                    {/* COUNTDOWN */}
                     <div className="flash-countdown">
+
                       <div className="flash-countdown-heading">
                         <Clock size={15} />
                         <span>Deal ends in</span>
@@ -413,6 +438,7 @@ function FlashDeals() {
 
                       {countdown ? (
                         <div className="flash-timer-units">
+
                           <div className="flash-time-box">
                             <strong>{countdown.days}</strong>
                             <small>Days</small>
@@ -438,16 +464,19 @@ function FlashDeals() {
                             <strong>{countdown.seconds}</strong>
                             <small>Sec</small>
                           </div>
+
                         </div>
                       ) : (
                         <span className="flash-timer-unavailable">
                           Timer unavailable
                         </span>
                       )}
+
                     </div>
 
                     {/* PRICE */}
                     <div className="flash-price-row">
+
                       <div>
                         <strong>
                           ₹{formatPrice(price)}
@@ -466,22 +495,27 @@ function FlashDeals() {
                         )}
                       </div>
 
-                      {/* ADD TO CART */}
-                      <button
-                        type="button"
-                        disabled={soldOut}
-                        onClick={() => handleAddToCart(product)}
-                        aria-label={t("addToCart")}
-                      >
-                        {soldOut ? "×" : "+"}
-                      </button>
+                      {/* QUANTITY CONTROL */}
+                      {soldOut ? (
+                        <span className="flash-sold-label">
+                          {t("soldOut")}
+                        </span>
+                      ) : (
+                        <ProductQuantityControl
+                          product={cartProduct}
+                        />
+                      )}
+
                     </div>
+
                   </div>
                 </article>
               );
             })}
+
           </div>
         )}
+
       </section>
     </main>
   );

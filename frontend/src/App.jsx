@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import {
   Routes,
@@ -28,21 +29,385 @@ import TodayTopDeals from "./pages/TodayTopDeals.jsx";
 
 import CustomerLayout from "./Navbar/CustomerLayout.jsx";
 import Chatbot from "./components/Chatbot.jsx";
+import Footer from "./components/Footer.jsx";
 
 import Notifications from "./pages/Notifications.jsx";
 import SentAnnouncementHistory from "./pages/SentAnnouncementHistory.jsx";
+
 import {
   captureReferralFromUrl,
-  consumePostLoginRedirect,
-  peekPostLoginRedirect,
-  savePostLoginRedirect,
 } from "./utils/referral.js";
+
+// ============================================
+// ZAYLO CUSTOMER ONBOARDING SLIDES
+// ============================================
+
+const onboardingSlides = [
+  {
+    icon: "🔔",
+    title: "Stay Updated with Notifications",
+    description:
+      "Never miss an important update! Get notifications about your orders, delivery status and latest updates from ZAYLO.",
+    points: [
+      "Get order confirmation updates",
+      "Track your delivery status",
+      "Stay updated with real-time notifications",
+    ],
+  },
+  {
+    icon: "❤️",
+    title: "Save Your Favourite Products",
+    description:
+      "Found something you love? Add it to your Wishlist and access your favourite products whenever you want.",
+    points: [
+      "Save products you love",
+      "View your saved products anytime",
+      "Find your favourite products easily",
+    ],
+  },
+  {
+    icon: "📍",
+    title: "Set Your Delivery Location",
+    description:
+      "Allow location access to detect your current location and get a more convenient shopping experience.",
+    points: [
+      "Detect your current location",
+      "Set your preferred delivery location",
+      "Get location-based shopping convenience",
+    ],
+  },
+  {
+    icon: "🌐",
+    title: "Shop in Your Preferred Language",
+    description:
+      "Make shopping easier by choosing your preferred language. Explore ZAYLO in the language you understand.",
+    points: [
+      "English",
+      "తెలుగు (Telugu)",
+      "हिन्दी (Hindi)",
+    ],
+  },
+];
+
+// ============================================
+// ONBOARDING POPUP COMPONENT
+// ============================================
+
+function OnboardingPopup({ onClose }) {
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  const currentSlide = onboardingSlides[activeSlide];
+
+  const nextSlide = () => {
+    if (activeSlide < onboardingSlides.length - 1) {
+      setActiveSlide((prev) => prev + 1);
+    } else {
+      onClose();
+    }
+  };
+
+  const previousSlide = () => {
+    if (activeSlide > 0) {
+      setActiveSlide((prev) => prev - 1);
+    }
+  };
+
+  // AUTO SLIDE EVERY 4 SECONDS
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setActiveSlide((prev) => {
+        if (prev >= onboardingSlides.length - 1) {
+          return 0;
+        }
+
+        return prev + 1;
+      });
+    }, 4000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 99999,
+        background: "rgba(3, 12, 25, 0.78)",
+        backdropFilter: "blur(8px)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "18px",
+      }}
+    >
+      <div
+        style={{
+          width: "100%",
+          maxWidth: "570px",
+          background: "#ffffff",
+          borderRadius: "22px",
+          overflow: "hidden",
+          boxShadow: "0 25px 80px rgba(0,0,0,0.30)",
+          position: "relative",
+          fontFamily: "inherit",
+        }}
+      >
+        {/* HEADER */}
+        <div
+          style={{
+            background: "#071b2e",
+            padding: "24px 25px",
+            textAlign: "center",
+            color: "#ffffff",
+          }}
+        >
+          <div
+            style={{
+              fontSize: "23px",
+              fontWeight: "800",
+            }}
+          >
+            Welcome to ZAYLO!
+          </div>
+
+          <p
+            style={{
+              margin: "8px 0 0",
+              color: "#c4d2df",
+              fontSize: "13px",
+            }}
+          >
+            Let's make your shopping experience better.
+          </p>
+        </div>
+
+        {/* CLOSE BUTTON */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close onboarding"
+          style={{
+            position: "absolute",
+            top: "14px",
+            right: "15px",
+            width: "32px",
+            height: "32px",
+            border: "none",
+            borderRadius: "50%",
+            background: "rgba(255,255,255,0.15)",
+            color: "#ffffff",
+            fontSize: "21px",
+            cursor: "pointer",
+          }}
+        >
+          ×
+        </button>
+
+        {/* SLIDE CONTENT */}
+        <div
+          style={{
+            padding: "34px 32px 25px",
+            textAlign: "center",
+            minHeight: "320px",
+            boxSizing: "border-box",
+          }}
+        >
+          <div
+            key={activeSlide}
+            style={{
+              animation: "zayloOnboardingFade 0.4s ease",
+            }}
+          >
+            <div
+              style={{
+                width: "95px",
+                height: "95px",
+                margin: "0 auto 20px",
+                borderRadius: "25px",
+                background: "#e9fff6",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "48px",
+              }}
+            >
+              {currentSlide.icon}
+            </div>
+
+            <div
+              style={{
+                color: "#10243b",
+                fontSize: "21px",
+                fontWeight: "800",
+                marginBottom: "12px",
+              }}
+            >
+              {currentSlide.title}
+            </div>
+
+            <p
+              style={{
+                color: "#667487",
+                fontSize: "14px",
+                lineHeight: "1.7",
+                margin: "0 auto 20px",
+                maxWidth: "430px",
+              }}
+            >
+              {currentSlide.description}
+            </p>
+
+            <div
+              style={{
+                textAlign: "left",
+                maxWidth: "390px",
+                margin: "0 auto",
+              }}
+            >
+              {currentSlide.points.map((point, index) => (
+                <div
+                  key={index}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    marginBottom: "11px",
+                    color: "#34465a",
+                    fontSize: "13px",
+                  }}
+                >
+                  <span
+                    style={{
+                      color: "#13ad78",
+                      fontWeight: "900",
+                      fontSize: "17px",
+                    }}
+                  >
+                    ✓
+                  </span>
+
+                  {point}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* SLIDE INDICATORS */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "center",
+            gap: "9px",
+            marginBottom: "22px",
+          }}
+        >
+          {onboardingSlides.map((slide, index) => (
+            <button
+              type="button"
+              key={index}
+              onClick={() => setActiveSlide(index)}
+              aria-label={`Go to slide ${index + 1}`}
+              style={{
+                width: activeSlide === index ? "27px" : "9px",
+                height: "9px",
+                borderRadius: "20px",
+                border: "none",
+                background:
+                  activeSlide === index ? "#13b982" : "#d7e0e8",
+                cursor: "pointer",
+                transition: "all 0.3s ease",
+                padding: 0,
+              }}
+            />
+          ))}
+        </div>
+
+        {/* FOOTER BUTTONS */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+            padding: "0 25px 25px",
+          }}
+        >
+          <button
+            type="button"
+            onClick={previousSlide}
+            disabled={activeSlide === 0}
+            style={{
+              padding: "12px 19px",
+              border: "1px solid #dce4eb",
+              borderRadius: "10px",
+              background: "#ffffff",
+              color: activeSlide === 0 ? "#b9c2cc" : "#24364b",
+              cursor: activeSlide === 0 ? "not-allowed" : "pointer",
+              fontWeight: "700",
+            }}
+          >
+            Previous
+          </button>
+
+          <div
+            style={{
+              color: "#8995a3",
+              fontSize: "12px",
+              fontWeight: "700",
+            }}
+          >
+            {activeSlide + 1} / {onboardingSlides.length}
+          </div>
+
+          <button
+            type="button"
+            onClick={nextSlide}
+            style={{
+              padding: "12px 22px",
+              border: "none",
+              borderRadius: "10px",
+              background: "#13b982",
+              color: "#ffffff",
+              cursor: "pointer",
+              fontWeight: "800",
+              boxShadow: "0 5px 15px rgba(19,185,130,0.22)",
+            }}
+          >
+            {activeSlide === onboardingSlides.length - 1
+              ? "Get Started"
+              : "Next →"}
+          </button>
+        </div>
+      </div>
+
+      <style>
+        {`
+          @keyframes zayloOnboardingFade {
+            from {
+              opacity: 0;
+              transform: translateY(10px);
+            }
+            to {
+              opacity: 1;
+              transform: translateY(0);
+            }
+          }
+        `}
+      </style>
+    </div>
+  );
+}
+
+// ============================================
+// MAIN APP CONTENT
+// ============================================
 
 function AppContent() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Capture referral params eagerly so a <Navigate to="/login" /> guard never drops them.
   captureReferralFromUrl(location.pathname, location.search);
 
   const [user, setUser] = useState(() => {
@@ -70,6 +435,13 @@ function AppContent() {
     }
   });
 
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [onboardingPending, setOnboardingPending] = useState(false);
+
+  // ==========================================
+  // LOGIN HANDLER
+  // ==========================================
+
   const handleSignin = (loggedInUser) => {
     if (
       !loggedInUser ||
@@ -91,54 +463,114 @@ function AppContent() {
       role: loggedInUser.role,
     };
 
+    // SAVE TOKENS
     sessionStorage.setItem("zaylo_access_token", loggedInUser.access);
     sessionStorage.setItem("zaylo_refresh_token", loggedInUser.refresh);
+
     sessionStorage.setItem(
       "zaylo_session",
       JSON.stringify(authenticatedUser)
     );
+
     localStorage.setItem("access", loggedInUser.access);
     localStorage.setItem("refresh", loggedInUser.refresh);
 
+    // CLEAR ANY OLD RETURN PAGE
+    sessionStorage.removeItem("zaylo_return_after_login");
+
     setUser(authenticatedUser);
+
+    // CUSTOMER ONBOARDING
+    if (authenticatedUser.role === "customer") {
+      setOnboardingPending(true);
+    } else {
+      setOnboardingPending(false);
+      setShowOnboarding(false);
+    }
   };
+
+  // ==========================================
+  // ONBOARDING POPUP
+  // OPEN AFTER CUSTOMER LOGIN
+  // ==========================================
+
+  useEffect(() => {
+    if (
+      onboardingPending &&
+      user?.role === "customer" &&
+      location.pathname !== "/login" &&
+      location.pathname !== "/signup" &&
+      !location.pathname.startsWith("/admin")
+    ) {
+      setShowOnboarding(true);
+      setOnboardingPending(false);
+    }
+  }, [onboardingPending, user, location.pathname]);
+
+  // ==========================================
+  // UPDATE USER
+  // ==========================================
 
   const handleUserUpdate = (updatedUser) => {
     if (!updatedUser) return;
+
     const nextUser = {
       id: updatedUser.id || user?.id,
       name: updatedUser.name || user?.name || "",
       email: updatedUser.email || user?.email || "",
       role: updatedUser.role || user?.role || "customer",
     };
+
     sessionStorage.setItem("zaylo_session", JSON.stringify(nextUser));
     setUser(nextUser);
   };
 
-  const handleLogout = () => {
-    setUser(null);
+  // ==========================================
+  // LOGOUT HANDLER
+  // CUSTOMER LOGOUT -> LOGIN PAGE
+  // NEXT LOGIN -> HOME PAGE
+  // ==========================================
 
+  const handleLogout = () => {
+    // REMOVE OLD RETURN PAGE
+    sessionStorage.removeItem("zaylo_return_after_login");
+
+    // CLEAR USER STATE
+    setUser(null);
+    setShowOnboarding(false);
+    setOnboardingPending(false);
+
+    // CLEAR SESSION STORAGE
     sessionStorage.removeItem("zaylo_session");
     sessionStorage.removeItem("zaylo_access_token");
     sessionStorage.removeItem("zaylo_refresh_token");
+
+    // CLEAR LOCAL STORAGE TOKENS
     localStorage.removeItem("access");
     localStorage.removeItem("refresh");
     localStorage.removeItem("zaylo_access_token");
 
+    // GO TO LANDING PAGE
     navigate("/", { replace: true });
   };
 
-  const defaultAuthenticatedPath =
-    user?.role === "admin" ? "/admin" : peekPostLoginRedirect("/home");
+  // ==========================================
+  // DEFAULT AUTHENTICATED PATH
+  // CUSTOMER -> HOME
+  // ADMIN -> ADMIN DASHBOARD
+  // ==========================================
 
-  useEffect(() => {
-    captureReferralFromUrl(location.pathname, location.search);
-    if (!user) {
-      savePostLoginRedirect(location.pathname, location.search);
-    } else if (user.role === "customer" && location.pathname !== "/login") {
-      consumePostLoginRedirect("/home");
-    }
-  }, [location.pathname, location.search, user]);
+  const defaultAuthenticatedPath =
+    user?.role === "admin" ? "/admin" : "/home";
+
+  const hideFooter =
+    location.pathname === "/login" ||
+    location.pathname === "/signup" ||
+    location.pathname.startsWith("/admin");
+
+  // ==========================================
+  // ROUTES
+  // ==========================================
 
   return (
     <div className="app-shell">
@@ -175,14 +607,16 @@ function AppContent() {
           element={
             user?.role === "customer" ? (
               <>
-                <CustomerLayout user={user} onLogout={handleLogout} />
+                <CustomerLayout
+                  user={user}
+                  onLogout={handleLogout}
+                />
                 <Chatbot />
               </>
             ) : user?.role === "admin" ? (
               <Navigate to="/admin" replace />
             ) : (
               (() => {
-                savePostLoginRedirect(location.pathname, location.search);
                 return <Navigate to="/login" replace />;
               })()
             )
@@ -195,55 +629,76 @@ function AppContent() {
 
           <Route
             path="/home"
-            element={<HomePage user={user} onLogout={handleLogout} />}
+            element={
+              <HomePage
+                user={user}
+                onLogout={handleLogout}
+              />
+            }
           />
 
           <Route path="/shop" element={<ShopAll />} />
           <Route path="/shop-all" element={<ShopAll />} />
           <Route path="/products" element={<ShopAll />} />
+
           <Route
             path="/fashion"
             element={<CategoryPage category="Fashion" />}
           />
+
           <Route
             path="/electronics"
             element={<CategoryPage category="Electronics" />}
           />
+
           <Route
             path="/home-living"
             element={<CategoryPage category="Home & Living" />}
           />
+
           <Route
             path="/beauty"
             element={<CategoryPage category="Beauty" />}
           />
+
           <Route
             path="/footwear"
             element={<CategoryPage category="Footwear" />}
           />
+
           <Route
             path="/accessories"
             element={<CategoryPage category="Accessories" />}
           />
+
           <Route path="/deals" element={<TodayTopDeals />} />
 
           <Route
             path="/product/:productId"
             element={<ProductDetailPage />}
           />
+
           <Route path="/cart" element={<CartPage />} />
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/orders" element={<OrdersPage />} />
+
           <Route
             path="/account"
             element={
-              <AccountPage user={user} onUserUpdate={handleUserUpdate} />
+              <AccountPage
+                user={user}
+                onUserUpdate={handleUserUpdate}
+              />
             }
           />
+
           <Route
             path="/profile"
             element={
-              <AccountPage user={user} onUserUpdate={handleUserUpdate} />
+              <AccountPage
+                user={user}
+                onUserUpdate={handleUserUpdate}
+              />
             }
           />
 
@@ -259,7 +714,10 @@ function AppContent() {
           path="/admin"
           element={
             user?.role === "admin" ? (
-              <AdminDashboard user={user} onLogout={handleLogout} />
+              <AdminDashboard
+                user={user}
+                onLogout={handleLogout}
+              />
             ) : user?.role === "customer" ? (
               <Navigate to="/home" replace />
             ) : (
@@ -286,10 +744,23 @@ function AppContent() {
         <Route
           path="*"
           element={
-            <Navigate to={user ? defaultAuthenticatedPath : "/"} replace />
+            <Navigate
+              to={user ? defaultAuthenticatedPath : "/"}
+              replace
+            />
           }
         />
       </Routes>
+
+      {/* FOOTER */}
+      {!hideFooter && <Footer />}
+
+      {/* CUSTOMER ONBOARDING POPUP */}
+      {showOnboarding && user?.role === "customer" && (
+        <OnboardingPopup
+          onClose={() => setShowOnboarding(false)}
+        />
+      )}
     </div>
   );
 }

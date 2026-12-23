@@ -1,19 +1,75 @@
 
 import React, { useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Flame,
-  Clock3,
-  ShoppingBag,
   ArrowRight,
   Zap,
-  Tag,
   Sparkles,
+  Trophy,
+  Clock3,
 } from "lucide-react";
+
 import { resolveMediaUrl } from "../utils/api.js";
 import { fetchTodayTopDeals } from "../utils/store.js";
+
 import "./TodayTopDeals.css";
+import "./TrendingNow.css";
+
+import PageBanner from "../components/PageBanner.jsx";
+import ProductQuantityControl from "../components/ProductQuantityControl.jsx";
+
+// ==========================================
+// 24 HOURS DEAL TIMER CONFIGURATION
+// ==========================================
+
+const DEAL_DURATION = 24 * 60 * 60 * 1000;
+const DEAL_STORAGE_KEY = "zaylo_today_top_deal_expiry";
+
+// ==========================================
+// GET SAVED EXPIRY DATA
+// ==========================================
+
+const getSavedDealExpiries = () => {
+  try {
+    return JSON.parse(
+      localStorage.getItem(DEAL_STORAGE_KEY) || "{}"
+    );
+  } catch (error) {
+    console.error("Deal expiry storage error:", error);
+    return {};
+  }
+};
+
+// ==========================================
+// FORMAT COUNTDOWN
+// ==========================================
+
+const formatRemainingTime = (milliseconds) => {
+  const totalSeconds = Math.max(
+    0,
+    Math.floor(milliseconds / 1000)
+  );
+
+  const hours = Math.floor(totalSeconds / 3600);
+
+  const minutes = Math.floor(
+    (totalSeconds % 3600) / 60
+  );
+
+  const seconds = totalSeconds % 60;
+
+  return {
+    hours: String(hours).padStart(2, "0"),
+    minutes: String(minutes).padStart(2, "0"),
+    seconds: String(seconds).padStart(2, "0"),
+  };
+};
+
+// ==========================================
+// PRODUCT IMAGE
+// ==========================================
 
 const getProductImage = (product) => {
   const image =
@@ -25,20 +81,66 @@ const getProductImage = (product) => {
   return resolveMediaUrl(image);
 };
 
+// ==========================================
+// PRODUCT CATEGORY
+// ==========================================
+
+const getProductCategory = (product) => {
+  const category =
+    product.category?.name ||
+    product.category_name ||
+    product.category ||
+    product.brand ||
+    "ZAYLO";
+
+  return typeof category === "string"
+    ? category
+    : "ZAYLO";
+};
+
+// ==========================================
+// TODAY TOP DEALS PAGE
+// ==========================================
+
 function TodayTopDeals() {
   const { t } = useTranslation();
-  const outletContext = useOutletContext() || {};
-  const { addToCart } = outletContext;
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Live countdown time
+  const [currentTime, setCurrentTime] = useState(Date.now());
+
+  // Saved product expiry times
+  const [dealExpiries, setDealExpiries] = useState(
+    getSavedDealExpiries
+  );
+
+  // ==========================================
+  // COUNTDOWN TIMER - UPDATE EVERY SECOND
+  // ==========================================
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(Date.now());
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  // ==========================================
+  // FETCH TODAY TOP DEALS
+  // ==========================================
 
   useEffect(() => {
     let active = true;
 
     const loadDeals = async () => {
       try {
+        setLoading(true);
+        setError("");
+
         const response = await fetchTodayTopDeals();
 
         const data = Array.isArray(response)
@@ -52,10 +154,14 @@ function TodayTopDeals() {
         console.error("Today's top deals error:", err);
 
         if (active) {
-          setError(err.message || t("unableToLoadTodayDeals"));
+          setError(
+            err.message || t("unableToLoadTodayDeals")
+          );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
@@ -64,94 +170,105 @@ function TodayTopDeals() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
+
+  // ==========================================
+  // INITIALIZE 24-HOUR EXPIRY
+  // ==========================================
+
+  useEffect(() => {
+    if (!products.length) return;
+
+    const saved = getSavedDealExpiries();
+    const updated = { ...saved };
+
+    products.forEach((product) => {
+      const id = String(
+        product.product_id || product.id
+      );
+
+      if (!id || id === "undefined") return;
+
+      // Start timer only once.
+      // Refresh chesina timer reset avvadu.
+      if (!updated[id]) {
+        updated[id] = Date.now() + DEAL_DURATION;
+      }
+    });
+
+    localStorage.setItem(
+      DEAL_STORAGE_KEY,
+      JSON.stringify(updated)
+    );
+
+    setDealExpiries(updated);
+  }, [products]);
+
+  // ==========================================
+  // FILTER EXPIRED PRODUCTS
+  // ==========================================
+
+  const activeProducts = products.filter((product) => {
+    const id = String(
+      product.product_id || product.id
+    );
+
+    const expiry = dealExpiries[id];
+
+    return expiry && currentTime < expiry;
+  });
+
+  // ==========================================
+  // PRICE FORMAT
+  // ==========================================
 
   const formatPrice = (price) =>
     Number(price || 0).toLocaleString("en-IN");
 
+  // ==========================================
+  // DISCOUNT
+  // ==========================================
+
   const getDiscount = (product) => {
     const mrp = Number(product.mrp || 0);
-    const sellingPrice = Number(product.selling_price || 0);
 
-    if (mrp <= sellingPrice || mrp <= 0) return 0;
+    const sellingPrice = Number(
+      product.selling_price || 0
+    );
 
-    return Math.round(((mrp - sellingPrice) / mrp) * 100);
-  };
-
-  const handleAddToCart = (product) => {
-    if (Number(product.stock_quantity || 0) <= 0) {
-      alert(t("productCurrentlySoldOut"));
-      return;
+    if (mrp <= sellingPrice || mrp <= 0) {
+      return 0;
     }
 
-    if (addToCart) {
-      addToCart(product);
-      return;
-    }
-
-    alert(
-      t("productSelected", {
-        name: product.product_name || product.name,
-      })
+    return Math.round(
+      ((mrp - sellingPrice) / mrp) * 100
     );
   };
 
+  // ==========================================
+  // RENDER
+  // ==========================================
+
   return (
     <main className="today-deals-page">
-      <section className="today-deals-hero">
-        <div className="today-deals-glow glow-one"></div>
-        <div className="today-deals-glow glow-two"></div>
 
-        <div className="today-deals-hero-content">
-          <span className="today-deals-eyebrow">
-            <Sparkles size={16} />
-            {t("handpickedForToday")}
-          </span>
+      {/* PAGE BANNER */}
 
-          <h1>
-            {t("todaysTop")}
-            <br />
-            <span>{t("dealsTitle")}</span>
-          </h1>
+      <PageBanner
+        image="/banners/zaylo-dark-top-deals.jpg"
+        title="Today's Top Deals"
+        anchor="#today-deals-products"
+      />
 
-          <p>{t("todayDealsHeroDescription")}</p>
-
-          <a href="#today-deals-products" className="today-deals-cta">
-            {t("exploreTodaysDeals")}
-            <ArrowRight size={18} />
-          </a>
-
-          <div className="today-deals-highlight">
-            <Zap size={19} />
-            <span>{t("exclusiveOffersLimitedStock")}</span>
-          </div>
-        </div>
-
-        <div className="today-deals-hero-art">
-          <div className="today-deals-ring ring-one"></div>
-          <div className="today-deals-ring ring-two"></div>
-
-          <div className="today-deals-flame">
-            <Flame size={105} strokeWidth={1.3} />
-          </div>
-
-          <div className="today-deals-floating deal-float-one">
-            <Tag size={16} />
-            {t("hotDeal")}
-          </div>
-
-          <div className="today-deals-floating deal-float-two">
-            <Zap size={16} />
-            {t("todayOnly")}
-          </div>
-        </div>
-      </section>
+      {/* PRODUCTS SECTION */}
 
       <section
         className="today-deals-products"
         id="today-deals-products"
       >
+
         <div className="today-deals-section-header">
+
           <div>
             <span className="today-deals-section-label">
               {t("dontMissOut")}
@@ -162,14 +279,22 @@ function TodayTopDeals() {
               <Flame size={27} />
             </h2>
 
-            <p>{t("todayDealsSectionDescription")}</p>
+            <p>
+              {t("todayDealsSectionDescription")}
+            </p>
           </div>
 
-          <Link to="/shop" className="today-deals-view-all">
+          <Link
+            to="/shop"
+            className="today-deals-view-all"
+          >
             {t("shopAll")}
             <ArrowRight size={17} />
           </Link>
+
         </div>
+
+        {/* LOADING */}
 
         {loading && (
           <div className="today-deals-message">
@@ -177,129 +302,308 @@ function TodayTopDeals() {
           </div>
         )}
 
+        {/* ERROR */}
+
         {!loading && error && (
-          <div className="today-deals-message">{error}</div>
+          <div className="today-deals-message">
+            {error}
+          </div>
         )}
 
-        {!loading && !error && products.length === 0 && (
-          <div className="today-deals-empty">
-            <div className="today-deals-empty-icon">
-              <Flame size={42} />
+        {/* EMPTY */}
+
+        {!loading &&
+          !error &&
+          activeProducts.length === 0 && (
+            <div className="today-deals-empty">
+
+              <div className="today-deals-empty-icon">
+                <Flame size={42} />
+              </div>
+
+              <h3>{t("noDealsAvailableToday")}</h3>
+
+              <p>{t("newDealsComingSoon")}</p>
+
+              <Link to="/shop">
+                {t("exploreAllProducts")}
+                <ArrowRight size={17} />
+              </Link>
+
             </div>
+          )}
 
-            <h3>{t("noDealsAvailableToday")}</h3>
+        {/* PRODUCT GRID */}
 
-            <p>{t("newDealsComingSoon")}</p>
+        {!loading &&
+          !error &&
+          activeProducts.length > 0 && (
+            <div className="today-deals-grid">
 
-            <Link to="/shop">
-              {t("exploreAllProducts")}
-              <ArrowRight size={17} />
-            </Link>
-          </div>
-        )}
+              {activeProducts.slice(0, 4).map(
+                (product, index) => {
 
-        {!loading && !error && products.length > 0 && (
-          <div className="today-deals-grid">
-            {products.map((product, index) => {
-              const name =
-                product.product_name ||
-                product.name ||
-                "ZAYLO Product";
+                  const name =
+                    product.product_name ||
+                    product.name ||
+                    "ZAYLO Product";
 
-              const price = Number(product.selling_price || 0);
-              const mrp = Number(product.mrp || 0);
-              const discount = getDiscount(product);
+                  const productId =
+                    product.product_id || product.id;
 
-              const soldOut =
-                Number(product.stock_quantity || 0) <= 0;
+                  const id = String(productId);
 
-              return (
-                <article
-                  className="today-deals-card"
-                  key={product.product_id || product.id}
-                >
-                  <Link
-                    to={`/product/${product.product_id}`}
-                    className="today-deals-image"
-                  >
-                    {getProductImage(product) ? (
-                      <img
-                        src={getProductImage(product)}
-                        alt={name}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="today-deals-no-image">
-                        <ShoppingBag size={38} />
-                      </div>
-                    )}
+                  const price = Number(
+                    product.selling_price || 0
+                  );
 
-                    <span className="today-deals-hot-badge">
-                      <Flame size={13} />
-                      {t("todaysPick")}
-                    </span>
+                  const mrp = Number(
+                    product.mrp || 0
+                  );
 
-                    {discount > 0 && (
-                      <span className="today-deals-discount">
-                        {discount}% {t("off")}
-                      </span>
-                    )}
+                  const discount = getDiscount(product);
 
-                    {soldOut && (
-                      <span className="today-deals-soldout">
-                        {t("soldOut")}
-                      </span>
-                    )}
+                  const soldOut =
+                    Number(product.stock_quantity || 0) <= 0;
 
-                    <span className="today-deals-number">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                  </Link>
+                  const image = getProductImage(product);
 
-                  <div className="today-deals-card-content">
-                    <span className="today-deals-brand">
-                      {product.brand || "ZAYLO"}
-                    </span>
+                  const category =
+                    getProductCategory(product);
 
-                    <Link
-                      to={`/product/${product.product_id}`}
-                      className="today-deals-name"
+                  const fallbackImage =
+                    `/banners/zaylo-sample-product-${(index % 4) + 1}.jpg`;
+
+                  // 24 HOURS COUNTDOWN
+
+                  const expiry = dealExpiries[id];
+
+                  const remainingTime = expiry
+                    ? Math.max(0, expiry - currentTime)
+                    : 0;
+
+                  const countdown =
+                    formatRemainingTime(remainingTime);
+
+                  return (
+                    <article
+                      className="today-deals-card"
+                      key={productId}
                     >
-                      {name}
-                    </Link>
 
-                    <div className="today-deals-price-row">
-                      <div className="today-deals-prices">
-                        <strong>₹{formatPrice(price)}</strong>
+                      {/* PRODUCT IMAGE */}
 
-                        {mrp > price && (
-                          <del>₹{formatPrice(mrp)}</del>
+                      <Link
+                        to={`/product/${productId}`}
+                        className="today-deals-image"
+                      >
+
+                        {image ? (
+                          <img
+                            src={image}
+                            alt={name}
+                            loading="lazy"
+                            onError={(event) => {
+                              event.currentTarget.onerror = null;
+                              event.currentTarget.src =
+                                fallbackImage;
+                            }}
+                          />
+                        ) : (
+                          <img
+                            className="today-deals-fallback-image"
+                            src={fallbackImage}
+                            alt={name}
+                            loading="lazy"
+                          />
                         )}
+
+                        {/* DISCOUNT BADGE */}
+
+                        {discount > 0 && (
+                          <span className="today-deals-discount">
+                            {discount}% {t("off")}
+                          </span>
+                        )}
+
+                        {/* SOLD OUT */}
+
+                        {soldOut && (
+                          <span className="today-deals-soldout">
+                            {t("soldOut")}
+                          </span>
+                        )}
+
+                      </Link>
+
+                      {/* PRODUCT DETAILS */}
+
+                      <div className="today-deals-card-content">
+
+                        {/* CATEGORY */}
+
+                        <span className="today-deals-brand">
+                          {category}
+                        </span>
+
+                        {/* PRODUCT NAME */}
+
+                        <Link
+                          to={`/product/${productId}`}
+                          className="today-deals-name"
+                        >
+                          {name}
+                        </Link>
+
+                        {/* 24 HOURS COUNTDOWN */}
+
+                        <div className="today-deals-countdown">
+
+                          <Clock3 size={15} />
+
+                          <span>Deal ends in</span>
+
+                          <strong>
+                            {countdown.hours}:
+                            {countdown.minutes}:
+                            {countdown.seconds}
+                          </strong>
+
+                        </div>
+
+                        {/* PRICE + QUANTITY */}
+
+                        <div className="today-deals-price-row">
+
+                          <div className="today-deals-prices">
+
+                            <strong>
+                              ₹{formatPrice(price)}
+                            </strong>
+
+                            {mrp > price && (
+                              <del>
+                                ₹{formatPrice(mrp)}
+                              </del>
+                            )}
+
+                          </div>
+
+                          {soldOut ? (
+                            <span className="today-deals-soldout-label">
+                              {t("soldOut")}
+                            </span>
+                          ) : (
+                            <ProductQuantityControl
+                              product={product}
+                            />
+                          )}
+
+                        </div>
+
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={soldOut}
-                        onClick={() => handleAddToCart(product)}
-                        aria-label={t("addProductToCart", { name })}
-                      >
-                        <ShoppingBag size={17} />
-                      </button>
-                    </div>
+                    </article>
+                  );
+                }
+              )}
 
-                    <div className="today-deals-stock">
-                      <span></span>
-                      {soldOut
-                        ? t("currentlyUnavailable")
-                        : t("dealAvailable")}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+            </div>
+          )}
+
       </section>
+
+      {/* EXPLORE MORE COLLECTIONS */}
+
+      <section
+        className="trending-quick-links deals-quick-links"
+        aria-label="Explore collections"
+      >
+
+        <div className="trending-quick-links-heading">
+
+          <span>EXPLORE MORE</span>
+
+          <h2>Shop Our Featured Collections</h2>
+
+          <p>
+            Choose a collection to explore the latest ZAYLO picks and offers.
+          </p>
+
+        </div>
+
+        <div className="trending-quick-links-grid">
+
+          <Link
+            to="/trending"
+            className="trending-quick-card trending-quick-card-purple"
+          >
+            <span className="trending-quick-icon">
+              <Sparkles size={25} />
+            </span>
+
+            <span className="trending-quick-kicker">
+              FRESH PICKS
+            </span>
+
+            <strong>Trending Now</strong>
+
+            <small>What everyone loves</small>
+
+            <ArrowRight
+              size={19}
+              className="trending-quick-arrow"
+            />
+          </Link>
+
+          <Link
+            to="/flash-deals"
+            className="trending-quick-card trending-quick-card-orange"
+          >
+            <span className="trending-quick-icon">
+              <Zap size={25} />
+            </span>
+
+            <span className="trending-quick-kicker">
+              LIMITED TIME
+            </span>
+
+            <strong>Flash Deals</strong>
+
+            <small>Big savings, short time</small>
+
+            <ArrowRight
+              size={19}
+              className="trending-quick-arrow"
+            />
+          </Link>
+
+          <Link
+            to="/top-deals"
+            className="trending-quick-card trending-quick-card-gold"
+          >
+            <span className="trending-quick-icon">
+              <Flame size={25} />
+            </span>
+
+            <span className="trending-quick-kicker">
+              TODAY ONLY
+            </span>
+
+            <strong>Today's Top Deals</strong>
+
+            <small>Handpicked daily offers</small>
+
+            <ArrowRight
+              size={19}
+              className="trending-quick-arrow"
+            />
+          </Link>
+
+        </div>
+
+      </section>
+
     </main>
   );
 }

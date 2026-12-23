@@ -92,7 +92,16 @@ def valid_image(image, max_size):
 
     return None
 
+def get_profile_image_url(profile, request):
+    if not profile or not profile.profile_image:
+        return None
 
+    try:
+        return request.build_absolute_uri(profile.profile_image.url)
+    except (ValueError, AttributeError):
+        return None
+
+    
 def serialize_notification(notification, request):
     return {
         "id": notification.id,
@@ -518,8 +527,6 @@ def admin_users_list(request):
     search_query = request.GET.get("search", "").strip()
     role_filter = request.GET.get("role", "").strip().lower()
 
-    # Only customers and affiliates.
-    # Users without a profile are treated as customers.
     users = User.objects.filter(
         is_staff=False,
         is_superuser=False
@@ -531,7 +538,6 @@ def admin_users_list(request):
         "language_preference"
     ).order_by("-date_joined")
 
-    # Role filter
     if role_filter:
 
         if role_filter not in SUPPORTED_ROLES:
@@ -550,7 +556,6 @@ def admin_users_list(request):
                 profile__role=role_filter
             )
 
-    # Search users
     if search_query:
         users = users.filter(
             Q(first_name__icontains=search_query) |
@@ -583,6 +588,7 @@ def admin_users_list(request):
             "email": user.email,
             "phone": profile.phone if profile else "",
             "gender": profile.gender if profile else "",
+            "profile_image": get_profile_image_url(profile, request),
             "language": preference.language if preference else "en",
             "date_joined": user.date_joined,
             "is_active": user.is_active,
@@ -607,7 +613,6 @@ def admin_users_list(request):
         },
         status=status.HTTP_200_OK
     )
-
 
 # =========================================
 # USER LANGUAGE PREFERENCE
@@ -1570,6 +1575,10 @@ def user_profile(request):
         user=user
     ).first()
 
+    # =========================================
+    # GET USER PROFILE
+    # =========================================
+
     if request.method == "GET":
         return Response({
             "id": user.id,
@@ -1578,7 +1587,12 @@ def user_profile(request):
             "phone": profile.phone if profile else "",
             "gender": profile.gender if profile else "",
             "role": get_user_role(user),
+            "profile_image": get_profile_image_url(profile, request),
         }, status=status.HTTP_200_OK)
+
+    # =========================================
+    # PATCH - UPDATE USER PROFILE
+    # =========================================
 
     data = request.data
 
@@ -1597,6 +1611,28 @@ def user_profile(request):
     gender = str(
         data.get("gender", profile.gender if profile else "")
     ).strip()
+
+    # =========================================
+    # PROFILE IMAGE
+    # =========================================
+
+    uploaded_image = request.FILES.get("profile_image")
+
+    if uploaded_image:
+        image_error = valid_image(
+            uploaded_image,
+            MAX_NOTIFICATION_IMAGE_SIZE
+        )
+
+        if image_error:
+            return Response(
+                {"error": image_error},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    # =========================================
+    # VALIDATION
+    # =========================================
 
     if not name or not email:
         return Response(
@@ -1619,6 +1655,7 @@ def user_profile(request):
         )
 
     profile_role = profile.role if profile else get_user_role(user)
+
     if phone and UserProfile.objects.filter(
         phone=phone,
         role=profile_role,
@@ -1635,6 +1672,10 @@ def user_profile(request):
     if gender not in valid_genders:
         gender = profile.gender if profile else ""
 
+    # =========================================
+    # UPDATE USER DETAILS
+    # =========================================
+
     parts = name.split()
 
     user.first_name = parts[0]
@@ -1642,7 +1683,12 @@ def user_profile(request):
     user.email = email
     user.username = email
 
+    # =========================================
+    # SAVE USER AND PROFILE
+    # =========================================
+
     with transaction.atomic():
+
         user.save(
             update_fields=[
                 "first_name",
@@ -1653,26 +1699,41 @@ def user_profile(request):
         )
 
         if profile:
+
             if phone:
                 profile.phone = phone
 
             profile.gender = gender
 
-            profile.save(
-                update_fields=[
-                    "phone",
-                    "gender",
-                    "updated_at"
-                ]
-            )
+            if uploaded_image:
+                profile.profile_image = uploaded_image
 
-        elif phone:
+            update_fields = [
+                "gender",
+                "updated_at"
+            ]
+
+            if phone:
+                update_fields.append("phone")
+
+            if uploaded_image:
+                update_fields.append("profile_image")
+
+            profile.save(update_fields=update_fields)
+
+        else:
+
             profile = UserProfile.objects.create(
                 user=user,
                 phone=phone,
                 gender=gender,
                 role=get_user_role(user),
+                profile_image=uploaded_image if uploaded_image else None,
             )
+
+    # =========================================
+    # RESPONSE
+    # =========================================
 
     return Response({
         "message": "Account details updated successfully.",
@@ -1683,9 +1744,9 @@ def user_profile(request):
             "phone": profile.phone if profile else "",
             "gender": profile.gender if profile else "",
             "role": get_user_role(user),
+            "profile_image": get_profile_image_url(profile, request),
         },
     }, status=status.HTTP_200_OK)
-
 
 
 # =========================================

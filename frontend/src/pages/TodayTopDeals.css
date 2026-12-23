@@ -1,13 +1,13 @@
 
 /* =========================================
    ZAYLO - TODAY'S TOP DEALS
-   NAVY + NEON MINT + VIOLET
+   GOLD + DARK GREEN THEME
 ========================================= */
 
 .today-deals-page {
   min-height: 100vh;
-  background: #06111F;
-  color: #F5F7FC;
+  background: #fbfaf6 !important;
+  color: #172b20 !important;
   font-family: "DM Sans", sans-serif;
 }
 
@@ -20,16 +20,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 490px;
-  padding: 75px 9%;
+  min-height: 370px !important;
+  padding: 58px 8% !important;
   overflow: hidden;
-  background: linear-gradient(
-    125deg,
-    #06111F,
-    #0B1D2B 55%,
-    #20132E
-  );
-  border-bottom: 1px solid rgba(53, 240, 176, .18);
+  background:
+    linear-gradient(
+      90deg,
+      rgba(3, 24, 13, .94) 0%,
+      rgba(4, 38, 20, .72) 54%,
+      rgba(4, 38, 20, .12) 100%
+    ),
+    url('/banners/zaylo-top-deals-gold.jpg') center/cover no-repeat !important;
+  border: 0 !important;
 }
 
 .today-deals-hero-content {
@@ -38,18 +40,28 @@
   max-width: 650px;
 }
 
-.today-deals-eyebrow {
+.today-deals-hero-content::before {
+  content: '90% OFF TODAY • LIMITED-TIME SAVINGS';
   display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #35F0B0;
-  font-size: 11px;
-  font-weight: 850;
-  letter-spacing: 2.5px;
+  margin-bottom: 8px;
+  padding: 8px 13px;
+  border: 1px solid #e5bc52;
+  border-radius: 30px;
+  background: rgba(2, 30, 15, .72);
+  color: #ffe18a;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+}
+
+.today-deals-eyebrow,
+.today-deals-highlight {
+  color: #f2c75c !important;
 }
 
 .today-deals-hero h1 {
   margin: 22px 0;
+  color: #fff !important;
   font-family: Georgia, serif;
   font-size: clamp(45px, 5vw, 68px);
   line-height: 1.12;
@@ -57,34 +69,36 @@
 }
 
 .today-deals-hero h1 span {
-  color: #35F0B0;
+  color: #f2c75c !important;
 }
 
 .today-deals-hero-content > p {
   max-width: 470px;
-  color: #AAB8C8;
+  color: #fff2ce !important;
   font-size: 15px;
   line-height: 1.8;
 }
 
 .today-deals-cta {
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 9px;
   margin-top: 27px;
-  padding: 15px 23px;
-  background: #35F0B0;
-  border-radius: 7px;
-  color: #06111F;
+  padding: 12px 20px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: linear-gradient(110deg, #a87924, #e4bd58) !important;
+  color: #201707 !important;
   font-size: 14px;
   font-weight: 850;
-  text-decoration: none;
+  text-decoration: none !important;
   transition: .3s;
 }
 
 .today-deals-cta:hover {
-  background: #914BEE;
-  color: white;
+  background: #fff !important;
+  color: #563b0d !important;
   transform: translateY(-3px);
 }
 
@@ -93,7 +107,6 @@
   align-items: center;
   gap: 10px;
   margin-top: 35px;
-  color: #35F0B0;
   font-size: 10px;
   font-weight: 850;
   letter-spacing: 1.4px;
@@ -103,26 +116,27 @@
 
 .today-deals-hero-art {
   position: relative;
-  width: 340px;
-  height: 340px;
-  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 340px;
+  height: 340px;
+  flex-shrink: 0;
+  opacity: .12 !important;
 }
 
 .today-deals-ring {
   position: absolute;
   width: 290px;
   height: 290px;
-  border: 1px solid rgba(53, 240, 176, .35);
+  border: 1px solid rgba(255, 240, 190, .55);
   border-radius: 50%;
 }
 
-.ring-two {
+.today-deals-ring.ring-two {
   width: 220px;
   height: 220px;
-  border-color: rgba(145, 75, 238, .6);
+  border-color: rgba(255, 255, 255, .62);
 }
 
 .today-deals-flame {
@@ -132,9 +146,9 @@
   width: 180px;
   height: 180px;
   border-radius: 50%;
-  color: #35F0B0;
-  background: rgba(53, 240, 176, .08);
-  box-shadow: 0 0 70px rgba(53, 240, 176, .13);
+  color: #fff0be;
+  background: rgba(255, 240, 190, .12);
+  box-shadow: 0 0 70px rgba(255, 240, 190, .2);
 }
 
 .today-deals-floating {
@@ -144,6 +158,8 @@
   gap: 7px;
   padding: 12px 15px;
   border-radius: 50px;
+  background: #f4dfaa !important;
+  color: #563b0d !important;
   font-size: 10px;
   font-weight: 900;
   letter-spacing: 1px;
@@ -152,39 +168,41 @@
 .deal-float-one {
   top: 42px;
   right: -8px;
-  background: #914BEE;
-  color: white;
 }
 
 .deal-float-two {
   bottom: 45px;
   left: -15px;
-  background: #35F0B0;
-  color: #06111F;
 }
 
-/* GLOW */
+/* =========================================
+   BACK BUTTON
+========================================= */
 
-.today-deals-glow {
-  position: absolute;
-  width: 300px;
-  height: 300px;
-  border-radius: 50%;
-  filter: blur(100px);
-  opacity: .12;
-  pointer-events: none;
+.zaylo-page-back-wrap {
+  display: flex;
+  justify-content: flex-start;
+  padding: 14px 5% 8px;
 }
 
-.glow-one {
-  top: -130px;
-  right: 20%;
-  background: #35F0B0;
+.zaylo-page-back {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 10px 17px !important;
+  border: 1px solid #a87924 !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  color: #805713 !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(117, 78, 18, .10);
 }
 
-.glow-two {
-  bottom: -160px;
-  right: -50px;
-  background: #914BEE;
+.zaylo-page-back:hover {
+  background: #a87924 !important;
+  color: #fff !important;
 }
 
 /* =========================================
@@ -196,6 +214,7 @@
   max-width: 1600px;
   margin: auto;
   padding: 78px 0;
+  color: #183b2a !important;
   scroll-margin-top: 30px;
 }
 
@@ -208,7 +227,7 @@
 }
 
 .today-deals-section-label {
-  color: #35F0B0;
+  color: #a87924 !important;
   font-size: 11px;
   font-weight: 850;
   letter-spacing: 3px;
@@ -219,32 +238,41 @@
   align-items: center;
   gap: 12px;
   margin: 12px 0;
+  color: #174f35 !important;
   font-family: Georgia, serif;
   font-size: clamp(30px, 4vw, 44px);
   font-weight: 400;
 }
 
 .today-deals-section-header h2 svg {
-  color: #35F0B0;
+  color: #a87924 !important;
 }
 
 .today-deals-section-header p {
-  color: #8998A9;
+  color: #665b48 !important;
   font-size: 14px;
 }
 
-.today-deals-view-all {
-  display: inline-flex;
+.today-deals-view-all,
+.today-deals-empty a {
+  display: inline-flex !important;
   align-items: center;
+  justify-content: center;
   gap: 9px;
-  color: #35F0B0;
+  padding: 11px 18px !important;
+  border: 1px solid #a87924 !important;
+  border-radius: 8px !important;
+  background: #a87924 !important;
+  color: #fff !important;
   font-size: 14px;
-  font-weight: 800;
-  text-decoration: none;
+  font-weight: 800 !important;
+  text-decoration: none !important;
 }
 
-.today-deals-view-all:hover {
-  color: #914BEE;
+.today-deals-view-all:hover,
+.today-deals-empty a:hover {
+  background: #805713 !important;
+  color: #fff !important;
 }
 
 /* =========================================
@@ -253,82 +281,71 @@
 
 .today-deals-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 20px !important;
+  align-items: stretch !important;
 }
 
 .today-deals-card {
+  display: flex !important;
+  flex-direction: column !important;
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid rgba(53, 240, 176, .18);
-  border-radius: 17px;
-  background: #0B1D2B;
+  min-height: unset !important;
+  overflow: hidden !important;
+  border: 1px solid #e5dcc9 !important;
+  border-radius: 19px !important;
+  background: #fff !important;
+  box-shadow: 0 4px 14px rgba(50, 40, 20, .07) !important;
   transition: .3s;
 }
 
 .today-deals-card:hover {
-  transform: translateY(-7px);
-  border-color: #35F0B0;
-  box-shadow: 0 13px 30px rgba(53, 240, 176, .1);
+  transform: translateY(-4px) !important;
+  border-color: #c99d43 !important;
+  box-shadow: 0 12px 25px rgba(117, 78, 18, .12) !important;
 }
 
-/* IMAGE */
+/* PRODUCT IMAGE */
 
 .today-deals-image {
-  position: relative;
-  display: block;
-  height: 280px;
-  overflow: hidden;
-  background: #071522;
+  position: relative !important;
+  display: block !important;
+  height: 260px !important;
+  flex: 0 0 260px !important;
+  overflow: hidden !important;
+  background: #f7f5ef !important;
 }
 
 .today-deals-image img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  object-fit: cover !important;
   transition: transform .6s;
 }
 
 .today-deals-card:hover .today-deals-image img {
-  transform: scale(1.1);
+  transform: scale(1.06);
 }
 
-.today-deals-no-image {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  color: #35F0B0;
+.today-deals-fallback-image {
+  object-fit: contain !important;
 }
 
 /* BADGES */
 
-.today-deals-hot-badge {
-  position: absolute;
-  top: 13px;
-  left: 13px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 10px;
-  border-radius: 5px;
-  background: #35F0B0;
-  color: #06111F;
-  font-size: 9px;
-  font-weight: 950;
-}
-
 .today-deals-discount {
-  position: absolute;
-  top: 13px;
-  right: 12px;
-  padding: 8px 10px;
-  border-radius: 5px;
-  background: #914BEE;
-  color: white;
-  font-size: 10px;
-  font-weight: 900;
+  position: absolute !important;
+  top: 13px !important;
+  left: 13px !important;
+  right: auto !important;
+  padding: 8px 12px !important;
+  border-radius: 6px !important;
+  background: #087c68 !important;
+  color: #fff !important;
+  font-size: 11px !important;
+  font-weight: 850 !important;
 }
 
 .today-deals-soldout {
@@ -336,136 +353,173 @@
   right: 12px;
   bottom: 12px;
   padding: 7px 10px;
-  border: 1px solid #35F0B0;
+  border: 1px solid #35f0b0;
   border-radius: 5px;
-  background: #06111F;
+  background: #06111f;
   color: white;
   font-size: 9px;
   font-weight: 850;
 }
 
-.today-deals-number {
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
-  color: rgba(255, 255, 255, .65);
-  font-size: 12px;
-  font-weight: 900;
-}
-
-/* PRODUCT DETAILS */
+/* =========================================
+   PRODUCT DETAILS
+========================================= */
 
 .today-deals-card-content {
-  padding: 18px;
+  display: flex !important;
+  flex: 1 !important;
+  flex-direction: column !important;
+  padding: 14px !important;
+  background: #fff !important;
 }
 
 .today-deals-brand {
   display: block;
-  margin-bottom: 10px;
-  color: #35F0B0;
-  font-size: 10px;
-  font-weight: 850;
-  letter-spacing: 1.5px;
+  margin-bottom: 7px !important;
+  color: #287765 !important;
+  font-size: 12px !important;
+  font-weight: 750 !important;
+  letter-spacing: 0 !important;
 }
 
 .today-deals-name {
   display: block;
-  min-height: 45px;
-  margin-bottom: 16px;
-  color: #F5F7FC;
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 1.5;
+  min-height: unset !important;
+  margin: 0 0 10px !important;
+  color: #302b20 !important;
+  font-size: 16px !important;
+  font-weight: 750 !important;
+  line-height: 1.4 !important;
   text-decoration: none;
 }
 
 .today-deals-name:hover {
-  color: #35F0B0;
+  color: #a87924 !important;
 }
 
-/* PRICE */
+/* =========================================
+   24 HOURS COUNTDOWN
+========================================= */
+
+.today-deals-countdown {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+
+  width: calc(100% - 12px) !important;
+  box-sizing: border-box !important;
+
+  margin: 3px 0 14px 12px !important;
+  padding: 9px 12px !important;
+
+  background: linear-gradient(
+    110deg,
+    #fff3d2,
+    #ffdf91
+  ) !important;
+
+  border: 1px solid #d6a83e !important;
+  border-radius: 8px !important;
+
+  color: #704b0a !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+
+  box-shadow: 0 3px 9px rgba(166, 119, 30, .13) !important;
+}
+
+.today-deals-countdown svg {
+  flex-shrink: 0;
+  color: #a36d0c !important;
+}
+
+.today-deals-countdown span {
+  color: #76500e !important;
+  white-space: nowrap !important;
+}
+
+.today-deals-countdown strong {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-left: auto !important;
+  padding: 5px 7px !important;
+  border-radius: 5px !important;
+  background: #174f35 !important;
+  color: #fff1bf !important;
+  font-size: 13px !important;
+  font-weight: 950 !important;
+  letter-spacing: 1px !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* =========================================
+   PRICE + QUANTITY
+========================================= */
 
 .today-deals-price-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(53, 240, 176, .16);
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-top: auto !important;
+  padding: 12px 0 0 !important;
+  border-top: 1px solid #eee5d5 !important;
 }
 
 .today-deals-prices {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
 }
 
 .today-deals-prices strong {
-  color: #35F0B0;
-  font-size: 19px;
-  font-weight: 850;
+  color: #176b68 !important;
+  font-size: 21px !important;
+  font-weight: 850 !important;
 }
 
 .today-deals-prices del {
-  color: #8998A9;
+  color: #938b7c !important;
+  font-size: 12px !important;
+}
+
+.today-deals-price-row .product-quantity-control {
+  flex: 0 0 auto !important;
+  margin-left: auto !important;
+}
+
+.today-deals-soldout-label {
+  color: #a33b2c;
   font-size: 12px;
+  font-weight: 800;
 }
 
-.today-deals-price-row button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  border: 1px solid #35F0B0;
-  border-radius: 50%;
-  background: #35F0B0;
-  color: #06111F;
-  cursor: pointer;
-  transition: .3s;
-}
+/* HIDE UNUSED ELEMENTS */
 
-.today-deals-price-row button:hover:not(:disabled) {
-  background: #914BEE;
-  border-color: #914BEE;
-  color: white;
-}
-
-.today-deals-price-row button:disabled {
-  opacity: .4;
-  cursor: not-allowed;
-}
-
-/* STOCK STATUS */
-
+.today-deals-hot-badge,
+.today-deals-number,
 .today-deals-stock {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 15px;
-  color: #8998A9;
-  font-size: 10px;
+  display: none !important;
 }
 
-.today-deals-stock span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #35F0B0;
-}
-
-/* EMPTY AND LOADING */
+/* =========================================
+   EMPTY AND LOADING
+========================================= */
 
 .today-deals-message,
 .today-deals-empty {
   padding: 55px 20px;
   text-align: center;
-  border: 1px solid rgba(53, 240, 176, .18);
+  border: 1px solid #e8dfce;
   border-radius: 15px;
-  background: #0B1D2B;
-  color: #AAB8C8;
+  background: #fff;
+  color: #5c513d;
 }
 
 .today-deals-empty-icon {
@@ -476,13 +530,13 @@
   height: 75px;
   margin: auto;
   border-radius: 50%;
-  background: rgba(53, 240, 176, .1);
-  color: #35F0B0;
+  background: #edf6ef;
+  color: #a87924;
 }
 
 .today-deals-empty h3 {
   margin: 18px 0 9px;
-  color: #F5F7FC;
+  color: #174f35;
 }
 
 .today-deals-empty p {
@@ -490,14 +544,52 @@
   line-height: 1.7;
 }
 
-.today-deals-empty a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 20px;
-  color: #35F0B0;
-  text-decoration: none;
-  font-weight: 800;
+/* =========================================
+   FEATURED COLLECTIONS
+   HEADING LEFT + CARDS CENTER
+========================================= */
+
+.today-deals-page .deals-quick-links {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto 28px !important;
+  padding: 34px 3% !important;
+}
+
+/* Heading remains left */
+
+.today-deals-page .deals-quick-links .trending-quick-links-heading {
+  width: 100% !important;
+  text-align: left !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+/* Cards centered as a group */
+
+.today-deals-page .deals-quick-links .trending-quick-links-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 390px)) !important;
+
+  justify-content: center !important;
+  align-items: stretch !important;
+
+  width: 100% !important;
+  max-width: 100% !important;
+
+  gap: 22px !important;
+  margin: 24px auto 0 !important;
+}
+
+/* Each card */
+
+.today-deals-page .deals-quick-links .trending-quick-card {
+  display: flex;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
 }
 
 /* =========================================
@@ -506,13 +598,12 @@
 
 @media (max-width: 1050px) {
   .today-deals-hero {
-    padding: 65px 6%;
+    padding: 55px 6% !important;
   }
 
   .today-deals-hero-art {
     width: 250px;
     height: 250px;
-    opacity: .7;
   }
 
   .today-deals-ring {
@@ -520,7 +611,7 @@
     height: 230px;
   }
 
-  .ring-two {
+  .today-deals-ring.ring-two {
     width: 180px;
     height: 180px;
   }
@@ -531,8 +622,22 @@
   }
 
   .today-deals-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .today-deals-image {
+    height: 230px !important;
+    flex-basis: 230px !important;
+  }
+}
+
+/* =========================================
+   FEATURED COLLECTIONS - TABLET
+========================================= */
+
+@media (max-width: 1250px) {
+  .today-deals-page .deals-quick-links .trending-quick-links-grid {
+    grid-template-columns: repeat(2, minmax(0, 390px)) !important;
   }
 }
 
@@ -542,15 +647,15 @@
 
 @media (max-width: 650px) {
   .today-deals-hero {
-    min-height: 460px;
-    padding: 55px 6%;
+    min-height: 350px !important;
+    padding: 45px 6% !important;
   }
 
   .today-deals-hero-art {
     position: absolute;
-    right: -65px;
     top: 90px;
-    opacity: .17;
+    right: -65px;
+    opacity: .17 !important;
   }
 
   .today-deals-hero h1 {
@@ -577,60 +682,88 @@
   }
 
   .today-deals-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 13px;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  .today-deals-card {
+    border-radius: 15px !important;
   }
 
   .today-deals-image {
-    height: 190px;
+    height: 175px !important;
+    flex-basis: 175px !important;
   }
 
   .today-deals-card-content {
-    padding: 12px 10px;
+    padding: 11px 9px !important;
   }
 
   .today-deals-name {
-    min-height: 38px;
-    font-size: 12px;
+    font-size: 13px !important;
+    margin-bottom: 9px !important;
+  }
+
+  .today-deals-countdown {
+    gap: 5px !important;
+    width: calc(100% - 6px) !important;
+    margin-left: 6px !important;
+    margin-bottom: 10px !important;
+    padding: 7px 8px !important;
+    font-size: 9px !important;
+  }
+
+  .today-deals-countdown strong {
+    padding: 4px 5px !important;
+    font-size: 10px !important;
+    letter-spacing: .5px !important;
+  }
+
+  .today-deals-countdown svg {
+    width: 13px;
+    height: 13px;
   }
 
   .today-deals-prices strong {
-    font-size: 14px;
+    font-size: 15px !important;
   }
 
   .today-deals-prices del {
-    font-size: 10px;
+    font-size: 10px !important;
   }
 
-  .today-deals-price-row button {
-    width: 30px;
-    height: 30px;
+  /* Featured collection cards - mobile */
+
+  .today-deals-page .deals-quick-links {
+    padding: 28px 5% !important;
   }
 
-  .today-deals-hot-badge,
-  .today-deals-discount {
-    top: 8px;
-    padding: 6px 7px;
-    font-size: 8px;
+  .today-deals-page .deals-quick-links .trending-quick-links-grid {
+    grid-template-columns: minmax(0, 390px) !important;
+    justify-content: center !important;
+    gap: 15px !important;
   }
 }
 
-/* SMALL MOBILE */
+/* =========================================
+   SMALL MOBILE
+========================================= */
 
 @media (max-width: 390px) {
   .today-deals-image {
-    height: 155px;
+    height: 150px !important;
+    flex-basis: 150px !important;
   }
 
   .today-deals-card-content {
-    padding: 10px 8px;
+    padding: 9px 8px !important;
   }
 
   .today-deals-name {
-    font-size: 11px;
+    font-size: 12px !important;
   }
 
   .today-deals-prices strong {
-    font-size: 12px;
+    font-size: 12px !important;
   }
 }

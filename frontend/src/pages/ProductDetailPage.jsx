@@ -39,6 +39,45 @@ import {
 import "./StorePages.css";
 import "./ShopAll.css";
 
+// ==========================================
+// PARSE BACKEND SIZES
+// Supports:
+// ["S", "M", "L"]
+// "S,M,L"
+// '["S","M","L"]'
+// ==========================================
+const parseProductSizes = (sizes) => {
+  if (!sizes) return [];
+
+  const normalize = (values) =>
+    [...new Set(
+      values
+        .flatMap((value) => String(value).split(","))
+        .map((value) => value.trim())
+        .filter(Boolean)
+    )];
+
+  if (Array.isArray(sizes)) {
+    return normalize(sizes);
+  }
+
+  const value = String(sizes).trim();
+
+  if (!value) return [];
+
+  try {
+    const parsed = JSON.parse(value);
+
+    if (Array.isArray(parsed)) {
+      return normalize(parsed);
+    }
+  } catch {
+    // Use comma-separated values below.
+  }
+
+  return normalize(value.split(","));
+};
+
 function ProductDetailPage() {
   const { productId } = useParams();
   const navigate = useNavigate();
@@ -64,13 +103,14 @@ function ProductDetailPage() {
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [relatedLoading, setRelatedLoading] = useState(true);
 
-  // IMAGE ZOOM STATES
+  // IMAGE ZOOM
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
-
-  // HOVER MAGNIFIER STATE
   const [hoverZoom, setHoverZoom] = useState(null);
 
+  // ==========================================
+  // HOVER IMAGE MAGNIFIER
+  // ==========================================
   const handleMagnifierMove = (event) => {
     const rect = event.currentTarget.getBoundingClientRect();
 
@@ -109,29 +149,23 @@ function ProductDetailPage() {
   };
 
   const zoomIn = () => {
-    setZoomLevel((previous) =>
-      Math.min(previous + 0.25, 3)
-    );
+    setZoomLevel((previous) => Math.min(previous + 0.25, 3));
   };
 
   const zoomOut = () => {
-    setZoomLevel((previous) =>
-      Math.max(previous - 0.25, 1)
-    );
+    setZoomLevel((previous) => Math.max(previous - 0.25, 1));
   };
 
-  const resetZoom = () => {
-    setZoomLevel(1);
-  };
+  const resetZoom = () => setZoomLevel(1);
 
-  // CLOSE POPUP USING ESCAPE KEY
+  // ==========================================
+  // ZOOM KEYBOARD CONTROLS
+  // ==========================================
   useEffect(() => {
     if (!isZoomOpen) return;
 
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        closeImageZoom();
-      }
+      if (event.key === "Escape") closeImageZoom();
 
       if (event.key === "+" || event.key === "=") {
         setZoomLevel((previous) =>
@@ -155,7 +189,9 @@ function ProductDetailPage() {
     };
   }, [isZoomOpen]);
 
+  // ==========================================
   // LOAD PRODUCT DETAILS
+  // ==========================================
   useEffect(() => {
     let active = true;
 
@@ -173,11 +209,19 @@ function ProductDetailPage() {
         try {
           data = await fetchProduct(productId);
         } catch {
-          const allProducts = await fetchProducts();
+          const response = await fetchProducts();
+
+          const allProducts = Array.isArray(response)
+            ? response
+            : Array.isArray(response?.results)
+            ? response.results
+            : Array.isArray(response?.products)
+            ? response.products
+            : [];
 
           data = allProducts.find(
             (item) =>
-              getProductId(item) === String(productId)
+              String(getProductId(item)) === String(productId)
           );
 
           if (!data) {
@@ -189,32 +233,21 @@ function ProductDetailPage() {
           }
         }
 
-        if (active) {
-          setProduct(data);
+        if (!active) return;
 
-          const sizes = data?.sizes;
+        setProduct(data);
 
-          if (sizes) {
-            const sizeList = Array.isArray(sizes)
-              ? sizes
-              : [sizes];
+        const sizes = parseProductSizes(data?.sizes);
 
-            if (sizeList.length > 0) {
-              setSelectedSize(String(sizeList[0]));
-            }
-          }
-        }
+        setSelectedSize(sizes.length > 0 ? sizes[0] : "");
       } catch (err) {
         if (active) {
           setError(
-            err?.message ||
-              "Unable to load product details."
+            err?.message || "Unable to load product details."
           );
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
@@ -225,7 +258,9 @@ function ProductDetailPage() {
     };
   }, [productId, t]);
 
+  // ==========================================
   // LOAD RECOMMENDED PRODUCTS
+  // ==========================================
   useEffect(() => {
     let active = true;
 
@@ -245,17 +280,15 @@ function ProductDetailPage() {
 
         const candidates = allProducts.filter(
           (item) =>
-            getProductId(item) !== String(productId) &&
+            String(getProductId(item)) !== String(productId) &&
             getProductImages(item).length > 0 &&
             item?.is_active !== false &&
             item?.status !== false
         );
 
-        // RANDOM SHUFFLE
+        // Shuffle recommended products.
         for (let i = candidates.length - 1; i > 0; i--) {
-          const j = Math.floor(
-            Math.random() * (i + 1)
-          );
+          const j = Math.floor(Math.random() * (i + 1));
 
           [candidates[i], candidates[j]] = [
             candidates[j],
@@ -266,19 +299,12 @@ function ProductDetailPage() {
         if (active) {
           setRelatedProducts(candidates.slice(0, 4));
         }
-      } catch (relatedError) {
-        console.error(
-          "Unable to load recommended products:",
-          relatedError
-        );
+      } catch (err) {
+        console.error("Unable to load recommended products:", err);
 
-        if (active) {
-          setRelatedProducts([]);
-        }
+        if (active) setRelatedProducts([]);
       } finally {
-        if (active) {
-          setRelatedLoading(false);
-        }
+        if (active) setRelatedLoading(false);
       }
     };
 
@@ -289,16 +315,16 @@ function ProductDetailPage() {
     };
   }, [productId]);
 
+  // ==========================================
   // LOADING
+  // ==========================================
   if (loading) {
     return (
       <main className="zaylo-subpage product-details-page">
         <div className="zaylo-subpage-inner">
           <div className="zaylo-empty-card">
             <h2>
-              {t("loading", {
-                defaultValue: "Loading...",
-              })}
+              {t("loading", { defaultValue: "Loading..." })}
             </h2>
           </div>
         </div>
@@ -306,7 +332,9 @@ function ProductDetailPage() {
     );
   }
 
-  // ERROR
+  // ==========================================
+  // PRODUCT NOT FOUND
+  // ==========================================
   if (error || !product) {
     return (
       <main className="zaylo-subpage product-details-page">
@@ -317,20 +345,26 @@ function ProductDetailPage() {
             onClick={() => navigate("/shop")}
           >
             <ArrowLeft size={16} />
-            {t("shopAll", {
-              defaultValue: "Shop All",
-            })}
+            {t("shopAll", { defaultValue: "Shop All" })}
           </button>
 
           <div className="zaylo-empty-card zaylo-coming-soon">
-            <div className="coming-soon-icon"><ShoppingBag size={42} /></div>
+            <div className="coming-soon-icon">
+              <ShoppingBag size={42} />
+            </div>
 
             <h2>
-              {t("comingSoon", { defaultValue: "Product coming soon" })}
+              {t("comingSoon", {
+                defaultValue: "Product coming soon",
+              })}
             </h2>
 
-            <p>This product is not available right now. Explore more products while you wait.</p>
-            <div className="coming-soon-features" aria-label="Shopping options">
+            <p>
+              This product is not available right now.
+              Explore more products while you wait.
+            </p>
+
+            <div className="coming-soon-features">
               <span><ShoppingBag size={18} /> New arrivals</span>
               <span><Heart size={18} /> Wishlist</span>
             </div>
@@ -350,7 +384,9 @@ function ProductDetailPage() {
     );
   }
 
+  // ==========================================
   // PRODUCT DATA
+  // ==========================================
   const images = getProductImages(product);
   const name = getProductName(product);
   const price = getProductPrice(product);
@@ -364,22 +400,28 @@ function ProductDetailPage() {
     ? isInWishlist(product)
     : false;
 
-  const sizeOptions = product.sizes
-    ? Array.isArray(product.sizes)
-      ? product.sizes.map(String)
-      : [String(product.sizes)]
-    : [];
-
+  const sizeOptions = parseProductSizes(product.sizes);
   const hasSizes = sizeOptions.length > 0;
 
-  // ADD MAIN PRODUCT TO CART
+  const brand =
+    product.brand ||
+    "ZAYLO";
+
+  const material =
+    product.quality_fabric_type ||
+    product.fabric_type ||
+    "Not specified";
+
+  // ==========================================
+  // ADD TO CART
+  // ==========================================
   const handleAddToCart = () => {
     if (soldOut) return;
 
     if (hasSizes && !selectedSize) {
       setNotice(
         t("selectSize", {
-          defaultValue: "Please select a size",
+          defaultValue: "Please select a size.",
         })
       );
       return;
@@ -393,9 +435,34 @@ function ProductDetailPage() {
 
     setNotice(
       t("productAdded", {
-        defaultValue: "Product added to cart",
+        defaultValue: "Product added to cart.",
       })
     );
+  };
+
+  // ==========================================
+  // SHARE PRODUCT
+  // ==========================================
+  const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: name,
+          url: window.location.href,
+        });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(
+          window.location.href
+        );
+        setNotice("Product link copied!");
+      } else {
+        setNotice("Unable to share this product.");
+      }
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        console.error("Share failed:", err);
+      }
+    }
   };
 
   return (
@@ -418,34 +485,30 @@ function ProductDetailPage() {
           </div>
         )}
 
-        {/* PRODUCT DETAILS */}
+        {/* =====================================
+            PRODUCT DETAILS
+        ====================================== */}
         <section className="product-detail-card">
 
           {/* PRODUCT IMAGES */}
-          <div>
+          <div className="product-detail-gallery">
             <div
               className="product-detail-main-img"
-              onClick={openImageZoom}
+              onClick={images[selectedImage] ? openImageZoom : undefined}
               onMouseMove={handleMagnifierMove}
               onMouseLeave={() => setHoverZoom(null)}
               role="button"
               tabIndex={0}
               onKeyDown={(event) => {
                 if (
-                  event.key === "Enter" ||
-                  event.key === " "
+                  images[selectedImage] &&
+                  (event.key === "Enter" || event.key === " ")
                 ) {
                   event.preventDefault();
                   openImageZoom();
                 }
               }}
-              title="Move cursor to magnify. Click to open full-screen zoom."
-              style={{
-                cursor: images[selectedImage]
-                  ? "zoom-in"
-                  : "default",
-                position: "relative",
-              }}
+              title="Move cursor to magnify. Click to zoom."
             >
               {images[selectedImage] ? (
                 <>
@@ -455,7 +518,6 @@ function ProductDetailPage() {
                     draggable="false"
                   />
 
-                  {/* HOVER MAGNIFIER LENS */}
                   {hoverZoom && (
                     <div
                       className="product-hover-magnifier"
@@ -474,10 +536,7 @@ function ProductDetailPage() {
                   </span>
                 </>
               ) : (
-                <ShoppingBag
-                  size={54}
-                  color="#788f86"
-                />
+                <ShoppingBag size={54} color="#788f86" />
               )}
             </div>
 
@@ -485,12 +544,10 @@ function ProductDetailPage() {
               <div className="product-detail-thumbs">
                 {images.map((src, index) => (
                   <button
-                    key={src}
+                    key={`${src}-${index}`}
                     type="button"
                     className={`product-detail-thumb ${
-                      selectedImage === index
-                        ? "active"
-                        : ""
+                      selectedImage === index ? "active" : ""
                     }`}
                     onClick={() => {
                       setSelectedImage(index);
@@ -510,6 +567,7 @@ function ProductDetailPage() {
           {/* PRODUCT INFORMATION */}
           <div className="product-detail-info">
 
+            {/* CATEGORY AND STOCK */}
             <div className="product-detail-meta">
               <span className="product-detail-badge">
                 {product.category || "ZAYLO"}
@@ -521,108 +579,81 @@ function ProductDetailPage() {
                 </span>
               )}
 
-              <span className="product-detail-badge">
+              <span
+                className={`product-detail-badge ${
+                  soldOut ? "out-of-stock-label" : "in-stock-label"
+                }`}
+              >
                 {soldOut
-                  ? t("outOfStock", {
-                      defaultValue: "Out of Stock",
-                    })
-                  : t("inStock", {
-                      defaultValue: "In Stock",
-                    })}
+                  ? t("outOfStock", { defaultValue: "Out of Stock" })
+                  : t("inStock", { defaultValue: "In Stock" })}
               </span>
             </div>
 
             <h1>{name}</h1>
 
-            {/* PRICE AND ACTIONS */}
+            {/* PRICE LEFT - ACTIONS RIGHT */}
             <div className="product-detail-purchase">
-            <div className="product-detail-prices">
-              <strong>
-                ₹{price.toLocaleString("en-IN")}
-              </strong>
 
-              {mrp > price && (
-                <del>
-                  ₹{mrp.toLocaleString("en-IN")}
-                </del>
-              )}
+              <div className="product-detail-prices">
+                <strong>
+                  ₹{price.toLocaleString("en-IN")}
+                </strong>
 
-              {discount > 0 && (
-                <span className="product-detail-discount">
-                  {discount}%{" "}
-                  {t("off", { defaultValue: "OFF" })}
-                </span>
-              )}
-            </div>
+                {mrp > price && (
+                  <del>
+                    ₹{mrp.toLocaleString("en-IN")}
+                  </del>
+                )}
 
-            {/* ICON ACTION BUTTONS */}
-            <div className="product-detail-actions">
+                {discount > 0 && (
+                  <span className="product-detail-discount">
+                    {discount}% {t("off", { defaultValue: "OFF" })}
+                  </span>
+                )}
+              </div>
 
-              <button
-                type="button"
-                className="zaylo-primary-cta icon-only-action"
-                disabled={
-                  soldOut ||
-                  (hasSizes && !selectedSize)
-                }
-                onClick={handleAddToCart}
-                aria-label="Add to Cart"
-                title="Add to Cart"
-              >
-                <ShoppingCart size={20} />
-              </button>
+              <div className="product-detail-actions">
 
-              <button
-                type="button"
-                className="zaylo-secondary-cta icon-only-action"
-                onClick={() =>
-                  toggleWishlist?.(product)
-                }
-                aria-label="Add to Wishlist"
-                title="Add to Wishlist"
-              >
-                <Heart
-                  size={20}
-                  fill={wishlisted ? "#be123c" : "none"}
-                  color={
-                    wishlisted
-                      ? "#be123c"
-                      : "currentColor"
+                <button
+                  type="button"
+                  className="zaylo-primary-cta icon-only-action"
+                  disabled={soldOut || (hasSizes && !selectedSize)}
+                  onClick={handleAddToCart}
+                  aria-label="Add to Cart"
+                  title="Add to Cart"
+                >
+                  <ShoppingCart size={20} />
+                </button>
+
+                <button
+                  type="button"
+                  className="zaylo-secondary-cta icon-only-action"
+                  onClick={() => toggleWishlist?.(product)}
+                  aria-label={
+                    wishlisted ? "Remove from Wishlist" : "Add to Wishlist"
                   }
-                />
-              </button>
+                  title="Wishlist"
+                >
+                  <Heart
+                    size={20}
+                    fill={wishlisted ? "#be123c" : "none"}
+                    color={wishlisted ? "#be123c" : "currentColor"}
+                  />
+                </button>
 
-              <button
-                type="button"
-                className="zaylo-secondary-cta icon-only-action"
-                onClick={async () => {
-                  try {
-                    if (navigator.share) {
-                      await navigator.share({
-                        title: name,
-                        url: window.location.href,
-                      });
-                    } else {
-                      await navigator.clipboard.writeText(
-                        window.location.href
-                      );
-                      setNotice("Product link copied!");
-                    }
-                  } catch (shareError) {
-                    if (
-                      shareError?.name !== "AbortError"
-                    ) {
-                      console.error(shareError);
-                    }
-                  }
-                }}
-                aria-label="Share Product"
-                title="Share Product"
-              >
-                <Share2 size={20} />
-              </button>
+                <button
+                  type="button"
+                  className="zaylo-secondary-cta icon-only-action"
+                  onClick={handleShare}
+                  aria-label="Share Product"
+                  title="Share Product"
+                >
+                  <Share2 size={20} />
+                </button>
+              </div>
             </div>
-            </div>
+
             {product.description && (
               <p className="product-detail-desc">
                 {product.description}
@@ -634,15 +665,12 @@ function ProductDetailPage() {
               <div className="product-detail-size-selector">
                 <div className="product-detail-size-header">
                   <small>
-                    {t("size", { defaultValue: "Size" })}
+                    {t("size", { defaultValue: "Select Size" })}
                   </small>
 
                   {selectedSize && (
                     <span className="selected-size-label">
-                      {t("selected", {
-                        defaultValue: "Selected",
-                      })}
-                      : <strong>{selectedSize}</strong>
+                      Selected: <strong>{selectedSize}</strong>
                     </span>
                   )}
                 </div>
@@ -653,15 +681,14 @@ function ProductDetailPage() {
                       key={size}
                       type="button"
                       className={`product-detail-size-btn ${
-                        selectedSize === size
-                          ? "active"
-                          : ""
+                        selectedSize === size ? "active" : ""
                       }`}
                       onClick={() => {
                         setSelectedSize(size);
                         setNotice("");
                       }}
                       disabled={soldOut}
+                      aria-pressed={selectedSize === size}
                     >
                       {size}
                     </button>
@@ -670,183 +697,121 @@ function ProductDetailPage() {
               </div>
             )}
 
-            {/* PRODUCT SPECIFICATIONS */}
+            {/* BRAND, STOCK AND MATERIAL - NO CARDS */}
             <div className="product-detail-specs">
-              <div>
+              <div className="product-detail-spec">
                 <small>Brand</small>
-                <span>
-                  {product.brand || "ZAYLO"}
-                </span>
+                <span>{brand}</span>
               </div>
 
-              <div>
+              <div className="product-detail-spec">
+                <small>Material</small>
+                <span>{material}</span>
+              </div>
+
+              <div className="product-detail-spec product-detail-stock">
                 <small>
-                  {t("quantity", {
-                    defaultValue: "Stock",
-                  })}
+                  {t("quantity", { defaultValue: "Stock" })}
                 </small>
                 <span>{stock}</span>
               </div>
+            </div>
 
-              {product.quality_fabric_type && (
-                <div>
-                  <small>Material</small>
-                  <span>
-                    {product.quality_fabric_type}
+            {/* SHOPPING INFORMATION - NO CARDS */}
+            <section
+              className="zaylo-service-strip"
+              aria-label="Shopping information"
+            >
+              {[
+                {
+                  Icon: Truck,
+                  label: "Delivery",
+                  detail: "Check delivery at checkout",
+                },
+                {
+                  Icon: RotateCcw,
+                  label: "Replacement",
+                  detail: "Check item policy",
+                },
+                {
+                  Icon: PackageCheck,
+                  label: "ZAYLO Delivery",
+                  detail: "Track in My Orders",
+                },
+                {
+                  Icon: CreditCard,
+                  label: "Payment",
+                  detail: "See checkout options",
+                },
+                {
+                  Icon: ShieldCheck,
+                  label: "Secure Shopping",
+                  detail: "Secure order information",
+                },
+              ].map(({ Icon, label, detail }) => (
+                <div className="zaylo-service-item" key={label}>
+                  <span className="zaylo-service-icon">
+                    <Icon size={23} strokeWidth={1.8} />
                   </span>
-                </div>
-              )}
-            </div>
 
-        <section className="zaylo-service-strip" aria-label="Shopping information">
-          {[[Truck, "Delivery", "Check delivery at checkout"], [RotateCcw, "Replacement", "Check item policy"], [PackageCheck, "ZAYLO delivery", "Track in My Orders"], [CreditCard, "Payment", "See checkout options"], [ShieldCheck, "Secure shopping", "Order information"]].map(([Icon, label, detail]) => (
-            <div className="zaylo-service-item" key={label}>
-              <span className="zaylo-service-icon"><Icon size={21}/></span>
-              <div><strong>{label}</strong><small>{detail}</small></div>
-            </div>
-          ))}
-        </section>
+                  <div>
+                    <strong>{label}</strong>
+                    <small>{detail}</small>
+                  </div>
+                </div>
+              ))}
+            </section>
           </div>
         </section>
 
-
-
-        {/* IMAGE ZOOM POPUP */}
+        {/* =====================================
+            IMAGE ZOOM POPUP
+        ====================================== */}
         {isZoomOpen && images[selectedImage] && (
           <div
+            className="product-zoom-overlay"
             role="dialog"
             aria-modal="true"
             aria-label="Product image zoom viewer"
             onClick={closeImageZoom}
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 99999,
-              background: "rgba(0,0,0,0.88)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "20px",
-              backdropFilter: "blur(5px)",
-            }}
           >
-            {/* CLOSE BUTTON */}
             <button
               type="button"
+              className="product-zoom-close"
               onClick={closeImageZoom}
               aria-label="Close image zoom"
               title="Close"
-              style={{
-                position: "absolute",
-                top: "20px",
-                right: "22px",
-                width: "44px",
-                height: "44px",
-                border: "none",
-                borderRadius: "50%",
-                background: "#fff",
-                color: "#173e32",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                zIndex: 2,
-              }}
             >
               <X size={25} />
             </button>
 
-            {/* ZOOM IMAGE AREA */}
             <div
-              onClick={(event) =>
-                event.stopPropagation()
-              }
-              style={{
-                width: "100%",
-                height: "100%",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "hidden",
-                gap: "20px",
-              }}
+              className="product-zoom-content"
+              onClick={(event) => event.stopPropagation()}
             >
-              <div
-                style={{
-                  width: "100%",
-                  height: "78%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  overflow: "auto",
-                }}
-              >
+              <div className="product-zoom-image-area">
                 <img
                   src={images[selectedImage]}
                   alt={name}
                   draggable="false"
                   style={{
-                    maxWidth: "100%",
-                    maxHeight: "100%",
-                    objectFit: "contain",
                     transform: `scale(${zoomLevel})`,
-                    transition: "transform 0.25s ease",
-                    cursor: "default",
-                    userSelect: "none",
                   }}
                 />
               </div>
 
-              {/* ZOOM CONTROLS */}
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "12px",
-                  padding: "12px 18px",
-                  background: "#fff",
-                  borderRadius: "40px",
-                  boxShadow: "0 5px 25px rgba(0,0,0,0.3)",
-                }}
-              >
+              <div className="product-zoom-controls">
                 <button
                   type="button"
                   onClick={zoomOut}
                   disabled={zoomLevel <= 1}
                   title="Zoom Out"
                   aria-label="Zoom Out"
-                  style={{
-                    width: "42px",
-                    height: "42px",
-                    border: "none",
-                    borderRadius: "50%",
-                    background: "#173e32",
-                    color: "#fff",
-                    cursor:
-                      zoomLevel <= 1
-                        ? "not-allowed"
-                        : "pointer",
-                    opacity: zoomLevel <= 1 ? 0.4 : 1,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
                 >
                   <ZoomOut size={21} />
                 </button>
 
-                <span
-                  style={{
-                    minWidth: "55px",
-                    textAlign: "center",
-                    fontWeight: "700",
-                    color: "#173e32",
-                  }}
-                >
-                  {Math.round(zoomLevel * 100)}%
-                </span>
+                <span>{Math.round(zoomLevel * 100)}%</span>
 
                 <button
                   type="button"
@@ -854,22 +819,6 @@ function ProductDetailPage() {
                   disabled={zoomLevel >= 3}
                   title="Zoom In"
                   aria-label="Zoom In"
-                  style={{
-                    width: "42px",
-                    height: "42px",
-                    border: "none",
-                    borderRadius: "50%",
-                    background: "#173e32",
-                    color: "#fff",
-                    cursor:
-                      zoomLevel >= 3
-                        ? "not-allowed"
-                        : "pointer",
-                    opacity: zoomLevel >= 3 ? 0.4 : 1,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
                 >
                   <ZoomIn size={21} />
                 </button>
@@ -879,39 +828,23 @@ function ProductDetailPage() {
                   onClick={resetZoom}
                   title="Reset Zoom"
                   aria-label="Reset Zoom"
-                  style={{
-                    width: "42px",
-                    height: "42px",
-                    border: "none",
-                    borderRadius: "50%",
-                    background: "#ead9a7",
-                    color: "#173e32",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  className="product-zoom-reset"
                 >
                   <RotateCcw size={19} />
                 </button>
               </div>
 
-              <span
-                style={{
-                  color: "#fff",
-                  fontSize: "12px",
-                  opacity: 0.8,
-                }}
-              >
-                Click + to Zoom In | − to Zoom Out | × to Close
+              <span className="product-zoom-instruction">
+                + Zoom In | − Zoom Out | Esc to Close
               </span>
             </div>
           </div>
         )}
 
-        {/* RECOMMENDED PRODUCTS */}
+        {/* =====================================
+            RECOMMENDED PRODUCTS
+        ====================================== */}
         <section className="related-products-section">
-
           <div className="related-products-heading">
             <div>
               <span className="related-products-eyebrow">
@@ -925,10 +858,7 @@ function ProductDetailPage() {
               </p>
             </div>
 
-            <Link
-              to="/shop"
-              className="related-view-all"
-            >
+            <Link to="/shop" className="related-view-all">
               View All
             </Link>
           </div>
@@ -952,17 +882,14 @@ function ProductDetailPage() {
                   itemMrp
                 );
 
-                const itemSoldOut =
-                  getProductStock(item) <= 0;
+                const itemSoldOut = getProductStock(item) <= 0;
 
                 const currentCartItem = cart.find(
                   (cartProduct) =>
-                    getProductId(cartProduct) ===
-                    String(itemId)
+                    String(getProductId(cartProduct)) === String(itemId)
                 );
 
-                const quantity =
-                  currentCartItem?.quantity || 0;
+                const quantity = currentCartItem?.quantity || 0;
 
                 const itemBrand =
                   item?.brand ||
@@ -973,12 +900,8 @@ function ProductDetailPage() {
                 return (
                   <article
                     className="product-card related-product-card"
-                    key={
-                      itemId ||
-                      `${itemName}-${index}`
-                    }
+                    key={itemId || `${itemName}-${index}`}
                   >
-                    {/* PRODUCT IMAGE */}
                     <Link
                       to={
                         itemId
@@ -993,8 +916,7 @@ function ProductDetailPage() {
                           alt={itemName}
                           loading="lazy"
                           onError={(event) => {
-                            event.currentTarget.style.display =
-                              "none";
+                            event.currentTarget.style.display = "none";
                           }}
                         />
                       ) : (
@@ -1025,13 +947,9 @@ function ProductDetailPage() {
                       )}
                     </Link>
 
-                    {/* PRODUCT INFO */}
                     <div className="product-info">
-
                       <div className="brand-rating">
-                        <span className="brand">
-                          {itemBrand}
-                        </span>
+                        <span className="brand">{itemBrand}</span>
 
                         {item.rating && (
                           <span className="rating">
@@ -1047,9 +965,7 @@ function ProductDetailPage() {
                             : "/shop"
                         }
                       >
-                        <h3 className="product-name">
-                          {itemName}
-                        </h3>
+                        <h3 className="product-name">{itemName}</h3>
                       </Link>
 
                       {item.description && (
@@ -1058,9 +974,7 @@ function ProductDetailPage() {
                         </p>
                       )}
 
-                      {/* PRICE AND QUANTITY */}
                       <div className="price-action related-price-action">
-
                         <div className="price-wrap">
                           <span className="current-price">
                             ₹{itemPrice.toLocaleString("en-IN")}
@@ -1073,7 +987,6 @@ function ProductDetailPage() {
                           )}
                         </div>
 
-                        {/* PLUS MINUS CART CONTROL */}
                         <div
                           className="related-quantity-control"
                           aria-label={`Quantity ${quantity}`}
@@ -1081,14 +994,10 @@ function ProductDetailPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              updateCartQty?.(
-                                itemId,
-                                quantity - 1
-                              )
+                              updateCartQty?.(itemId, quantity - 1)
                             }
                             disabled={quantity <= 0}
                             aria-label="Decrease quantity"
-                            title="Decrease quantity"
                           >
                             <Minus size={15} />
                           </button>
@@ -1097,16 +1006,12 @@ function ProductDetailPage() {
 
                           <button
                             type="button"
-                            onClick={() =>
-                              addToCart?.(item)
-                            }
+                            onClick={() => addToCart?.(item)}
                             disabled={
                               itemSoldOut ||
-                              quantity >=
-                                getProductStock(item)
+                              quantity >= getProductStock(item)
                             }
                             aria-label="Increase quantity"
-                            title="Increase quantity"
                           >
                             {quantity === 0 ? (
                               <ShoppingCart size={16} />
@@ -1124,12 +1029,9 @@ function ProductDetailPage() {
           ) : (
             <div className="shop-all-empty">
               <ShoppingBag size={32} />
-
               <h3>No recommended products</h3>
-
               <p>
-                More products will appear here when
-                they are available in the store.
+                More products will appear here when they are available.
               </p>
             </div>
           )}

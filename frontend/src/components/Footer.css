@@ -1,0 +1,582 @@
+
+/* ==========================================
+   ZAYLO PREMIUM FOOTER
+   WHITE + GOLD + GREEN LOGO + NAVY
+========================================== */
+
+.zaylo-footer {
+  position: relative;
+  width: 100%;
+  background: #ffffff;
+  color: #17213d;
+  font-family: inherit;
+  overflow: hidden;
+  border-top: 1px solid #ead9a8;
+  box-shadow: 0 -3px 18px rgba(23, 33, 61, 0.035);
+}
+
+/* TOP GOLD LINE */
+
+.zaylo-footer-gold-line {
+  width: calc(100% - 50px);
+  height: 3px;
+  margin: 0 auto;
+  background: #d6ad45;
+}
+
+/* MAIN FOOTER */
+
+.zaylo-footer-main {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 42px 5% 35px;
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr 0.95fr 1.1fr;
+  gap: 32px;
+  box-sizing: border-box;
+}
+
+/* BRAND SECTION */
+
+.zaylo-footer-brand {
+  text-align: center;
+  padding-right: 30px;
+  border-right: 1px solid #e2d3a8;
+}
+
+.zaylo-footer-logo-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-decoration: none;
+  margin: 0 auto 18px;
+}
+
+.zaylo-footer-logo {
+  display: block;
+  width: 270px;
+  height: 105px;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: center;
+  transition: transform 0.25s ease;
+}
+
+.zaylo-footer-logo-link:hover .zaylo-footer-logo {
+  transform: scale(1.035);
+}
+
+.zaylo-footer-tagline {
+  margin: 0 0 10px;
+  color: #17213d;
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.5;
+}
+
+.zaylo-footer-description {
+  max-width: 390px;
+  margin: 0 auto 20px;
+  color: #697080;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+/* SOCIAL LINKS */
+
+.zaylo-footer-socials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.zaylo-footer-socials a {
+  width: 43px;
+  height: 43px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d6ad45;
+  border-radius: 50%;
+  color: #b78b2d;
+  background: #ffffff;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 700;
+  transition: all 0.25s ease;
+}
+
+.zaylo-footer-socials a:hover {
+  color: #ffffff;
+  background: #c49a3a;
+  border-color: #c49a3a;
+  transform: translateY(-4px);
+}
+
+/* FOOTER COLUMNS */
+
+.zaylo-footer-column {
+  padding: 3px 0;
+}
+
+.zaylo-footer-column h3,
+.zaylo-footer-contact h3 {
+  margin: 0;
+  color: #17213d;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.zaylo-footer-heading-line {
+  display: block;
+  width: 60px;
+  height: 4px;
+  margin: 12px 0 20px;
+  border-radius: 5px;
+  background: #d6ad45;
+}
+
+.zaylo-footer-column ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.zaylo-footer-column li {
+  margin-bottom: 12px;
+}
+
+.zaylo-footer-column li a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #596170;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 450;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.zaylo-footer-column li a svg {
+  width: 17px;
+  height: 17px;
+  color: #c49a3a;
+  stroke-width: 2.8;
+  flex-shrink: 0;
+}
+
+.zaylo-footer-column li a:hover {
+  color: #218b43;
+  transform: translateX(4px);
+}
+
+/* CONTACT SECTION */
+
+.zaylo-footer-contact {
+  padding: 3px 0 0 30px;
+  border-left: 1px solid #e2d3a8;
+}
+
+.zaylo-contact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 19px;
+}
+
+.zaylo-contact-item svg {
+  width: 22px;
+  height: 22px;
+  color: #c49a3a;
+  stroke-width: 2;
+  flex-shrink: 0;
+}
+
+.zaylo-contact-item p {
+  margin: 1px 0 0;
+  color: #596170;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.zaylo-footer-follow {
+  margin-top: 24px;
+  padding-top: 17px;
+  border-top: 1px solid #e9e1ce;
+  text-align: center;
+}
+
+.zaylo-footer-follow h4 {
+  margin: 0 0 7px;
+  color: #17213d;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.zaylo-footer-follow p {
+  margin: 0;
+  color: #7a8190;
+  font-size: 13px;
+}
+
+/* BOTTOM BAR */
+
+.zaylo-footer-bottom {
+  min-height: 75px;
+  padding: 17px 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  background: #fffdf8;
+  border-top: 1px solid #e7d9b5;
+  box-sizing: border-box;
+}
+
+.zaylo-footer-bottom p {
+  margin: 0;
+  color: #626a78;
+  font-size: 13px;
+}
+
+.zaylo-footer-bottom strong {
+  color: #218b43;
+  font-weight: 800;
+}
+
+.zaylo-footer-policies {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 17px;
+}
+
+.zaylo-footer-policies a {
+  color: #596170;
+  text-decoration: none;
+  font-size: 13px;
+  transition: color 0.2s ease;
+}
+
+.zaylo-footer-policies a:hover {
+  color: #218b43;
+}
+
+.zaylo-footer-policies span {
+  width: 1px;
+  height: 18px;
+  background: #c9a54c;
+}
+
+.zaylo-footer-bottom .zaylo-footer-made {
+  color: #17213d;
+  font-size: 13px;
+  font-weight: 650;
+  font-style: italic;
+}
+
+.zaylo-footer-made span {
+  color: #d6ad45;
+  font-size: 17px;
+  margin-left: 4px;
+}
+
+/* TABLET */
+
+@media (max-width: 1000px) {
+  .zaylo-footer-main {
+    grid-template-columns: 1fr 1fr;
+    gap: 35px;
+    padding: 38px 5%;
+  }
+
+  .zaylo-footer-brand {
+    padding-right: 20px;
+  }
+
+  .zaylo-footer-contact {
+    padding-left: 20px;
+  }
+
+  .zaylo-footer-bottom {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .zaylo-footer-gold-line {
+    width: calc(100% - 30px);
+  }
+
+  .zaylo-footer-main {
+    grid-template-columns: 1fr 1fr;
+    gap: 30px 18px;
+    padding: 30px 20px;
+  }
+
+  .zaylo-footer-brand {
+    grid-column: 1 / -1;
+    padding: 0 0 25px;
+    border-right: none;
+    border-bottom: 1px solid #e2d3a8;
+  }
+
+  .zaylo-footer-logo {
+    width: 245px;
+    height: 90px;
+  }
+
+  .zaylo-footer-tagline {
+    font-size: 15px;
+  }
+
+  .zaylo-footer-description {
+    font-size: 13px;
+  }
+
+  .zaylo-footer-socials {
+    gap: 11px;
+  }
+
+  .zaylo-footer-socials a {
+    width: 37px;
+    height: 37px;
+    font-size: 15px;
+  }
+
+  .zaylo-footer-column h3,
+  .zaylo-footer-contact h3 {
+    font-size: 17px;
+  }
+
+  .zaylo-footer-column li a {
+    font-size: 13px;
+    gap: 5px;
+  }
+
+  .zaylo-footer-column li a svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .zaylo-footer-contact {
+    grid-column: 1 / -1;
+    padding: 25px 0 0;
+    border-left: none;
+    border-top: 1px solid #e2d3a8;
+  }
+
+  .zaylo-contact-item p {
+    font-size: 13px;
+  }
+
+  .zaylo-footer-bottom {
+    flex-direction: column;
+    padding: 20px 15px;
+    gap: 13px;
+  }
+
+  .zaylo-footer-policies {
+    gap: 10px;
+  }
+
+  .zaylo-footer-policies a {
+    font-size: 11px;
+  }
+
+  .zaylo-footer-bottom p {
+    font-size: 12px;
+  }
+}
+
+/* SMALL MOBILE */
+
+@media (max-width: 360px) {
+  .zaylo-footer-main {
+    grid-template-columns: 1fr;
+  }
+
+  .zaylo-footer-brand,
+  .zaylo-footer-contact {
+    grid-column: auto;
+  }
+
+  .zaylo-footer-column {
+    padding-bottom: 5px;
+  }
+}
+
+/* ==========================================
+   ZAYLO FOOTER - ALIGNMENT FIX
+========================================== */
+
+/* Main layout */
+.zaylo-footer-main {
+  grid-template-columns: 1.25fr 0.9fr 0.95fr 1.1fr;
+  align-items: start;
+  gap: 28px;
+  padding: 42px 4% 35px;
+}
+
+/* Brand */
+.zaylo-footer-brand {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-right: 28px;
+}
+
+/* Logo image */
+.zaylo-footer-logo {
+  width: 280px;
+  height: 100px;
+  object-fit: contain;
+  object-position: center;
+}
+
+/* All column headings */
+.zaylo-footer .zaylo-footer-column,
+.zaylo-footer .zaylo-footer-contact {
+  text-align: left !important;
+  min-width: 0;
+}
+
+.zaylo-footer .zaylo-footer-column h3,
+.zaylo-footer .zaylo-footer-contact h3 {
+  text-align: left !important;
+  margin: 0;
+}
+
+/* Gold heading underline */
+.zaylo-footer .zaylo-footer-heading-line {
+  margin: 12px 0 20px !important;
+}
+
+/* Quick links and customer care */
+.zaylo-footer .zaylo-footer-column ul {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  text-align: left !important;
+}
+
+.zaylo-footer .zaylo-footer-column li {
+  display: block;
+  width: 100%;
+  margin: 0 0 13px;
+  padding: 0;
+  text-align: left !important;
+}
+
+.zaylo-footer .zaylo-footer-column li a {
+  display: flex !important;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start !important;
+  gap: 9px;
+  text-align: left !important;
+  white-space: normal;
+}
+
+.zaylo-footer .zaylo-footer-column li a svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+}
+
+/* Contact section */
+.zaylo-footer .zaylo-footer-contact {
+  padding-left: 28px;
+  border-left: 1px solid #e2d3a8;
+}
+
+.zaylo-footer .zaylo-contact-item {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* Follow Us */
+.zaylo-footer .zaylo-footer-follow {
+  text-align: center;
+}
+
+/* Bottom bar */
+.zaylo-footer .zaylo-footer-bottom {
+  justify-content: space-between;
+}
+
+/* Tablet */
+@media (max-width: 1000px) {
+  .zaylo-footer-main {
+    grid-template-columns: 1fr 1fr;
+    gap: 35px 28px;
+  }
+
+  .zaylo-footer-brand {
+    padding-right: 20px;
+  }
+
+  .zaylo-footer .zaylo-footer-contact {
+    padding-left: 20px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .zaylo-footer-main {
+    grid-template-columns: 1fr 1fr;
+    gap: 30px 18px;
+    padding: 30px 20px;
+  }
+
+  .zaylo-footer-brand {
+    grid-column: 1 / -1;
+    padding: 0 0 25px;
+    border-right: none;
+    border-bottom: 1px solid #e2d3a8;
+  }
+
+  .zaylo-footer .zaylo-footer-contact {
+    grid-column: 1 / -1;
+    padding: 25px 0 0;
+    border-left: none;
+    border-top: 1px solid #e2d3a8;
+  }
+
+  .zaylo-footer .zaylo-footer-column h3,
+  .zaylo-footer .zaylo-footer-contact h3 {
+    font-size: 17px;
+  }
+
+  .zaylo-footer .zaylo-footer-column li a {
+    font-size: 13px;
+  }
+
+  .zaylo-footer .zaylo-footer-bottom {
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@media (max-width: 360px) {
+  .zaylo-footer-main {
+    grid-template-columns: 1fr;
+  }
+
+  .zaylo-footer-brand,
+  .zaylo-footer-contact {
+    grid-column: auto;
+  }
+}

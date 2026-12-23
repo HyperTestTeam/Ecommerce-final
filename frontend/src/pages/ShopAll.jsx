@@ -390,7 +390,6 @@ const ShopAll = ({ initialCategory = "All Categories" }) => {
             <ul className="shop-filter-list">
               <li><button type="button" onClick={() => navigate("/trending")}><span>Trending Now</span><span>›</span></button></li>
               <li><button type="button" onClick={() => navigate("/flash-deals")}><span>Flash Deals</span><span>›</span></button></li>
-              <li><button type="button" onClick={() => navigate("/best-sellers")}><span>Best Sellers</span><span>›</span></button></li>
               <li><button type="button" onClick={() => navigate("/top-deals")}><span>Today's Top Deals</span><span>›</span></button></li>
             </ul>
           </section>
