@@ -1,3 +1,4 @@
+
 import { API_BASE_URL, getAuthToken } from "./api.js";
 
 const LOCAL_ORDERS_KEY = "zaylo_orders";
@@ -60,11 +61,19 @@ export const SHIPMENT_STATUSES = [
  */
 export function evaluateCoupon(code, subtotal, dynamicCoupon = null) {
   const normalized = String(code || "").trim().toUpperCase();
+
   if (!normalized) {
-    return { valid: false, discount: 0, message: "Please enter a coupon code." };
+    return {
+      valid: false,
+      discount: 0,
+      message: "Please enter a coupon code.",
+    };
   }
 
-  const staticCoupon = AVAILABLE_COUPONS.find((item) => item.code === normalized);
+  const staticCoupon = AVAILABLE_COUPONS.find(
+    (item) => item.code === normalized
+  );
+
   const coupon =
     staticCoupon ||
     (dynamicCoupon &&
@@ -73,7 +82,11 @@ export function evaluateCoupon(code, subtotal, dynamicCoupon = null) {
       : null);
 
   if (!coupon) {
-    return { valid: false, discount: 0, message: "Invalid coupon code." };
+    return {
+      valid: false,
+      discount: 0,
+      message: "Invalid coupon code.",
+    };
   }
 
   if (subtotal < Number(coupon.minOrder || 0)) {
@@ -93,7 +106,9 @@ export function evaluateCoupon(code, subtotal, dynamicCoupon = null) {
     valid: true,
     coupon,
     discount,
-    message: `${coupon.code} applied! You saved ₹${discount.toLocaleString("en-IN")}.`,
+    message: `${coupon.code} applied! You saved ₹${discount.toLocaleString(
+      "en-IN"
+    )}.`,
   };
 }
 
@@ -102,26 +117,36 @@ export function evaluateCoupon(code, subtotal, dynamicCoupon = null) {
  */
 export async function validateCoupon(code, subtotal) {
   const normalized = String(code || "").trim().toUpperCase();
+
   if (!normalized) {
-    return { valid: false, discount: 0, message: "Please enter a coupon code." };
+    return {
+      valid: false,
+      discount: 0,
+      message: "Please enter a coupon code.",
+    };
   }
 
   const localResult = evaluateCoupon(normalized, subtotal);
+
   if (localResult.valid) {
     return localResult;
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/users/coupons/validate/`, {
-      method: "POST",
-      headers: authHeaders(true),
-      body: JSON.stringify({
-        coupon_code: normalized,
-        subtotal,
-      }),
-    });
+    const response = await fetch(
+      `${API_BASE_URL}/users/coupons/validate/`,
+      {
+        method: "POST",
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          coupon_code: normalized,
+          subtotal,
+        }),
+      }
+    );
 
     const data = await response.json().catch(() => ({}));
+
     if (response.ok && data?.valid && data?.coupon) {
       return {
         valid: true,
@@ -139,7 +164,10 @@ export async function validateCoupon(code, subtotal) {
       return {
         valid: false,
         discount: 0,
-        message: data?.message || data?.error || "Invalid or expired coupon code.",
+        message:
+          data?.message ||
+          data?.error ||
+          "Invalid or expired coupon code.",
       };
     }
   } catch {
@@ -175,8 +203,11 @@ function writeLocalOrders(orders) {
 function getSavedLocationAddress() {
   try {
     const raw = localStorage.getItem("zaylo_user_location");
+
     if (!raw) return "";
+
     const loc = JSON.parse(raw);
+
     return (
       loc?.fullAddress ||
       [loc?.area, loc?.city, loc?.state, loc?.pincode]
@@ -199,6 +230,7 @@ function getSessionUser() {
 
 function authHeaders(includeJson = true) {
   const token = getAuthToken();
+
   return {
     Accept: "application/json",
     ...(includeJson ? { "Content-Type": "application/json" } : {}),
@@ -222,6 +254,7 @@ export async function fetchUserProfileForOrder() {
 
     if (response.ok) {
       const data = await response.json();
+
       return {
         id: data.id || sessionUser.id || "",
         name: data.name || sessionUser.name || "",
@@ -230,10 +263,11 @@ export async function fetchUserProfileForOrder() {
         gender: data.gender || savedGender,
         role: data.role || sessionUser.role || "customer",
         address: savedAddress,
+        profile_image: data.profile_image || sessionUser.profile_image || "",
       };
     }
   } catch {
-    // Fall back to local session details when remote endpoint is unavailable
+    // Fall back to local session details
   }
 
   return {
@@ -244,18 +278,22 @@ export async function fetchUserProfileForOrder() {
     gender: sessionUser.gender || savedGender,
     role: sessionUser.role || "customer",
     address: savedAddress,
+    profile_image: sessionUser.profile_image || "",
   };
 }
 
 /**
- * Dynamically update logged-in user's account details in backend and local session.
+ * Dynamically update logged-in user's account details.
  */
 export async function updateUserProfile(updates) {
   const sessionUser = getSessionUser() || {};
+
   let updatedUser = {
     ...sessionUser,
     name: String(updates.name || sessionUser.name || "").trim(),
-    email: String(updates.email || sessionUser.email || "").trim().toLowerCase(),
+    email: String(updates.email || sessionUser.email || "")
+      .trim()
+      .toLowerCase(),
     phone: String(updates.phone || "").trim(),
     gender: String(updates.gender || "").trim(),
   };
@@ -274,11 +312,13 @@ export async function updateUserProfile(updates) {
 
     if (response.status !== 404) {
       const data = await response.json().catch(() => ({}));
+
       if (!response.ok) {
         throw new Error(
           data.error || data.detail || "Unable to update account details."
         );
       }
+
       if (data.user) {
         updatedUser = { ...updatedUser, ...data.user };
       }
@@ -291,10 +331,13 @@ export async function updateUserProfile(updates) {
 
   try {
     sessionStorage.setItem("zaylo_session", JSON.stringify(updatedUser));
+
     localStorage.setItem("zaylo_user_phone", updatedUser.phone || "");
     localStorage.setItem("zaylo_user_gender", updatedUser.gender || "");
+
     if (updates.address !== undefined) {
       const trimmedAddress = String(updates.address || "").trim();
+
       if (trimmedAddress) {
         localStorage.setItem(
           "zaylo_user_location",
@@ -319,6 +362,62 @@ export async function updateUserProfile(updates) {
 }
 
 /**
+ * Upload logged-in user's profile image.
+ * Uses multipart/form-data.
+ */
+export async function uploadUserProfileImage(image) {
+  if (!image) {
+    throw new Error("Please select an image.");
+  }
+
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please login again.");
+  }
+
+  const formData = new FormData();
+  formData.append("profile_image", image);
+
+  const response = await fetch(`${API_BASE_URL}/users/profile/`, {
+    method: "PATCH",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      data.error || data.detail || "Unable to upload profile image."
+    );
+  }
+
+  const updatedUser = data.user || data;
+
+  try {
+    const sessionUser = getSessionUser() || {};
+
+    const nextSession = {
+      ...sessionUser,
+      ...updatedUser,
+    };
+
+    sessionStorage.setItem(
+      "zaylo_session",
+      JSON.stringify(nextSession)
+    );
+  } catch {
+    // Ignore session storage errors
+  }
+
+  return updatedUser;
+}
+
+/**
  * Request Razorpay test config / order ID from backend with sandbox fallback.
  */
 export async function createRazorpayTestOrder(amount) {
@@ -334,11 +433,13 @@ export async function createRazorpayTestOrder(amount) {
 
     if (response.status !== 404) {
       const data = await response.json().catch(() => ({}));
+
       if (!response.ok) {
         throw new Error(
           data.error || data.detail || "Unable to initialize Razorpay order."
         );
       }
+
       return data;
     }
   } catch (error) {
@@ -376,12 +477,13 @@ export function loadRazorpayScript() {
     script.async = true;
     script.onload = () => resolve(true);
     script.onerror = () => resolve(false);
+
     document.body.appendChild(script);
   });
 }
 
 /**
- * Create a new order via Django backend (or local sync fallback if endpoint is 404).
+ * Create a new order via Django backend.
  */
 export async function createOrder(payload) {
   try {
@@ -393,9 +495,11 @@ export async function createOrder(payload) {
 
     if (response.status !== 404) {
       const data = await response.json().catch(() => ({}));
+
       if (!response.ok) {
         throw new Error(data.error || data.detail || "Unable to place order.");
       }
+
       return data.order;
     }
   } catch (error) {
@@ -406,6 +510,7 @@ export async function createOrder(payload) {
 
   const sessionUser = getSessionUser() || {};
   const now = new Date().toISOString();
+
   const localOrder = {
     id: Date.now(),
     order_number: `ZYL-${now.slice(0, 10).replace(/-/g, "")}-${Math.random()
@@ -426,7 +531,9 @@ export async function createOrder(payload) {
   };
 
   const existing = readLocalOrders();
+
   writeLocalOrders([localOrder, ...existing]);
+
   return localOrder;
 }
 
@@ -445,7 +552,9 @@ export async function fetchUserOrders() {
       if (!response.ok) {
         throw new Error("Unable to load your orders.");
       }
+
       const data = await response.json();
+
       return Array.isArray(data) ? data : data.orders || [];
     }
   } catch (error) {
@@ -455,6 +564,7 @@ export async function fetchUserOrders() {
   }
 
   const allLocal = readLocalOrders();
+
   if (!sessionUser?.email && !sessionUser?.id) return allLocal;
 
   return allLocal.filter(
@@ -478,9 +588,14 @@ export async function fetchAdminOrders() {
     if (response.status !== 404) {
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || data.detail || "Unable to load orders.");
+
+        throw new Error(
+          data.error || data.detail || "Unable to load orders."
+        );
       }
+
       const data = await response.json();
+
       return Array.isArray(data) ? data : data.orders || [];
     }
   } catch (error) {
@@ -508,11 +623,13 @@ export async function updateOrderShipment(orderId, updates) {
 
     if (response.status !== 404) {
       const data = await response.json().catch(() => ({}));
+
       if (!response.ok) {
         throw new Error(
           data.error || data.detail || "Unable to update shipment details."
         );
       }
+
       return data.order;
     }
   } catch (error) {
@@ -523,6 +640,7 @@ export async function updateOrderShipment(orderId, updates) {
 
   const orders = readLocalOrders();
   let updatedOrder = null;
+
   const nextOrders = orders.map((order) => {
     if (String(order.id) === String(orderId)) {
       updatedOrder = {
@@ -530,11 +648,14 @@ export async function updateOrderShipment(orderId, updates) {
         ...updates,
         updated_at: new Date().toISOString(),
       };
+
       return updatedOrder;
     }
+
     return order;
   });
 
   writeLocalOrders(nextOrders);
+
   return updatedOrder;
 }

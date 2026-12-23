@@ -1317,3 +1317,67 @@
 }
 
 .auth-screen .zaylo-image-brand img { width: 150px; height: 46px; object-fit: contain; }
+
+
+/* Center and compact Forgot Password action buttons */
+.forgot-modal-card .auth-form:not(.forgot-reset-form) > .auth-submit {
+  width: auto;
+  min-width: 190px;
+  max-width: 210px;
+  min-height: 44px;
+  justify-self: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 14px auto 0;
+  padding: 10px 18px;
+}
+.forgot-reset-form .auth-submit.forgot-full-width {
+  justify-self: center !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  justify-content: center;
+}
+@media (max-width: 600px) {
+  .forgot-modal-card .auth-form:not(.forgot-reset-form) > .auth-submit {
+    min-width: 175px;
+    max-width: 190px;
+  }
+}
+
+
+/* Consistent password visibility controls and soft blue field fill */
+.auth-screen.auth-existing .password-input-wrap {
+  background:#eaf3ff !important;
+  border-color:#d2e1f5 !important;
+  border-radius:8px !important;
+}
+.auth-screen.auth-existing .password-input-wrap:focus-within {
+  background:#e4efff !important;
+  border-color:#6c9ed8 !important;
+  box-shadow:0 0 0 3px rgba(40,121,216,.12) !important;
+}
+.auth-screen.auth-existing .password-input-wrap input::placeholder {
+  color:#8195b0 !important;
+}
+.auth-screen.auth-existing .password-input-wrap .reveal-btn {
+  flex:0 0 30px;
+  width:30px;
+  height:34px;
+  color:#2866ad !important;
+}
+.auth-screen.auth-existing .password-input-wrap .reveal-btn svg {
+  width:19px;
+  height:19px;
+}
+
+/* Blue input treatment for login, verification and password-reset fields */
+.auth-screen .input-wrap {
+  border:1.5px solid #2563eb !important;
+  background:#eff6ff !important;
+  box-shadow:inset 0 0 0 1px rgba(37,99,235,.04) !important;
+}
+.auth-screen .input-wrap:focus-within {
+  border-color:#1d4ed8 !important;
+  background:#eff6ff !important;
+  box-shadow:0 0 0 3px rgba(37,99,235,.13) !important;
+}

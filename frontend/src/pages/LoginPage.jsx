@@ -11,7 +11,6 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
-  Sparkles,
   CheckCircle2,
   Globe,
 } from "lucide-react";
@@ -29,6 +28,8 @@ const API_URL = `${API_BASE_URL}/users/login/`;
 const LANGUAGE_API_URL = `${API_BASE_URL}/users/language/`;
 const FORGOT_PASSWORD_URL = `${API_BASE_URL}/users/forgot-password/`;
 const RESET_PASSWORD_URL = `${API_BASE_URL}/users/reset-password/`;
+
+const RETURN_PATH_KEY = "zaylo_return_after_login";
 
 export default function LoginPage({ onSignin, onBack, notice }) {
   const navigate = useNavigate();
@@ -58,6 +59,8 @@ export default function LoginPage({ onSignin, onBack, notice }) {
   const [resetPhone, setResetPhone] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [forgotNotice, setForgotNotice] = useState("");
   const [localSuccessNotice, setLocalSuccessNotice] = useState("");
   const [showLoginSuccess, setShowLoginSuccess] = useState(false);
@@ -116,7 +119,6 @@ export default function LoginPage({ onSignin, onBack, notice }) {
       window.alert("Please enter a valid email address.");
       return;
     }
-
 
     try {
       setLoading(true);
@@ -407,6 +409,45 @@ export default function LoginPage({ onSignin, onBack, notice }) {
     }
   };
 
+  // ==========================================
+  // VISIT WEBSITE AFTER LOGIN
+  // CUSTOMER -> HOME PAGE
+  // ADMIN -> ADMIN DASHBOARD
+  // ==========================================
+
+  const handleVisitWebsite = () => {
+    if (
+      !pendingAuthenticatedUser ||
+      typeof onSignin !== "function"
+    ) {
+      return;
+    }
+
+    const isAdmin =
+      pendingAuthenticatedUser.role === "admin";
+
+    try {
+      // Establish authenticated session first
+      onSignin(pendingAuthenticatedUser);
+
+      // Remove any previously saved page
+      sessionStorage.removeItem(RETURN_PATH_KEY);
+
+      setShowLoginSuccess(false);
+
+      // Customer always goes to Home.
+      // Admin goes to Admin Dashboard.
+      navigate(isAdmin ? "/admin" : "/home", {
+        replace: true,
+      });
+
+    } catch (err) {
+      console.error("Unable to complete login navigation:", err);
+      setError(err.message || "Unable to open your account.");
+      setShowLoginSuccess(false);
+    }
+  };
+
   return (
     <div className="auth-screen auth-existing">
 
@@ -440,10 +481,11 @@ export default function LoginPage({ onSignin, onBack, notice }) {
           <button
             type="button"
             className="back-button"
+            aria-label={t("back")}
+            title={t("back")}
             onClick={onBack || (() => navigate("/"))}
           >
-            <ArrowLeft size={15} />
-            {t("back")}
+            <ArrowLeft size={19} aria-hidden="true" />
           </button>
 
         </div>
@@ -534,7 +576,7 @@ export default function LoginPage({ onSignin, onBack, notice }) {
               {t("Password")}
             </label>
 
-            <div className="input-wrap">
+            <div className="input-wrap password-input-wrap">
               <LockKeyhole size={17} />
 
               <input
@@ -775,17 +817,32 @@ export default function LoginPage({ onSignin, onBack, notice }) {
                       New Password
                     </label>
 
-                    <div className="input-wrap">
+                    <div className="input-wrap password-input-wrap">
                       <LockKeyhole size={17} />
 
                       <input
-                        type="password"
+                        type={showNewPassword ? "text" : "password"}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Minimum 8 characters"
                         autoComplete="new-password"
                         required
                       />
+
+                      <button
+                        type="button"
+                        className="reveal-btn"
+                        onClick={() => setShowNewPassword((prev) => !prev)}
+                        aria-label={
+                          showNewPassword ? "Hide password" : "Show password"
+                        }
+                      >
+                        {showNewPassword ? (
+                          <EyeOff size={18} />
+                        ) : (
+                          <Eye size={18} />
+                        )}
+                      </button>
                     </div>
                   </div>
 
@@ -794,11 +851,11 @@ export default function LoginPage({ onSignin, onBack, notice }) {
                       Confirm New Password
                     </label>
 
-                    <div className="input-wrap">
+                    <div className="input-wrap password-input-wrap">
                       <LockKeyhole size={17} />
 
                       <input
-                        type="password"
+                        type={showConfirmNewPassword ? "text" : "password"}
                         value={confirmNewPassword}
                         onChange={(e) =>
                           setConfirmNewPassword(e.target.value)
@@ -807,6 +864,25 @@ export default function LoginPage({ onSignin, onBack, notice }) {
                         autoComplete="new-password"
                         required
                       />
+
+                      <button
+                        type="button"
+                        className="reveal-btn"
+                        onClick={() =>
+                          setShowConfirmNewPassword((prev) => !prev)
+                        }
+                        aria-label={
+                          showConfirmNewPassword
+                            ? "Hide password"
+                            : "Show password"
+                        }
+                      >
+                        {showConfirmNewPassword ? (
+                          <EyeOff size={18} />
+                        ) : (
+                          <Eye size={18} />
+                        )}
+                      </button>
                     </div>
                   </div>
 
@@ -853,10 +929,13 @@ export default function LoginPage({ onSignin, onBack, notice }) {
                   role="status"
                   aria-label="Logging in"
                 />
+
                 <p className="auth-success-eyebrow">ZAYLO</p>
+
                 <h2 id="login-success-title">
                   Logging you in...
                 </h2>
+
                 <p>
                   Please wait while we securely verify your account.
                 </p>
@@ -864,10 +943,13 @@ export default function LoginPage({ onSignin, onBack, notice }) {
             ) : (
               <>
                 <div className="auth-success-check">✓</div>
+
                 <p className="auth-success-eyebrow">ZAYLO</p>
+
                 <h2 id="login-success-title">
                   Thank You for Your Login!
                 </h2>
+
                 <p>
                   Visit My Website and enjoy your shopping experience.
                 </p>
@@ -875,23 +957,7 @@ export default function LoginPage({ onSignin, onBack, notice }) {
                 <button
                   type="button"
                   className="auth-success-button"
-                  onClick={() => {
-                    if (
-                      pendingAuthenticatedUser &&
-                      typeof onSignin === "function"
-                    ) {
-                      onSignin(pendingAuthenticatedUser);
-
-                      navigate(
-                        pendingAuthenticatedUser.role === "admin"
-                          ? "/admin"
-                          : "/home",
-                        { replace: true }
-                      );
-                    }
-
-                    setShowLoginSuccess(false);
-                  }}
+                  onClick={handleVisitWebsite}
                 >
                   Visit My Website <ArrowRight size={18} />
                 </button>

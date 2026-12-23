@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import "./landingpage.css";
+import TrendingNow from "./TrendingNow";
 
 const slides = [
   "/slide%201.png",
@@ -15,11 +16,18 @@ function LandingPage() {
   const { t } = useTranslation();
 
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [searchText, setSearchText] = useState("");
 
   const navigate = useNavigate();
 
   const goToLogin = () => {
     navigate("/login");
+  };
+
+  const handleLandingSearch = (event) => {
+    event.preventDefault();
+    const query = searchText.trim();
+    navigate(query ? `/login?search=${encodeURIComponent(query)}` : "/login");
   };
 
   useEffect(() => {
@@ -165,6 +173,20 @@ function LandingPage() {
 
   return (
     <div className="home-page">
+      <header className="landing-topbar">
+        <button type="button" className="landing-brand" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="ZAYLO home">
+          <img src="/zaylo-logo.png" alt="ZAYLO" />
+        </button>
+        <form className="landing-search" onSubmit={handleLandingSearch}>
+          <span aria-hidden="true">⌕</span>
+          <input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search products, styles..." aria-label="Search products" />
+          <button type="submit">Search</button>
+        </form>
+        <div className="landing-auth-actions">
+          <button type="button" className="landing-login" onClick={() => navigate("/login")}>Login</button>
+          <button type="button" className="landing-signup" onClick={() => navigate("/signup")}>Sign Up</button>
+        </div>
+      </header>
       <main>
         {/* HERO SECTION */}
         <section
@@ -232,28 +254,19 @@ function LandingPage() {
           </div>
         </section>
 
-        {/* BENEFITS BAR */}
-        <section className="benefits-bar" id="shop">
+        {/* FOUR SHOPPING BENEFITS */}
+        <section className="benefits-bar" id="shop" aria-label="Shopping benefits">
           {benefits.map((item, index) => (
             <div className="benefit-wrapper" key={index}>
-              <div className="benefit-item">
-                <div
-                  className={`benefit-icon ${
-                    index === 1 ? "green" : ""
-                  }`}
-                >
+              <div className={`benefit-item benefit-card-${index + 1}`}>
+                <div className={`benefit-icon ${index === 1 ? "green" : ""}`} aria-hidden="true">
                   {item.icon}
                 </div>
-
                 <div className="benefit-text">
                   <strong>{item.title}</strong>
                   <span>{item.subtitle}</span>
                 </div>
               </div>
-
-              {index < benefits.length - 1 && (
-                <div className="chain-link-horizontal"></div>
-              )}
             </div>
           ))}
         </section>
@@ -304,6 +317,9 @@ function LandingPage() {
             </div>
           </div>
         </section>
+
+        {/* TRENDING PRODUCTS */}
+     
 
         {/* SHOP BY CATEGORY */}
         <section className="shop-categories" id="categories">

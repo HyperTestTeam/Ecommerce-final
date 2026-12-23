@@ -3,7 +3,6 @@ from django.db import models
 from django.conf import settings
 
 
-
 class UserProfile(models.Model):
     GENDER_CHOICES = [
         ("Female", "Female"),
@@ -33,10 +32,17 @@ class UserProfile(models.Model):
         default=""
     )
 
-    # Existing location field - preserved
+    # Existing location field
     location = models.TextField(
         blank=True,
         default=""
+    )
+
+    # NEW: User Profile Image
+    profile_image = models.ImageField(
+        upload_to="profile_images/",
+        blank=True,
+        null=True
     )
 
     gender = models.CharField(

@@ -154,13 +154,6 @@ function TrendingNow() {
               <small>Big savings, short time</small>
               <ArrowRight size={19} className="trending-quick-arrow"/>
             </Link>
-            <Link to="/best-sellers" className="trending-quick-card trending-quick-card-blue">
-              <span className="trending-quick-icon"><Trophy size={25}/></span>
-              <span className="trending-quick-kicker">CUSTOMER FAVOURITES</span>
-              <strong>Best Sellers</strong>
-              <small>Most-loved products</small>
-              <ArrowRight size={19} className="trending-quick-arrow"/>
-            </Link>
             <Link to="/top-deals" className="trending-quick-card trending-quick-card-gold">
               <span className="trending-quick-icon"><Flame size={25}/></span>
               <span className="trending-quick-kicker">TODAY ONLY</span>

@@ -11,8 +11,26 @@ import {
 
 import { SHIPMENT_STATUSES, fetchUserOrders } from "../utils/orders.js";
 import "./StorePages.css";
+import { getProductImages } from "../utils/productHelpers.js";
+import { fetchProduct } from "../utils/store.js";
 
 const PROGRESS_STEPS = SHIPMENT_STATUSES.filter((s) => s !== "Cancelled");
+
+function OrderThumbnail({ item }) {
+  const [src, setSrc] = useState(() => getProductImages(item)[0] || "");
+  useEffect(() => {
+    let active = true;
+    const existing = getProductImages(item)[0];
+    setSrc(existing || "");
+    if (!existing && item.product_id) {
+      fetchProduct(item.product_id).then(product => {
+        if (active) setSrc(getProductImages(product)[0] || "");
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [item]);
+  return src ? <img className="zaylo-order-thumb" src={src} alt={item.product_name || "Ordered product"}/> : <ShoppingBag size={20}/>;
+}
 
 function OrdersPage() {
   const navigate = useNavigate();
@@ -59,7 +77,7 @@ function OrdersPage() {
   }, [loadOrders]);
 
   return (
-    <main className="zaylo-subpage">
+    <main className="zaylo-subpage orders-page">
       <div className="zaylo-subpage-inner">
         <button
           type="button"
@@ -156,18 +174,27 @@ function OrdersPage() {
                     </div>
                   </div>
 
-                  {!isCancelled && (
-                    <div className="shipment-stepper">
-                      {PROGRESS_STEPS.map((stepName, index) => (
-                        <div
-                          key={stepName}
-                          className={`shipment-step ${
-                            index <= Math.max(0, currentIndex) ? "reached" : ""
-                          }`}
-                        >
-                          {stepName}
-                        </div>
-                      ))}
+                  {isCancelled ? (
+                    <p className="shipment-cancelled-note">
+                      This order has been cancelled.
+                    </p>
+                  ) : (
+                    <div className="shipment-keychain">
+                      {PROGRESS_STEPS.map((stepName, index) => {
+                        const reached = index <= Math.max(0, currentIndex);
+                        const active = index === currentIndex;
+                        return (
+                          <div
+                            key={stepName}
+                            className={`shipment-keychain-step ${reached ? "reached" : ""} ${active ? "current" : ""}`}
+                          >
+                            <span className="shipment-keychain-node">
+                              {reached ? "✓" : index + 1}
+                            </span>
+                            <span className="shipment-keychain-label">{stepName}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -221,16 +248,17 @@ function OrdersPage() {
                             marginBottom: "4px",
                           }}
                         >
-                          <ShoppingBag size={13} />
+                          <OrderThumbnail item={item}/>
                           <span>
                             {item.product_name} × {item.quantity || 1}
                           </span>
                         </p>
                       ))}
                       {order.coupon_code && (
-                        <p className="order-coupon-details">
+                        <p style={{ color: "#047857", fontWeight: 700 }}>
                           Coupon: {order.coupon_code} (−₹
-                          {Number(order.discount_amount || 0).toLocaleString("en-IN")})
+                          {Number(order.discount_amount || 0).toLocaleString("en-IN")}
+                          )
                         </p>
                       )}
                       <p style={{ marginTop: "4px", color: "#52647a" }}>

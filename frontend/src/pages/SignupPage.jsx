@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Eye,
   EyeOff,
+  Sparkles,
   CheckCircle2,
   UserPlus,
   Globe,
@@ -20,10 +21,13 @@ import {
 import i18n from "../i18n";
 import authEcommerceImage from "../assets/auth-ecommerce.png";
 import {
-  signupUser,
+  API_BASE_URL,
+  fetchWithTimeout,
   warmUpBackend,
 } from "../utils/api.js";
 import "./SignupPage.css";
+
+const API_URL = `${API_BASE_URL}/users/register/`;
 
 export default function SignupPage({ onSignup, onBack, notice }) {
   const navigate = useNavigate();
@@ -63,7 +67,7 @@ export default function SignupPage({ onSignup, onBack, notice }) {
   // FORM INPUT CHANGE
   const handleChange = (e) => {
     const { name } = e.target;
-    const value = name === "phone" ? e.target.value.replace(/\D/g, "").slice(0, 10) : e.target.value;
+    const value = name === "phone" ? e.target.value.replace(/\\D/g, "").slice(0, 10) : e.target.value;
 
     setFormData((prev) => ({
       ...prev,
@@ -84,12 +88,11 @@ export default function SignupPage({ onSignup, onBack, notice }) {
     const name = formData.name.trim();
     const email = formData.email.trim().toLowerCase();
     const phone = formData.phone.trim();
-    const password = formData.password;
-    const confirmPassword = formData.confirmPassword;
 
-    // FULL NAME VALIDATION
-    if (!name) {
-      setError(t("signupEnterFullName"));
+    if (!name || !/^[\p{L}\p{M} ]+$/u.test(name)) {
+      const message = "Name must contain letters and spaces only.";
+      setError(message);
+      window.alert(message);
       return;
     }
 
@@ -107,23 +110,23 @@ export default function SignupPage({ onSignup, onBack, notice }) {
       return;
     }
 
-    // PASSWORD LENGTH
-    if (password.length < 8) {
-      setError(t("signupPasswordLength"));
+    const passwordIsValid =
+      formData.password.length >= 8 &&
+      /[A-Z]/.test(formData.password) &&
+      /[a-z]/.test(formData.password) &&
+      /[^A-Za-z0-9]/.test(formData.password);
+
+    if (!passwordIsValid) {
+      const message = "Password must contain at least 8 characters, including uppercase, lowercase and a special character.";
+      setError(message);
+      window.alert(message);
       return;
     }
 
-    // PREVENT ENTIRELY NUMERIC PASSWORD
-    if (/^[0-9]+$/.test(password)) {
-      setError(
-        "Password cannot contain only numbers. Please include letters and numbers."
-      );
-      return;
-    }
-
-    // CONFIRM PASSWORD
-    if (password !== confirmPassword) {
-      setError(t("signupPasswordMismatch"));
+    if (formData.password !== formData.confirmPassword) {
+      const message = "Passwords do not match. Please re-enter your password.";
+      setError(message);
+      window.alert(message);
       return;
     }
 
@@ -136,17 +139,38 @@ export default function SignupPage({ onSignup, onBack, notice }) {
         ? i18n.resolvedLanguage
         : "en";
 
-      // CALL SIGNUP API FROM api.js
-      const { response, data } = await signupUser({
-        name,
-        email,
-        phone,
-        gender: formData.gender,
-        password,
-        language: selectedLanguage,
-      });
+      const response = await fetchWithTimeout(
+        API_URL,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            name,
+            email,
+            phone,
+            gender: formData.gender,
+            password: formData.password,
+            language: selectedLanguage,
+          }),
+        },
+        30000
+      );
 
-      // HANDLE API ERRORS
+      const responseText = await response.text();
+      let data = {};
+
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        console.error("Backend returned non-JSON response:", responseText);
+        throw new Error(
+          `${t("loginInvalidServerResponse")} HTTP Status: ${response.status}.`
+        );
+      }
+
       if (!response.ok) {
         const errorMessage = data.error || data.detail || data.message;
 
@@ -164,19 +188,9 @@ export default function SignupPage({ onSignup, onBack, notice }) {
       // SAVE SELECTED LANGUAGE LOCALLY
       localStorage.setItem("zaylo_language", selectedLanguage);
 
-      // SUCCESS CALLBACK, IF PROVIDED
-      if (typeof onSignup === "function") {
-        onSignup(data);
-      }
-
-      // NAVIGATE TO LOGIN
-      navigate("/login", {
-        replace: true,
-        state: {
-          notice: t("signupSuccessNotice"),
-          email,
-        },
-      });
+      // Display the signup success card before moving to login.
+      setCreatedEmail(email);
+      setShowSignupSuccess(true);
 
     } catch (err) {
       console.error("Signup error:", err);
@@ -234,10 +248,11 @@ export default function SignupPage({ onSignup, onBack, notice }) {
           <button
             type="button"
             className="back-button"
+            aria-label={t("back")}
+            title={t("back")}
             onClick={onBack || (() => navigate("/"))}
           >
-            <ArrowLeft size={15} />
-            {t("back")}
+            <ArrowLeft size={19} aria-hidden="true" />
           </button>
 
         </div>
@@ -312,149 +327,206 @@ export default function SignupPage({ onSignup, onBack, notice }) {
 
           </div>
 
-          <form
-            className="auth-form"
-            onSubmit={handleSubmit}
-          >
+
+          <form className="auth-form" onSubmit={handleSubmit}>
 
             <div className="auth-signup-field">
-              <label className="field-label">{t("Full Name")}</label>
-              <div className="input-wrap">
-                <UserRound size={17} />
-                <input
-                  type="text"
-                  name="name"
-                  placeholder={t("Enter FullName")}
-                  value={formData.name}
-                  onChange={handleChange}
-                  autoComplete="name"
-                  required
-                />
-              </div>
+{/* FULL NAME */}
+            <label className="field-label">
+              {t("Full Name")}
+            </label>
+
+            <div className="input-wrap">
+              <UserRound size={17} />
+
+              <input
+                type="text"
+                name="name"
+                placeholder={t("Enter FullName")}
+                value={formData.name}
+                onChange={handleChange}
+                autoComplete="name"
+                required
+              />
             </div>
 
+            
+</div>
+
             <div className="auth-signup-field">
-              <label className="field-label">{t("Email Address")}</label>
-              <div className="input-wrap">
-                <Mail size={17} />
-                <input
-                  type="email"
-                  name="email"
-                  placeholder={t("Enter Your Email")}
-                  value={formData.email}
-                  onChange={handleChange}
-                  autoComplete="email"
-                  required
-                />
-              </div>
+{/* EMAIL */}
+            <label className="field-label">
+              {t("Email Address")}
+            </label>
+
+            <div className="input-wrap">
+              <Mail size={17} />
+
+              <input
+                type="email"
+                name="email"
+                placeholder={t("Enter Your Email")}
+                value={formData.email}
+                onChange={handleChange}
+                autoComplete="email"
+                required
+              />
             </div>
 
+            
+</div>
+
             <div className="auth-signup-field">
-              <label className="field-label">{t("Phone Number")}</label>
-              <div className="input-wrap">
-                <Phone size={17} />
-                <input
-                  type="tel"
-                  name="phone"
-                  placeholder={t("Enter 10 Digit Phone")}
-                  value={formData.phone}
-                  onChange={handleChange}
-                  maxLength={10}
-                  autoComplete="tel"
-                  required
-                />
-              </div>
+{/* PHONE */}
+            <label className="field-label">
+              {t("Phone Number")}
+            </label>
+
+            <div className="input-wrap">
+              <Phone size={17} />
+
+              <input
+                type="tel"
+                name="phone"
+                placeholder={t("Enter 10 Digit Phone")}
+                value={formData.phone}
+                onChange={handleChange}
+                maxLength={10}
+                autoComplete="tel"
+                required
+              />
             </div>
 
-            <div className="auth-signup-field">
-              <label className="field-label">
-                {t("Gender")} <span>({t("Optional")})</span>
-              </label>
-              <div className="input-wrap">
-                <UserRound size={17} />
-                <select
-                  name="gender"
-                  value={formData.gender}
-                  onChange={handleChange}
-                >
-                  <option value="">{t("Select Gender")}</option>
-                  <option value="Female">{t("Female")}</option>
-                  <option value="Male">{t("Male")}</option>
-                  <option value="Other">{t("Other")}</option>
-                  <option value="Prefer not to say">
-                    {t("Prefer not to say")}
-                  </option>
-                </select>
-              </div>
-            </div>
+            
+</div>
 
             <div className="auth-signup-field">
-              <label className="field-label">{t("Password")}</label>
-              <div className="input-wrap">
-                <LockKeyhole size={17} />
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  placeholder={t("Create Password")}
-                  value={formData.password}
-                  onChange={handleChange}
-                  autoComplete="new-password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="reveal-btn"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={
-                    showPassword ? t("hidePassword") : t("showPassword")
-                  }
-                >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </div>
+{/* GENDER */}
+            <label className="field-label">
+              {t("Gender")} <span>({t("Optional")})</span>
+            </label>
 
-              <label className="field-label">{t("Confirm Password")}</label>
-              <div className="input-wrap">
-                <LockKeyhole size={17} />
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  name="confirmPassword"
-                  placeholder={t("Confirm Your Password")}
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  autoComplete="new-password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="reveal-btn"
-                  onClick={() => setShowConfirmPassword((prev) => !prev)}
-                  aria-label={
-                    showConfirmPassword ? t("hidePassword") : t("showPassword")
-                  }
-                >
-                  {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </div>
+            <div className="input-wrap">
+              <UserRound size={17} />
 
-              {error && <div className="inline-error">{error}</div>}
-              {notice && <div className="inline-notice">{notice}</div>}
-
-              <button
-                type="submit"
-                className="auth-submit"
-                disabled={loading}
+              <select
+                name="gender"
+                value={formData.gender}
+                onChange={handleChange}
               >
-                <span>
-                  {loading ? t("creatingAccount") : t("createAccount")}
-                </span>
-                {loading ? (
-                  <span className="signup-loader">...</span>
-                ) : (
-                  <ArrowRight size={19} />
-                )}
-              </button>
+                <option value="">
+                  {t("Select Gender")}
+                </option>
+
+                <option value="Female">
+                  {t("Female")}
+                </option>
+
+                <option value="Male">
+                  {t("Male")}
+                </option>
+
+                <option value="Other">
+                  {t("Other")}
+                </option>
+
+                <option value="Prefer not to say">
+                  {t("Prefer not to say")}
+                </option>
+
+              </select>
             </div>
+
+            
+</div>
+
+            <div className="auth-password-row">
+              <div className="auth-signup-field">
+                {/* PASSWORD */}
+                <label className="field-label">{t("Password")}</label>
+                <div className="input-wrap">
+                  <LockKeyhole size={17} />
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    name="password"
+                    placeholder="(8+ characters)"
+                    value={formData.password}
+                    onChange={handleChange}
+                    autoComplete="new-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="reveal-btn"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? t("hidePassword") : t("showPassword")}
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+                <small className="password-rules-hint">
+                  8+ characters · Uppercase · Lowercase · Special character
+                </small>
+              </div>
+
+              <div className="auth-signup-field">
+                {/* CONFIRM PASSWORD */}
+                <label className="field-label">{t("Confirm Password")}</label>
+                <div className="input-wrap">
+                  <LockKeyhole size={17} />
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    name="confirmPassword"
+                    placeholder="Re-enter password"
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
+                    autoComplete="new-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="reveal-btn"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    aria-label={showConfirmPassword ? t("hidePassword") : t("showPassword")}
+                  >
+                    {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* ERROR MESSAGE */}
+            {error && (
+              <div className="inline-error">
+                {error}
+              </div>
+            )}
+
+            {/* NOTICE */}
+            {notice && (
+              <div className="inline-notice">
+                {notice}
+              </div>
+            )}
+
+            {/* SUBMIT */}
+            <button
+              type="submit"
+              className="auth-submit"
+              disabled={loading}
+            >
+              <span>
+                {loading
+                  ? t("creatingAccount")
+                  : t("createAccount")}
+              </span>
+
+              {loading ? (
+                <span className="signup-loader">...</span>
+              ) : (
+                <ArrowRight size={19} />
+              )}
+            </button>
 
           </form>
 

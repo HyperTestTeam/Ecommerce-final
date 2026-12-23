@@ -124,6 +124,12 @@ const getCustomerName = (customer) =>
   customer.username ||
   "Customer";
 
+const getCustomerProfileImage = (customer) =>
+  customer.profile_image ||
+  customer.profile?.profile_image ||
+  customer.user_profile?.profile_image ||
+  "";
+  
 const getErrorMessage = (data, fallback) =>
   data?.detail || data?.error || data?.message || fallback;
 
@@ -2092,147 +2098,192 @@ const categoryChartBackground = totalCategoryProducts
             </section>
           )}
 
-          {/* TOTAL USERS */}
-          {active === "Registered Users" && (
-            <section className="admin-panel full-panel total-users-page">
-              <div className="panel-heading">
-                <h2>Registered Users</h2>
-                <span className="total-users-count">
-                  Registered Users: {usersList.length}
-                </span>
-              </div>
+{/* TOTAL USERS */}
+{active === "Registered Users" && (
+  <section className="admin-panel full-panel total-users-page">
+    <div className="panel-heading">
+      <h2>Registered Users</h2>
+      <span className="total-users-count">
+        Registered Users: {usersList.length}
+      </span>
+    </div>
 
-              {usersLoading ? (
-                <p className="panel-muted">Loading registered users...</p>
-              ) : usersError ? (
-                <p className="panel-muted">{usersError}</p>
-              ) : usersList.length === 0 ? (
-                <p className="panel-muted">No registered users found.</p>
-              ) : (
-                <>
-                  <div className="total-users-grid">
-                    {usersList
-                      .slice(
-                        (usersPage - 1) * USERS_PER_PAGE,
-                        usersPage * USERS_PER_PAGE
-                      )
-                      .map((customer) => {
-                        const phone =
-                          customer.phone ||
-                          customer.phone_number ||
-                          customer.mobile ||
-                          customer.mobile_number ||
-                          "";
+    {usersLoading ? (
+      <p className="panel-muted">Loading registered users...</p>
+    ) : usersError ? (
+      <p className="panel-muted">{usersError}</p>
+    ) : usersList.length === 0 ? (
+      <p className="panel-muted">No registered users found.</p>
+    ) : (
+      <>
+        <div className="total-users-grid">
+          {usersList
+            .slice(
+              (usersPage - 1) * USERS_PER_PAGE,
+              usersPage * USERS_PER_PAGE
+            )
+            .map((customer) => {
+              const phone =
+                customer.phone ||
+                customer.phone_number ||
+                customer.mobile ||
+                customer.mobile_number ||
+                "";
 
-                        return (
-                          <article className="total-user-card" key={customer.id}>
-                            <div className="total-user-card-header">
-                              <span className="total-user-avatar">
-                                <UserRound size={20} />
-                              </span>
-                              <span
-                                className={`total-user-status ${
-                                  customer.is_active ? "active" : "inactive"
-                                }`}
-                              >
-                                {customer.is_active ? "Active" : "Inactive"}
-                              </span>
-                            </div>
+              const profileImage = getCustomerProfileImage(customer);
 
-                            <div className="total-user-info">
-                              <h3>{getCustomerName(customer)}</h3>
-                              <p>{customer.email || "No email available"}</p>
-                            </div>
+              return (
+                <article className="total-user-card" key={customer.id}>
+                  <div className="total-user-card-header">
+                    <div className="total-user-avatar-wrapper">
+                      {profileImage && (
+                        <img
+                          src={profileImage}
+                          alt={`${getCustomerName(customer)} profile`}
+                          className="total-user-avatar total-user-profile-image"
+                          onError={(event) => {
+                            event.currentTarget.style.display = "none";
+                            const fallback =
+                              event.currentTarget.parentElement?.querySelector(
+                                ".total-user-avatar-fallback"
+                              );
 
-                            <div className="total-user-details">
-                              <div>
-                                <span>USER ID</span>
-                                <strong>#{customer.id}</strong>
-                              </div>
-                              <div>
-                                <span>PHONE NUMBER</span>
-                                <strong>{phone || "Not provided"}</strong>
-                              </div>
-                              <div>
-                                <span>GENDER</span>
-                                <strong>{customer.gender || "Not provided"}</strong>
-                              </div>
-                              <div>
-                                <span>ACCOUNT ROLE</span>
-                                <strong>{getUserRole(customer) || "Customer"}</strong>
-                              </div>
-                              <div>
-                                <span>ADDRESS</span>
-                                <strong>{customer.address || "Not provided"}</strong>
-                              </div>
-                              {customer.location &&
-                                customer.location !== customer.address && (
-                                  <div>
-                                    <span>LOCATION</span>
-                                    <strong>{customer.location}</strong>
-                                  </div>
-                                )}
-                              {customer.profile && (
-                                <>
-                                  <div>
-                                    <span>PROFILE ID</span>
-                                    <strong>#{customer.profile.id}</strong>
-                                  </div>
-                                  <div>
-                                    <span>PROFILE CREATED</span>
-                                    <strong>
-                                      {new Date(
-                                        customer.profile.created_at
-                                      ).toLocaleString("en-IN")}
-                                    </strong>
-                                  </div>
-                                  <div>
-                                    <span>PROFILE UPDATED</span>
-                                    <strong>
-                                      {new Date(
-                                        customer.profile.updated_at
-                                      ).toLocaleString("en-IN")}
-                                    </strong>
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          </article>
-                        );
-                      })}
+                            if (fallback) {
+                              fallback.style.display = "flex";
+                            }
+                          }}
+                        />
+                      )}
+
+                      <span
+                        className="total-user-avatar total-user-avatar-fallback"
+                        style={{
+                          display: profileImage ? "none" : "flex",
+                        }}
+                      >
+                        <UserRound size={20} />
+                      </span>
+                    </div>
+
+                    <span
+                      className={`total-user-status ${
+                        customer.is_active ? "active" : "inactive"
+                      }`}
+                    >
+                      {customer.is_active ? "Active" : "Inactive"}
+                    </span>
                   </div>
 
-                  {Math.ceil(usersList.length / USERS_PER_PAGE) > 1 && (
-                    <div className="total-users-pagination">
-                      <button
-                        type="button"
-                        disabled={usersPage === 1}
-                        onClick={() => setUsersPage((page) => page - 1)}
-                      >
-                        Previous
-                      </button>
+                  <div className="total-user-info">
+                    <h3>{getCustomerName(customer)}</h3>
+                    <p>{customer.email || "No email available"}</p>
+                  </div>
 
-                      <span>
-                        Page {usersPage} of{" "}
-                        {Math.ceil(usersList.length / USERS_PER_PAGE)}
-                      </span>
-
-                      <button
-                        type="button"
-                        disabled={
-                          usersPage === Math.ceil(usersList.length / USERS_PER_PAGE)
-                        }
-                        onClick={() => setUsersPage((page) => page + 1)}
-                      >
-                        Next
-                      </button>
+                  <div className="total-user-details">
+                    <div>
+                      <span>USER ID</span>
+                      <strong>#{customer.id}</strong>
                     </div>
-                  )}
-                </>
-              )}
-            </section>
-          )}
-          
+
+                    <div>
+                      <span>PHONE NUMBER</span>
+                      <strong>{phone || "Not provided"}</strong>
+                    </div>
+
+                    <div>
+                      <span>GENDER</span>
+                      <strong>{customer.gender || "Not provided"}</strong>
+                    </div>
+
+                    <div>
+                      <span>ACCOUNT ROLE</span>
+                      <strong>
+                        {getUserRole(customer) || "Customer"}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>ADDRESS</span>
+                      <strong>
+                        {customer.address || "Not provided"}
+                      </strong>
+                    </div>
+
+                    {customer.location &&
+                      customer.location !== customer.address && (
+                        <div>
+                          <span>LOCATION</span>
+                          <strong>{customer.location}</strong>
+                        </div>
+                      )}
+
+                    {customer.profile && (
+                      <>
+                        <div>
+                          <span>PROFILE ID</span>
+                          <strong>#{customer.profile.id}</strong>
+                        </div>
+
+                        {customer.profile.created_at && (
+                          <div>
+                            <span>PROFILE CREATED</span>
+                            <strong>
+                              {new Date(
+                                customer.profile.created_at
+                              ).toLocaleString("en-IN")}
+                            </strong>
+                          </div>
+                        )}
+
+                        {customer.profile.updated_at && (
+                          <div>
+                            <span>PROFILE UPDATED</span>
+                            <strong>
+                              {new Date(
+                                customer.profile.updated_at
+                              ).toLocaleString("en-IN")}
+                            </strong>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+        </div>
+
+        {Math.ceil(usersList.length / USERS_PER_PAGE) > 1 && (
+          <div className="total-users-pagination">
+            <button
+              type="button"
+              disabled={usersPage === 1}
+              onClick={() => setUsersPage((page) => page - 1)}
+            >
+              Previous
+            </button>
+
+            <span>
+              Page {usersPage} of{" "}
+              {Math.ceil(usersList.length / USERS_PER_PAGE)}
+            </span>
+
+            <button
+              type="button"
+              disabled={
+                usersPage ===
+                Math.ceil(usersList.length / USERS_PER_PAGE)
+              }
+              onClick={() => setUsersPage((page) => page + 1)}
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </>
+    )}
+  </section>
+)}
           
               {/* AFFILIATERS */}
               {active === "Affiliaters" && (
