@@ -7,7 +7,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { matchesStoreCategory } from "../utils/storeCategory.js";
+import { matchesStoreCategory } from "../utils/StoreCategory.js";
 import { fetchProducts } from "../utils/store.js";
 import {
   calculateDiscount,
