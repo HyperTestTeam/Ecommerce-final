@@ -1,0 +1,4 @@
+.product-quantity-control { display:inline-flex; align-items:center; justify-content:center; gap:9px; padding:5px 8px; border:1px solid #c6a04b; border-radius:10px; background:#fffdf7; min-width:104px; flex-shrink:0; }
+.product-quantity-control button { width:29px; height:29px; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:7px; background:linear-gradient(110deg,#a77b20,#d2a94c); color:#fff; cursor:pointer; }
+.product-quantity-control button:disabled { opacity:.38; cursor:not-allowed; }
+.product-quantity-control span { min-width:18px; text-align:center; color:#173d32; font-size:15px; font-weight:800; }

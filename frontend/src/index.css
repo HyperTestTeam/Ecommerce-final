@@ -64,12 +64,7 @@ body {
   font-family: Arial, Helvetica, sans-serif;
   color: var(--dark);
 
-  background: linear-gradient(
-    135deg,
-    #FFFDF7 0%,
-    #FBF4DF 50%,
-    #F4E8CB 100%
-  );
+  background: #ffffff;
 
   overflow-x: hidden;
 }

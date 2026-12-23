@@ -1,0 +1,30 @@
+/* Dark campaign banner: touches the navbar, full width, full image visible */
+.zaylo-dark-banner {
+  position: relative;
+  width: 100%;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #041e0e;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden;
+  border-bottom: 2px solid #c99b43 !important;
+  box-shadow: 0 10px 26px rgba(3, 21, 11, .35);
+}
+.zaylo-dark-banner-inner { width: 100%; max-width: none; margin: 0; }
+.zaylo-dark-banner-link { display: block; line-height: 0; cursor: pointer; }
+.zaylo-dark-banner-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  object-position: center;
+}
+.zaylo-sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+@media (max-width: 700px) {
+  .zaylo-dark-banner-img { width: 100%; height: auto; }
+}

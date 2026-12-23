@@ -613,3 +613,118 @@
     font-size: 22px;
   }
 }
+
+
+/* TRENDING PAGE — FOUR FEATURE COLLECTION CARDS */
+.trending-quick-links { width: 90%; max-width: 1600px; margin: 0 auto 58px; padding: 30px; border: 1px solid rgba(202,169,104,.28); border-radius: 24px; background: linear-gradient(135deg,#fffdf8,#f8f3e9); box-shadow: 0 14px 38px rgba(35,25,10,.08); }
+.trending-quick-links-heading { margin-bottom: 22px; }
+.trending-quick-links-heading > span { color: #a87924; font-size: 11px; font-weight: 900; letter-spacing: 2.5px; }
+.trending-quick-links-heading h2 { margin: 8px 0 5px; color: #29231a; font-size: clamp(24px,3vw,34px); font-family: Georgia,serif; }
+.trending-quick-links-heading p { margin: 0; color: #766c5b; font-size: 14px; }
+.trending-quick-links-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 17px; }
+.trending-quick-card { position: relative; display: flex; min-height: 190px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 8px; overflow: hidden; padding: 21px; border-radius: 18px; color: #fff; text-decoration: none; box-shadow: 0 8px 22px rgba(20,20,20,.12); transition: transform .28s ease, box-shadow .28s ease; }
+.trending-quick-card::after { content:""; position:absolute; width:150px; height:150px; top:-65px; right:-45px; border:1px solid rgba(255,255,255,.22); border-radius:50%; box-shadow:0 0 0 18px rgba(255,255,255,.06),0 0 0 38px rgba(255,255,255,.04); }
+.trending-quick-card:hover { transform: translateY(-7px); box-shadow: 0 17px 30px rgba(20,20,20,.2); color:#fff; }
+.trending-quick-card-purple { background:linear-gradient(135deg,#39245f,#8060b7); }
+.trending-quick-card-orange { background:linear-gradient(135deg,#8a381b,#ef8a35); }
+.trending-quick-card-blue { background:linear-gradient(135deg,#123e60,#3285a8); }
+.trending-quick-card-gold { background:linear-gradient(135deg,#745016,#c99b43); }
+.trending-quick-icon { display:grid; place-items:center; width:43px; height:43px; margin-bottom:7px; border:1px solid rgba(255,255,255,.35); border-radius:13px; background:rgba(255,255,255,.15); }
+.trending-quick-kicker { font-size:9px; font-weight:900; letter-spacing:1.5px; opacity:.82; }
+.trending-quick-card strong { font-family:Georgia,serif; font-size:21px; line-height:1.2; }
+.trending-quick-card small { font-size:11px; opacity:.86; }
+.trending-quick-arrow { position:absolute; right:18px; bottom:20px; transition:transform .25s ease; }
+.trending-quick-card:hover .trending-quick-arrow { transform:translateX(5px); }
+.trending-standalone-page .trending-view-all { padding:12px 18px; border:0; border-radius:999px; background:linear-gradient(135deg,#b8872e,#e1c27c); color:#fff; box-shadow:0 7px 18px rgba(125,87,22,.2); cursor:pointer; }
+.trending-standalone-page .trending-view-all:hover { background:linear-gradient(135deg,#8f641b,#b8872e); color:#fff; }
+@media(max-width:1000px) { .trending-quick-links-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:560px) { .trending-quick-links { width:92%; padding:18px; margin-bottom:38px; } .trending-quick-links-grid { gap:11px; } .trending-quick-card { min-height:165px; padding:15px; } .trending-quick-card strong { font-size:17px; } .trending-quick-card small { max-width:115px; } .trending-quick-arrow { right:12px; bottom:14px; } }
+
+
+/* GOLD COLLECTION BANNER + NAVIGATION BUTTONS */
+.zaylo-collection-banner.trending-page-banner {
+  background: radial-gradient(circle at 82% 35%, rgba(255,239,190,.48), transparent 28%),
+              linear-gradient(115deg, #5C3D0B 0%, #9B6B19 28%, #D5AD55 62%, #F1D994 100%) !important;
+  color: #fffaf0 !important;
+  border: 1px solid rgba(168,121,36,.45);
+  box-shadow: 0 14px 34px rgba(117,78,18,.18);
+}
+.trending-page-banner .zaylo-banner-copy,
+.trending-page-banner .zaylo-banner-copy h1,
+.trending-page-banner .zaylo-banner-copy p,
+.trending-page-banner .zaylo-banner-kicker { color: #fffaf0 !important; }
+.trending-page-banner .zaylo-banner-copy h1 em { color: #FFF0BE !important; }
+.trending-page-banner .zaylo-banner-cta {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  padding: 12px 19px; border: 1px solid #FFF0BE; border-radius: 8px;
+  background: #FFF0BE; color: #5C3D0B !important; font-weight: 800;
+  text-decoration: none; cursor: pointer; transition: .2s ease;
+}
+.trending-page-banner .zaylo-banner-cta:hover { background: #fff; transform: translateY(-2px); }
+.trending-page-banner .zaylo-banner-orbit { border-color: rgba(255,240,190,.65) !important; color: #FFF0BE !important; }
+.trending-quick-card-purple { border-color: rgba(168,121,36,.35) !important; }
+.zaylo-page-back-wrap { display:flex; justify-content:flex-start; padding: 14px 5% 8px; }
+.zaylo-page-back {
+  display:inline-flex !important; align-items:center; justify-content:center; gap:9px;
+  min-height:40px; padding:10px 17px !important; border:1px solid #A87924 !important;
+  border-radius:8px !important; background:#fff !important; color:#805713 !important;
+  font-weight:800 !important; cursor:pointer; box-shadow:0 4px 12px rgba(117,78,18,.10);
+}
+.zaylo-page-back:hover { background:#A87924 !important; color:#fff !important; }
+.trending-view-all, .trending-section .trending-view-all {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding:10px 16px; border:1px solid #A87924; border-radius:8px;
+  background:#A87924; color:#fff !important; text-decoration:none; font-weight:800;
+}
+.trending-view-all:hover { background:#805713 !important; color:#fff !important; }
+
+
+/* IMAGE-LED GOLD PROMOTIONAL HERO */
+.zaylo-collection-banner.trending-page-banner { min-height:360px; padding:64px 7%; background:linear-gradient(90deg,rgba(53,34,5,.91) 0%,rgba(110,75,15,.76) 48%,rgba(110,75,15,.12) 100%),url('/banners/zaylo-fashion-banner.jpg') center/cover no-repeat !important; border:0; border-radius:0; }
+.trending-page-banner .zaylo-banner-copy h1 { font-size:clamp(48px,6vw,76px); }
+.trending-page-banner .zaylo-banner-copy::before { content:'UP TO 90% OFF TODAY'; display:inline-flex; margin-bottom:13px; padding:8px 13px; border:1px solid rgba(255,240,190,.7); border-radius:30px; background:rgba(255,240,190,.16); color:#fff0be; font-size:11px; font-weight:900; letter-spacing:2px; }
+.trending-page-banner .zaylo-banner-orbit { background:rgba(255,248,225,.18); backdrop-filter:blur(3px); }
+/* ZAYLO campaign banner image */.trending-hero { background:linear-gradient(90deg,rgba(3,24,13,.90),rgba(4,38,20,.18)),url('/banners/zaylo-trending-now-gold.jpg') center/cover no-repeat !important; }
+
+/* ZAYLO TRENDING PAGE REFINEMENTS */
+.trending-section.trending-standalone-page { padding-top: 0; }
+.trending-standalone-page .trending-page-banner {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border-radius: 0 0 22px 22px;
+}
+.trending-standalone-page .trending-container { padding-top: 48px; }
+.trending-standalone-page .trending-label {
+  color: #f1d994;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(20px, 2.2vw, 29px);
+  font-weight: 800;
+  letter-spacing: .4px;
+  line-height: 1.25;
+  text-transform: none;
+  margin-bottom: 13px;
+}
+.trending-quick-card-kicker,
+.trending-quick-card .trending-quick-kicker {
+  color: #fff4d5;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1.25px;
+  text-shadow: 0 2px 5px rgba(0,0,0,.42);
+}
+.trending-quick-card strong {
+  color: #fff !important;
+  font-size: clamp(19px, 1.65vw, 24px);
+  font-weight: 900;
+  text-shadow: 0 2px 7px rgba(0,0,0,.42);
+}
+.trending-quick-card small {
+  color: #fff !important;
+  font-size: 14px;
+  font-weight: 800;
+  text-shadow: 0 2px 6px rgba(0,0,0,.55);
+}
+@media(max-width:700px) {
+  .trending-standalone-page .trending-container { padding-top: 30px; }
+}

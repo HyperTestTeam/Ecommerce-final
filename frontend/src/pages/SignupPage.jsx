@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 import i18n from "../i18n";
-import { API_BASE_URL } from "../utils/api.js";
+import { signupUser } from "../utils/api.js";
 import "./SignupPage.css";
 
 const API_URL = `${API_BASE_URL}/users/register/`;
@@ -27,6 +27,10 @@ const API_URL = `${API_BASE_URL}/users/register/`;
 export default function SignupPage({ onSignup, onBack, notice }) {
   const navigate = useNavigate();
   const { t } = useTranslation();
+
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -41,6 +45,8 @@ export default function SignupPage({ onSignup, onBack, notice }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showSignupSuccess, setShowSignupSuccess] = useState(false);
+  const [createdEmail, setCreatedEmail] = useState("");
 
   // LANGUAGE CHANGE
   const handleLanguageChange = async (e) => {
@@ -55,7 +61,8 @@ export default function SignupPage({ onSignup, onBack, notice }) {
 
   // FORM INPUT CHANGE
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    const value = name === "phone" ? e.target.value.replace(/\\D/g, "").slice(0, 10) : e.target.value;
 
     setFormData((prev) => ({
       ...prev,
@@ -76,28 +83,45 @@ export default function SignupPage({ onSignup, onBack, notice }) {
     const name = formData.name.trim();
     const email = formData.email.trim().toLowerCase();
     const phone = formData.phone.trim();
+    const password = formData.password;
+    const confirmPassword = formData.confirmPassword;
 
+    // FULL NAME VALIDATION
     if (!name) {
       setError(t("signupEnterFullName"));
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError(t("signupValidEmail"));
+      const message = "Please enter a valid email address.";
+      setError(message);
+      window.alert(message);
       return;
     }
 
     if (!/^[0-9]{10}$/.test(phone)) {
-      setError(t("signupValidPhone"));
+      const message = "Phone number must contain exactly 10 digits.";
+      setError(message);
+      window.alert(message);
       return;
     }
 
-    if (formData.password.length < 8) {
+    // PASSWORD LENGTH
+    if (password.length < 8) {
       setError(t("signupPasswordLength"));
       return;
     }
 
-    if (formData.password !== formData.confirmPassword) {
+    // PREVENT ENTIRELY NUMERIC PASSWORD
+    if (/^[0-9]+$/.test(password)) {
+      setError(
+        "Password cannot contain only numbers. Please include letters and numbers."
+      );
+      return;
+    }
+
+    // CONFIRM PASSWORD
+    if (password !== confirmPassword) {
       setError(t("signupPasswordMismatch"));
       return;
     }
@@ -111,34 +135,17 @@ export default function SignupPage({ onSignup, onBack, notice }) {
         ? i18n.resolvedLanguage
         : "en";
 
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          name,
-          email,
-          phone,
-          gender: formData.gender,
-          password: formData.password,
-          language: selectedLanguage,
-        }),
+      // CALL SIGNUP API FROM api.js
+      const { response, data } = await signupUser({
+        name,
+        email,
+        phone,
+        gender: formData.gender,
+        password,
+        language: selectedLanguage,
       });
 
-      const responseText = await response.text();
-      let data = {};
-
-      try {
-        data = responseText ? JSON.parse(responseText) : {};
-      } catch {
-        console.error("Backend returned non-JSON response:", responseText);
-        throw new Error(
-          `${t("loginInvalidServerResponse")} HTTP Status: ${response.status}.`
-        );
-      }
-
+      // HANDLE API ERRORS
       if (!response.ok) {
         const errorMessage = data.error || data.detail || data.message;
 
@@ -156,19 +163,26 @@ export default function SignupPage({ onSignup, onBack, notice }) {
       // SAVE SELECTED LANGUAGE LOCALLY
       localStorage.setItem("zaylo_language", selectedLanguage);
 
+      // SUCCESS CALLBACK, IF PROVIDED
+      if (typeof onSignup === "function") {
+        onSignup(data);
+      }
+
       // NAVIGATE TO LOGIN
       navigate("/login", {
         replace: true,
         state: {
           notice: t("signupSuccessNotice"),
-          email: email,
+          email,
         },
       });
 
     } catch (err) {
       console.error("Signup error:", err);
 
-      if (err instanceof TypeError) {
+      if (err?.isTimeout) {
+        setError(err.message);
+      } else if (err instanceof TypeError) {
         setError(t("loginServerConnectionError"));
       } else {
         setError(err.message || t("signupFailed"));
@@ -180,15 +194,12 @@ export default function SignupPage({ onSignup, onBack, notice }) {
   };
 
   return (
-    <div className="auth-screen auth-existing">
+    <div className="auth-screen auth-existing auth-signup">
 
       <div className="auth-top">
 
-        <div className="brand">
-          <div className="brand-symbol">
-            <Sparkles size={19} />
-          </div>
-          ZAYLO
+        <div className="brand zaylo-image-brand">
+          <img src="/zaylo-logo.png" alt="ZAYLO" />
         </div>
 
         <div className="auth-top-actions">
@@ -269,14 +280,11 @@ export default function SignupPage({ onSignup, onBack, notice }) {
 
           </div>
 
-          <div className="auth-decoration">
-
-            <div className="deco-big">Z</div>
-
-            <div className="deco-small">
-              {t("STYLE")}
-              <br />
-              <span>{t("YOUR WAY")}</span>
+          <div className="auth-image-card">
+            <img src={authEcommerceImage} alt="Elegant e-commerce fashion collection" />
+            <div className="auth-image-caption">
+              <span>THE ZAYLO EDIT</span>
+              <strong>Discover your style. Shop your way.</strong>
             </div>
           </div>
 
@@ -303,8 +311,10 @@ export default function SignupPage({ onSignup, onBack, notice }) {
 
           </div>
 
-
-          <form className="auth-form" onSubmit={handleSubmit}>
+          <form
+            className="auth-form"
+            onSubmit={handleSubmit}
+          >
 
             {/* FULL NAME */}
             <label className="field-label">
@@ -325,7 +335,11 @@ export default function SignupPage({ onSignup, onBack, notice }) {
               />
             </div>
 
-            {/* EMAIL */}
+            
+</div>
+
+            <div className="auth-signup-field">
+{/* EMAIL */}
             <label className="field-label">
               {t("Email Address")}
             </label>
@@ -344,7 +358,11 @@ export default function SignupPage({ onSignup, onBack, notice }) {
               />
             </div>
 
-            {/* PHONE */}
+            
+</div>
+
+            <div className="auth-signup-field">
+{/* PHONE */}
             <label className="field-label">
               {t("Phone Number")}
             </label>
@@ -364,7 +382,11 @@ export default function SignupPage({ onSignup, onBack, notice }) {
               />
             </div>
 
-            {/* GENDER */}
+            
+</div>
+
+            <div className="auth-signup-field">
+{/* GENDER */}
             <label className="field-label">
               {t("Gender")} <span>({t("Optional")})</span>
             </label>
@@ -400,7 +422,11 @@ export default function SignupPage({ onSignup, onBack, notice }) {
               </select>
             </div>
 
-            {/* PASSWORD */}
+            
+</div>
+
+            <div className="auth-signup-field">
+{/* PASSWORD */}
             <label className="field-label">
               {t("Password")}
             </label>
@@ -435,7 +461,6 @@ export default function SignupPage({ onSignup, onBack, notice }) {
 
             </div>
 
-            
             {/* CONFIRM PASSWORD */}
             <label className="field-label">
               {t("Confirm Password")}
@@ -468,6 +493,7 @@ export default function SignupPage({ onSignup, onBack, notice }) {
                   <Eye size={17} />
                 )}
               </button>
+
             </div>
 
             {/* ERROR MESSAGE */}
@@ -522,6 +548,27 @@ export default function SignupPage({ onSignup, onBack, notice }) {
         </div>
 
       </div>
+
+      {showSignupSuccess && (
+        <div className="auth-success-overlay" role="dialog" aria-modal="true" aria-labelledby="signup-success-title">
+          <div className="auth-success-card">
+            <div className="auth-success-check">✓</div>
+            <p className="auth-success-eyebrow">ZAYLO</p>
+            <h2 id="signup-success-title">Thank You for Creating Your Account!</h2>
+            <p>Your account has been created successfully. Visit My Website to continue.</p>
+            <button
+              type="button"
+              className="auth-success-button"
+              onClick={() => navigate("/login", {
+                replace: true,
+                state: { notice: "Your account was created successfully. Please log in.", email: createdEmail },
+              })}
+            >
+              Visit My Website <ArrowRight size={18} />
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   );

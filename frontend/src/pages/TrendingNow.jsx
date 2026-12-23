@@ -1,6 +1,6 @@
 
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { resolveMediaUrl } from "../utils/api.js";
 import { fetchTrendingProducts } from "../utils/store.js";
@@ -8,8 +8,13 @@ import {
   ShoppingBag,
   Star,
   ArrowRight,
+  ArrowLeft,
+  Sparkles, Zap, Trophy, Flame,
 } from "lucide-react";
 import "./TrendingNow.css";
+import PageBanner from "../components/PageBanner.jsx";
+import ProductQuantityControl from "../components/ProductQuantityControl.jsx";
+import { calculateDiscount, getActualPrice, getProductId, getProductPrice, getProductStock } from "../utils/productHelpers.js";
 
 const getProductName = (product) =>
   product.product_name || product.name || "ZAYLO Product";
@@ -48,6 +53,8 @@ const isPublished = (product) => {
 
 function TrendingNow() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isStandalonePage = location.pathname === "/trending";
   const { t } = useTranslation();
   const outletContext = useOutletContext() || {};
   const { addToCart } = outletContext;
@@ -117,11 +124,53 @@ function TrendingNow() {
     Number(price || 0).toLocaleString("en-IN");
 
   const handleViewAll = () => {
-    navigate("/trending");
+    navigate("/shop");
   };
 
   return (
-    <section className="trending-section">
+    <section className={`trending-section ${isStandalonePage ? "trending-standalone-page" : ""}`}>
+      {isStandalonePage && (
+        <PageBanner image="/banners/zaylo-dark-trending-now.jpg" title="Trending Now - Shop the Hottest Picks" to="/shop" />
+      )}
+      {isStandalonePage && (
+        <section className="trending-quick-links" aria-label="Explore collections">
+          <div className="trending-quick-links-heading">
+            <span>EXPLORE MORE</span>
+            <h2>Find Your Next Favourite</h2>
+            <p>Shop the collections picked for you by ZAYLO.</p>
+          </div>
+          <div className="trending-quick-links-grid">
+            <Link to="/trending" className="trending-quick-card trending-quick-card-purple">
+              <span className="trending-quick-icon"><Sparkles size={25}/></span>
+              <span className="trending-quick-kicker">FRESH PICKS</span>
+              <strong>Trending Now</strong>
+              <small>What everyone loves</small>
+              <ArrowRight size={19} className="trending-quick-arrow"/>
+            </Link>
+            <Link to="/flash-deals" className="trending-quick-card trending-quick-card-orange">
+              <span className="trending-quick-icon"><Zap size={25}/></span>
+              <span className="trending-quick-kicker">LIMITED TIME</span>
+              <strong>Flash Deals</strong>
+              <small>Big savings, short time</small>
+              <ArrowRight size={19} className="trending-quick-arrow"/>
+            </Link>
+            <Link to="/best-sellers" className="trending-quick-card trending-quick-card-blue">
+              <span className="trending-quick-icon"><Trophy size={25}/></span>
+              <span className="trending-quick-kicker">CUSTOMER FAVOURITES</span>
+              <strong>Best Sellers</strong>
+              <small>Most-loved products</small>
+              <ArrowRight size={19} className="trending-quick-arrow"/>
+            </Link>
+            <Link to="/top-deals" className="trending-quick-card trending-quick-card-gold">
+              <span className="trending-quick-icon"><Flame size={25}/></span>
+              <span className="trending-quick-kicker">TODAY ONLY</span>
+              <strong>Today's Top Deals</strong>
+              <small>Handpicked daily offers</small>
+              <ArrowRight size={19} className="trending-quick-arrow"/>
+            </Link>
+          </div>
+        </section>
+      )}
       <div className="trending-container">
         <div className="trending-header">
           <div className="trending-heading">
@@ -137,7 +186,7 @@ function TrendingNow() {
             className="trending-view-all"
             onClick={handleViewAll}
           >
-            {t("viewAll")}
+            {isStandalonePage ? "View All Products" : t("viewAll")}
             <ArrowRight size={17} />
           </button>
         </div>
@@ -163,118 +212,37 @@ function TrendingNow() {
         )}
 
         {!loading && !error && products.length > 0 && (
-          <div className="trending-grid">
-            {products.slice(0, 4).map((product) => {
+          <div className="trending-grid shop-product-grid">
+            {products.slice(0, 4).map((product, index) => {
               const name = getProductName(product);
               const images = getProductImages(product);
-
-              const price = Number(
-                product.selling_price || 0
-              );
-
-              const oldPrice = Number(
-                product.mrp || 0
-              );
-
-              const discount =
-                oldPrice > price && oldPrice > 0
-                  ? Math.round(
-                      ((oldPrice - price) / oldPrice) * 100
-                    )
-                  : 0;
-
-              const soldOut =
-                Number(product.stock_quantity || 0) <= 0;
-
-              const productId =
-                product.product_id || product.id;
-
+              const price = getProductPrice(product);
+              const oldPrice = getActualPrice(product);
+              const discount = calculateDiscount(price, oldPrice);
+              const soldOut = getProductStock(product) <= 0;
+              const productId = getProductId(product);
               return (
-                <article
-                  className="trending-card"
-                  key={productId}
-                >
-                  <div className="trending-image-wrapper">
-                    <Link
-                      to={`/shop?product=${encodeURIComponent(productId)}`}
-                      className="trending-product-image-link"
-                    >
-                      {images.length > 0 ? (
-                        <img
-                          src={images[0]}
-                          alt={name}
-                          className="trending-product-image"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="trending-no-image">
-                          <ShoppingBag size={35} />
-                          <span>{t("noImage")}</span>
-                        </div>
-                      )}
-                    </Link>
-
-                    {discount > 0 && (
-                      <span className="trending-discount">
-                        {discount}% {t("off")}
-                      </span>
-                    )}
-
-                    {soldOut && (
-                      <span className="trending-sold-out">
-                        {t("soldOut")}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="trending-product-details">
-                    <div className="trending-brand-row">
-                      <span className="trending-brand">
-                        {product.brand || "ZAYLO"}
-                      </span>
-
-                      {product.rating && (
-                        <span className="trending-rating">
-                          <Star
-                            size={13}
-                            fill="currentColor"
-                          />
-                          {product.rating}
-                        </span>
-                      )}
+                <article className="product-card trending-product-card" key={productId || `${name}-${index}`}>
+                  <Link to={productId ? `/product/${encodeURIComponent(productId)}` : "/shop"} className="product-image-wrapper">
+                    {images.length > 0 ? <img src={images[0]} alt={name} loading="lazy" onError={(event) => { event.currentTarget.style.display = "none"; }} /> :
+                      <div className="shop-product-no-image"><ShoppingBag size={28} /><span>{t("noImage")}</span></div>}
+                    <span className="card-tag">{product.category || "Trending"}</span>
+                    {discount > 0 && <span className="discount-badge">{discount}% {t("off")}</span>}
+                    {soldOut && <span className="sold-out-badge">{t("soldOut")}</span>}
+                  </Link>
+                  <div className="product-info">
+                    <div className="brand-rating">
+                      <span className="brand">{product.brand || "ZAYLO"}</span>
+                      {product.rating && <span className="rating">★ {product.rating}</span>}
                     </div>
-
-                    <Link
-                      to={`/shop?product=${encodeURIComponent(productId)}`}
-                      className="trending-product-link"
-                    >
-                      <h3>{name}</h3>
-                    </Link>
-
-                    <div className="trending-price-row">
-                      <div className="trending-prices">
-                        <strong>
-                          ₹{formatPrice(price)}
-                        </strong>
-
-                        {oldPrice > price && (
-                          <del>
-                            ₹{formatPrice(oldPrice)}
-                          </del>
-                        )}
+                    <Link to={productId ? `/product/${encodeURIComponent(productId)}` : "/shop"}><h3 className="product-name">{name}</h3></Link>
+                    {product.description && <p className="shop-product-description">{product.description}</p>}
+                    <div className="price-action">
+                      <div className="price-wrap">
+                        <span className="current-price">₹{price.toLocaleString("en-IN")}</span>
+                        {oldPrice > price && <span className="old-price">₹{oldPrice.toLocaleString("en-IN")}</span>}
                       </div>
-
-                      <button
-                        type="button"
-                        className={`trending-add-btn ${
-                          soldOut ? "disabled" : ""
-                        }`}
-                        onClick={() => handleAddToCart(product)}
-                        disabled={soldOut}
-                        aria-label={t("addProductToCart", { name })}
-                      >
-                        {soldOut ? "×" : "+"}
-                      </button>
+                      <ProductQuantityControl product={product} />
                     </div>
                   </div>
                 </article>
@@ -283,18 +251,6 @@ function TrendingNow() {
           </div>
         )}
 
-        {!loading && !error && products.length > 4 && (
-          <div className="trending-bottom-action">
-            <button
-              type="button"
-              onClick={handleViewAll}
-              className="trending-view-all"
-            >
-              {t("exploreAllTrendingProducts")}
-              <ArrowRight size={17} />
-            </button>
-          </div>
-        )}
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import ProductQuantityControl from "../components/ProductQuantityControl.jsx";
 
 import React, { useState, useEffect, useMemo } from "react";
 import { Link, useOutletContext } from "react-router-dom";
@@ -100,6 +101,46 @@ const getProductImage = (product) => {
 const getPrice = (value) => {
   const price = Number(value);
   return Number.isFinite(price) ? price : 0;
+};
+
+// ==========================================
+// PRODUCT NAME
+// ==========================================
+
+const getProductName = (product) => {
+  const possibleNames = [
+    product?.name,
+    product?.product_name,
+    product?.title,
+    product?.product_title,
+  ];
+
+  const actualName = possibleNames.find(
+    (value) =>
+      typeof value === "string" &&
+      value.trim().length > 0
+  );
+
+  return actualName
+    ? actualName.trim()
+    : "Product Name Not Available";
+};
+
+// ==========================================
+// PRODUCT CATEGORY
+// ==========================================
+
+const getProductCategory = (product) => {
+  const category =
+    product?.category?.name ||
+    product?.category_name ||
+    product?.category;
+
+  if (typeof category === "string" && category.trim()) {
+    return category.trim();
+  }
+
+  return "Category";
 };
 
 // ==========================================
@@ -282,13 +323,10 @@ function HomePage() {
           .filter(isPublished)
           .map(normalizeProduct);
 
-        const normalizedTopDeals = (
-          todayDeals.length > 0
-            ? todayDeals
-            : normalizedProducts.filter(
-                (product) => product.is_today_top_deal
-              )
-        )
+        // Only use the Today Top Deals API response.
+        // Do not use all-products fallback here because
+        // expired deals must not reappear.
+        const normalizedTopDeals = dealsWithImages
           .filter(isPublished)
           .map(normalizeProduct);
 
@@ -449,7 +487,11 @@ function HomePage() {
   // PRODUCT CARDS
   // ==========================================
 
-  const renderProductCards = (items, showDiscount = false) => {
+  const renderProductCards = (
+    items,
+    showDiscount = false,
+    showTopDealTimer = false
+  ) => {
     if (loading) {
       return (
         <p className="no-products">
@@ -497,7 +539,7 @@ function HomePage() {
               />
             </Link>
 
-            {showDiscount && (
+            {product.discountPercentage > 0 && (
               <span className="deal-badge">
                 {product.discountPercentage > 0
                   ? `${product.discountPercentage}% OFF`
@@ -525,6 +567,7 @@ function HomePage() {
 
             <h3>{product.name}</h3>
 
+            <div className="home-price-quantity">
             <p>
               ₹{product.price.toLocaleString("en-IN")}
 
@@ -535,9 +578,27 @@ function HomePage() {
               )}
             </p>
 
+            {/* TODAY'S TOP DEAL COUNTDOWN */}
+
+            {showTopDealTimer &&
+              product.today_top_deal_end && (
+                <div className="top-deal-countdown">
+                  <span>Deal ends in</span>
+
+                  <strong>
+                    {formatRemainingTime(
+                      product.today_top_deal_end,
+                      now
+                    )}
+                  </strong>
+                </div>
+              )}
+
             <button
               className="add-cart-btn"
-              onClick={() => addToCart?.(product)}
+              onClick={() =>
+                addToCart?.(product)
+              }
             >
               {t("addToCart")} +
             </button>

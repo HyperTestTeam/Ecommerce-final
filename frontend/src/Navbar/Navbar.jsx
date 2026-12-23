@@ -77,8 +77,8 @@ const Navbar = ({
   const totalWishlistCount = wishlist.length || wishlistCount;
 
   const navLinks = [
+    [t("Home", { defaultValue: "Home" }), "/HomePage"],
     [t("shopAll", { defaultValue: "Shop All" }), "/shop"],
-    [t("products", { defaultValue: "Products" }), "/products"],
     [t("fashion", { defaultValue: "Fashion" }), "/fashion"],
     [t("electronics", { defaultValue: "Electronics" }), "/electronics"],
     [t("homeLiving", { defaultValue: "Home & Living" }), "/home-living"],
@@ -672,14 +672,11 @@ const Navbar = ({
     <header className="zaylo-navbar">
       <div className="navbar-main">
 
-        {/* LOGO IMAGE */}
-        <Link to="/home" className="navbar-logo">
-          <img
-            src="/logoecommerce1.png"
-            alt="ZAYLO"
-            className="navbar-logo-image"
-          />
+        {/* LOGO */}
+        <Link to="/home" className="navbar-logo" onClick={closeMenus} aria-label="ZAYLO home">
+          <img src="/zaylo-logo.png" alt="ZAYLO E-Commerce" />
         </Link>
+
 
         {/* SEARCH */}
         <form

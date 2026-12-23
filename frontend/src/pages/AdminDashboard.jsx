@@ -2112,37 +2112,64 @@ const categoryChartBackground = totalCategoryProducts
               ) : usersList.length === 0 ? (
                 <p className="panel-muted">No registered users found.</p>
               ) : (
-                <>
-                  <div className="total-users-grid">
-                    {[...usersList]
-                      .sort((a, b) => {
-                        const dateA = new Date(
-                          a.date_joined || a.created_at || a.createdAt || 0
-                        ).getTime();
+                usersList.map((customer) => (
+                  <div className="request-item" key={customer.id}>
+                    <span className="request-icon">
+                      <UserRound size={17} />
+                    </span>
 
-                        const dateB = new Date(
-                          b.date_joined || b.created_at || b.createdAt || 0
-                        ).getTime();
+                    <div>
+                      <b>{getCustomerName(customer)}</b>
+                      <small>{customer.email || "No email available"}</small>
 
-                        return dateB - dateA;
-                      })
-                      .slice(
-                        (usersPage - 1) * USERS_PER_PAGE,
-                        usersPage * USERS_PER_PAGE
-                      )
-                      .map((customer) => {
-                        const phone =
-                          customer.phone ||
-                          customer.phone_number ||
-                          customer.mobile ||
-                          customer.mobile_number;
+                      {(customer.phone ||
+                        customer.phone_number ||
+                        customer.mobile ||
+                        customer.mobile_number) && (
+                        <small>
+                          Phone:{" "}
+                          {customer.phone ||
+                            customer.phone_number ||
+                            customer.mobile ||
+                            customer.mobile_number}
+                        </small>
+                      )}
 
-                        return (
-                          <article className="total-user-card" key={customer.id}>
-                            <div className="total-user-card-header">
-                              <div className="total-user-avatar">
-                                <UserRound size={21} />
-                              </div>
+                      {customer.gender && (
+                        <small>Gender: {customer.gender}</small>
+                      )}
+
+                      {customer.address && (
+                        <small>Address: {customer.address}</small>
+                      )}
+
+                      {customer.location &&
+                        customer.location !== customer.address && (
+                          <small>Location: {customer.location}</small>
+                        )}
+
+                      <small>
+                        Role: {getUserRole(customer) || "Customer"}
+                      </small>
+
+                      {customer.profile && (
+                        <>
+                          <small>Profile ID: {customer.profile.id}</small>
+                          <small>
+                            Profile created:{" "}
+                            {new Date(
+                              customer.profile.created_at
+                            ).toLocaleString("en-IN")}
+                          </small>
+                          <small>
+                            Profile updated:{" "}
+                            {new Date(
+                              customer.profile.updated_at
+                            ).toLocaleString("en-IN")}
+                          </small>
+                        </>
+                      )}
+                    </div>
 
                               <span className={`total-user-status ${
                                 customer.is_active ? "active" : "inactive"

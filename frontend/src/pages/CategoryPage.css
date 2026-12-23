@@ -240,7 +240,6 @@
   font-size: 0.84rem;
   color: #6b5836;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -304,4 +303,240 @@
   background: linear-gradient(110deg, #a87924, #c99d43);
   color: #ffffff;
   font-weight: 700;
+}
+
+
+/* Full-width editorial banners for Fashion, Electronics and other collections */
+.category-page {
+  padding-left: clamp(16px, 2.2vw, 36px);
+  padding-right: clamp(16px, 2.2vw, 36px);
+}
+
+.category-hero {
+  position: relative;
+  width: 100%;
+  min-height: 250px;
+  padding: clamp(28px, 4vw, 48px) clamp(24px, 4.5vw, 58px);
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgba(218, 190, 125, .55);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 88% 40%, rgba(255, 239, 190, .24), transparent 25%),
+    linear-gradient(112deg, #28231b 0%, #514027 53%, #a27b35 100%);
+  box-shadow: 0 18px 42px rgba(73, 51, 15, .15);
+}
+
+.category-hero::before,
+.category-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: 4%;
+  top: 50%;
+  width: 270px;
+  height: 190px;
+  border: 1px solid rgba(245, 225, 160, .3);
+  border-radius: 50%;
+  transform: translateY(-50%) rotate(-25deg);
+}
+
+.category-hero::after {
+  width: 330px;
+  height: 230px;
+  transform: translateY(-50%) rotate(28deg);
+}
+
+.category-hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+}
+
+.category-hero-copy h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.1rem, 4.5vw, 3.35rem);
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+
+.category-hero-copy p {
+  max-width: 650px;
+  font-size: .98rem;
+}
+
+.category-hero-actions {
+  position: relative;
+  z-index: 1;
+}
+
+.category-count-pill {
+  backdrop-filter: blur(8px);
+}
+
+.category-shop-all-link {
+  text-decoration: none;
+  box-shadow: 0 7px 18px rgba(0, 0, 0, .12);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.category-shop-all-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, .18);
+}
+
+@media (max-width: 700px) {
+  .category-page {
+    padding: 22px 4% 44px;
+  }
+  .category-hero {
+    min-height: 0;
+    gap: 18px;
+    padding: 25px 20px;
+    border-radius: 17px;
+  }
+  .category-hero-copy h1 {
+    font-size: clamp(1.8rem, 8vw, 2.5rem);
+  }
+  .category-hero-copy p {
+    font-size: .88rem;
+  }
+  .category-hero-actions {
+    width: 100%;
+  }
+}
+
+
+/* =====================================================
+   FULL-WIDTH CATEGORY CAMPAIGN BANNERS
+   Fashion / Footwear / Electronics use local project assets.
+===================================================== */
+.category-hero {
+  width: 100vw;
+  max-width: none;
+  min-height: 300px;
+  margin-left: calc(50% - 50vw);
+  margin-right: calc(50% - 50vw);
+  padding: clamp(32px, 4.5vw, 62px) clamp(24px, 7vw, 112px);
+  border: 0;
+  border-radius: 0;
+  background-position: center, right center;
+  background-size: cover;
+  box-shadow: none;
+}
+.category-hero-copy { max-width: min(58%, 720px); }
+.category-hero-copy h1 { text-shadow: 0 2px 18px rgba(0,0,0,.16); }
+.category-hero-copy p { text-shadow: 0 1px 10px rgba(0,0,0,.16); }
+.category-hero-actions { flex-shrink: 0; }
+
+.category-page.gold-crimson .category-hero {
+  background-image: linear-gradient(90deg, rgba(31,27,23,.94) 0%, rgba(54,42,31,.82) 38%, rgba(54,42,31,.08) 78%), url('/banners/zaylo-fashion-banner.jpg');
+}
+.category-page.gold-emerald .category-hero {
+  background-image: linear-gradient(90deg, rgba(25,34,29,.94) 0%, rgba(30,52,43,.80) 39%, rgba(30,52,43,.08) 78%), url('/banners/zaylo-footwear-banner.jpg');
+}
+.category-page.gold-indigo .category-hero {
+  background-image: linear-gradient(90deg, rgba(20,29,43,.95) 0%, rgba(28,43,62,.82) 39%, rgba(28,43,62,.08) 78%), url('/banners/zaylo-electronics-banner.jpg');
+}
+.category-page.gold-amber .category-hero,
+.category-page.gold-rose .category-hero,
+.category-page.gold-plum .category-hero {
+  background-image: linear-gradient(90deg, rgba(31,27,23,.94) 0%, rgba(54,42,31,.80) 40%, rgba(54,42,31,.08) 80%), url('/banners/zaylo-shop-banner.jpg');
+}
+
+@media (max-width: 700px) {
+  .category-hero {
+    width: 100vw;
+    min-height: 270px;
+    margin-left: calc(50% - 50vw);
+    padding: 28px 20px;
+    gap: 18px;
+    background-position: center, 64% center;
+  }
+  .category-hero-copy { max-width: 100%; }
+  .category-hero-copy p { max-width: 90%; }
+  .category-hero-actions { width: 100%; }
+  .category-page.gold-crimson .category-hero,
+  .category-page.gold-emerald .category-hero,
+  .category-page.gold-indigo .category-hero,
+  .category-page.gold-amber .category-hero,
+  .category-page.gold-rose .category-hero,
+  .category-page.gold-plum .category-hero {
+    background-position: center, 68% center;
+  }
+}
+
+/* Readable category campaign banners with category-specific imagery. */
+.category-page.gold-emerald .category-hero { --collection-image: url('/banners/footwear-collection.jpg'); }
+.category-page.gold-plum .category-hero { --collection-image: url('/banners/accessories-collection.jpg'); }
+.category-page.gold-amber .category-hero { --collection-image: url('/banners/home-living-collection.jpg'); }
+.category-page.gold-emerald .category-hero,
+.category-page.gold-plum .category-hero,
+.category-page.gold-amber .category-hero {
+  background-color: #111b19;
+  background-image: linear-gradient(90deg, #101b18 0%, #101b18 39%, rgba(16,27,24,.94) 49%, rgba(16,27,24,.15) 78%), var(--collection-image);
+  background-size: cover, 53% auto;
+  background-position: center, right center;
+  background-repeat: no-repeat;
+}
+.category-page .category-hero-copy h1 { color: #fff !important; text-shadow: 0 2px 8px #000 !important; }
+.category-page .category-hero-copy p { color: #fff !important; text-shadow: 0 1px 5px #000 !important; }
+.category-page .category-hero-eyebrow { color: #ffe3a0 !important; background: #17241e !important; }
+.category-page .category-hero::before, .category-page .category-hero::after { display: none; }
+@media (max-width: 700px) {
+  .category-page.gold-emerald .category-hero,
+  .category-page.gold-plum .category-hero,
+  .category-page.gold-amber .category-hero {
+    background-size: cover, 100% auto;
+    background-position: center, center bottom;
+    background-image: linear-gradient(90deg, rgba(16,27,24,.97), rgba(16,27,24,.78)), var(--collection-image);
+  }
+}
+/* Original category illustrations; text remains on a dark solid panel. */
+.category-page.gold-crimson .category-hero { --original-art:url('/banners/original-fashion.svg'); }
+.category-page.gold-indigo .category-hero { --original-art:url('/banners/original-electronics.svg'); }
+.category-page.gold-emerald .category-hero { --original-art:url('/banners/original-footwear.svg'); }
+.category-page.gold-plum .category-hero { --original-art:url('/banners/original-accessories.svg'); }
+.category-page.gold-amber .category-hero { --original-art:url('/banners/original-home-living.svg'); }
+.category-page.gold-rose .category-hero { --original-art:url('/banners/original-beauty.svg'); }
+.category-page .category-hero { background-color:#101b18; background-image:linear-gradient(90deg,#101b18 0%,#101b18 36%,rgba(16,27,24,.78) 51%,rgba(16,27,24,.05) 75%),var(--original-art,url('/banners/original-shop.svg')); background-size:cover,cover; background-position:center,right center; background-repeat:no-repeat; }
+.category-page .category-hero-copy h1,.category-page .category-hero-copy p { color:#fff !important; }
+.category-page .category-hero-art { display:none; }
+@media(max-width:700px) { .category-page .category-hero { background-image:linear-gradient(90deg,rgba(16,27,24,.97),rgba(16,27,24,.70)),var(--original-art,url('/banners/original-shop.svg')); } }
+
+/* Full-width collection artwork. */
+.category-page .category-hero { background-image: var(--new-banner) !important; background-size: 100% 100% !important; background-position: center !important; min-height: 0 !important; aspect-ratio: 8 / 3; padding: 0 !important; }
+.category-page .category-hero-copy { position: absolute; left: 3%; top: 10%; max-width: 38%; }
+.category-page.gold-crimson .category-hero-copy,.category-page.gold-indigo .category-hero-copy,.category-page.gold-amber .category-hero-copy,.category-page.gold-rose .category-hero-copy { display:none; }
+.category-page .category-hero-actions { display:none; }
+.category-price-filter { display:flex; align-items:center; gap:8px; color:#352710; font-weight:700; }
+.category-price-filter select { border:1px solid #b58b3e; background:#fffaf0; color:#352710; border-radius:8px; padding:8px; }
+@media(max-width:700px) { .category-page .category-hero-copy h1 {font-size:clamp(16px,4vw,30px)} .category-page .category-hero-copy p,.category-page .category-hero-eyebrow {display:none} }
+
+/* Compact campaign artwork: keep its original proportions and show more products above the fold. */
+.category-page .category-hero {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto 20px;
+  aspect-ratio: 8 / 3;
+}
+
+/* Edge-to-edge campaign artwork; keep the product grid inset. */
+.category-page .category-hero {
+  width: 100vw;
+  max-width: none;
+  margin: 0 calc(50% - 50vw) 20px;
+  aspect-ratio: 8 / 3;
+}
+
+/* Compact full-bleed collection banners, directly below the navigation. */
+.category-page .category-hero {
+  aspect-ratio: 5 / 1;
+  min-height: 180px !important;
+  max-height: 300px;
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+@media (max-width: 700px) {
+  .category-page .category-hero { min-height: 120px !important; aspect-ratio: 3 / 1; }
 }

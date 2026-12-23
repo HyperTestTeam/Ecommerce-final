@@ -954,3 +954,34 @@
     font-size: 7px;
   }
 }
+
+
+/* ZAYLO GOLD PRODUCT CARD FINISH + IMAGE HOVER MOTION */
+.product-card,
+.zaylo-product-card,
+.zaylo-related-card,
+.trending-card {
+  border: 1.5px solid rgba(184,135,46,.48) !important;
+  box-shadow: 0 5px 18px rgba(103,73,22,.08), inset 0 0 0 1px rgba(255,239,190,.35);
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+}
+.product-card:hover,
+.zaylo-product-card:hover,
+.zaylo-related-card:hover,
+.trending-card:hover {
+  border-color: #c99b43 !important;
+  box-shadow: 0 12px 27px rgba(103,73,22,.16), 0 0 0 2px rgba(201,155,67,.12);
+}
+.product-image-wrapper img,
+.zaylo-product-card img,
+.zaylo-related-card img,
+.trending-product-image {
+  transition: transform .42s cubic-bezier(.2,.75,.25,1) !important;
+  will-change: transform;
+}
+.product-card:hover .product-image-wrapper img,
+.zaylo-product-card:hover img,
+.zaylo-related-card:hover img,
+.trending-card:hover .trending-product-image {
+  transform: translateX(7px) scale(1.035) !important;
+}

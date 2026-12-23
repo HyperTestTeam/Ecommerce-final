@@ -329,3 +329,239 @@
 .notification-badge {
   background: var(--zaylo-crimson) !important;
 }
+
+
+/* =====================================================
+   ZAYLO WHITE / LIGHT GOLD / BABY PINK FINISH
+   Customer-facing pages only; Login and Signup untouched.
+===================================================== */
+:root {
+  --zaylo-clean-white: #ffffff;
+  --zaylo-baby-pink: #fff0f4;
+  --zaylo-pink-line: #f3dce4;
+  --zaylo-soft-gold: #c99d43;
+}
+body { background: #ffffff !important; }
+.dashboard, .shop-all-page, .category-page, .trending-section,
+.flash-page, .bestsellers-page, .today-deals-page,
+.product-detail-page, .cart-page, .wishlist-page, .orders-page,
+.account-page, .help-page, .notifications-page {
+  background: #ffffff !important;
+  color: #49330f;
+}
+.shop-all-page, .category-page {
+  background: linear-gradient(135deg, #ffffff 0%, #fffdf9 72%, #fff5f7 100%) !important;
+}
+button, .category-shop-all-link, .flash-shop-btn, .bestsellers-shop-btn,
+.today-deals-cta, .trending-view-all, .flash-view-all,
+.bestsellers-view-all {
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
+}
+button:focus-visible, a:focus-visible, select:focus-visible {
+  outline: 3px solid rgba(201,157,67,.38) !important;
+  outline-offset: 3px;
+}
+.zaylo-page-back-wrap {
+  width: min(1440px, 92%);
+  margin: 0 auto;
+  padding: 18px 0 14px;
+}
+.zaylo-page-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 19px;
+  border: 1px solid #d9bd7c;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #624719;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 5px 16px rgba(73,51,15,.09);
+  cursor: pointer;
+}
+.zaylo-page-back:hover {
+  transform: translateY(-2px);
+  background: #fff8e8;
+  border-color: #b88a2f;
+  box-shadow: 0 9px 22px rgba(73,51,15,.14);
+}
+.zaylo-collection-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 340px;
+  margin: 0 0 34px;
+  padding: clamp(34px, 5vw, 68px) max(5vw, calc((100vw - 1320px)/2));
+  overflow: hidden;
+  isolation: isolate;
+  color: #ffffff;
+  background: radial-gradient(circle at 82% 25%, rgba(255,255,255,.42), transparent 20%), linear-gradient(112deg, #fff0f4 0%, #f5e5c3 40%, #b88b38 100%);
+  border-top: 1px solid #f1dfb5;
+  border-bottom: 1px solid #e5d1a1;
+}
+.zaylo-banner-copy { position: relative; z-index: 2; max-width: 670px; }
+.zaylo-banner-kicker { display: inline-block; margin-bottom: 13px; color: #6d4c16; font-size: 11px; font-weight: 900; letter-spacing: .18em; }
+.zaylo-banner-copy h1 { margin: 0 0 12px; color: #49330f; font-family: Georgia,serif; font-size: clamp(2.4rem,5vw,4.3rem); line-height: 1.05; }
+.zaylo-banner-copy h1 em { color: #9a6c20; font-style: normal; }
+.zaylo-banner-copy p { max-width: 560px; margin: 0 0 22px; color: #634d2c; font-size: 1rem; line-height: 1.7; }
+.zaylo-banner-cta { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 21px; border: 1px solid #9d7429; border-radius: 999px; background: #49330f; color: #ffffff; font-weight: 800; }
+.zaylo-banner-cta:hover { transform: translateY(-2px); background: #76551c; box-shadow: 0 9px 20px rgba(73,51,15,.2); }
+.zaylo-banner-orbit { position: absolute; right: 10%; top: 50%; display: grid; place-items: center; width: 230px; height: 230px; border: 1px solid rgba(255,255,255,.68); border-radius: 50%; transform: translateY(-50%); box-shadow: 0 0 0 22px rgba(255,255,255,.12), 0 0 0 48px rgba(255,255,255,.08); }
+.zaylo-banner-orbit span { display: grid; place-items: center; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.82); color: #79571e; text-align: center; font-size: 15px; font-weight: 900; letter-spacing: .12em; line-height: 1.5; }
+.trending-standalone-page { padding: 0 0 55px !important; background: #ffffff !important; }
+.trending-standalone-page .trending-container { padding-top: 12px; }
+.trending-standalone-page .trending-grid,
+.flash-grid, .bestsellers-grid, .today-deals-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 22px !important;
+}
+.trending-standalone-page .trending-header { color: #49330f; }
+.category-page { padding-top: 0 !important; }
+.category-hero { min-height: 360px !important; }
+.category-count-pill { display: none !important; }
+.category-hero-actions { gap: 0 !important; }
+.shop-all-hero-meta span:first-child { display: none !important; }
+.shop-all-hero-meta .shop-hero-dot { display: none !important; }
+.shop-filter-sidebar .shop-filter-section h3 { color: #49330f; }
+.shop-filter-sidebar { background: #ffffff !important; border-color: #eadbb7 !important; }
+.shop-filter-list li button:hover, .shop-filter-list li button.active { color: #8f641b !important; background: #fff7e7 !important; }
+@media (max-width: 1050px) {
+  .trending-standalone-page .trending-grid, .flash-grid, .bestsellers-grid, .today-deals-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  .zaylo-banner-orbit { right: 7%; width: 180px; height: 180px; }
+}
+@media (max-width: 650px) {
+  .zaylo-page-back-wrap { width: 92%; padding: 12px 0; }
+  .zaylo-collection-banner { min-height: 300px; padding: 34px 6%; margin-bottom: 24px; }
+  .zaylo-banner-copy { max-width: 100%; }
+  .zaylo-banner-copy p { max-width: 90%; font-size: .9rem; }
+  .zaylo-banner-orbit { right: -65px; opacity: .35; width: 160px; height: 160px; }
+  .category-hero { min-height: 300px !important; }
+  .trending-standalone-page .trending-grid, .flash-grid, .bestsellers-grid, .today-deals-grid { grid-template-columns: repeat(2,minmax(0,1fr)) !important; gap: 12px !important; }
+}
+
+/* Refined full-width campaign banners for the four collection pages */
+.flash-hero,
+.bestsellers-hero,
+.today-deals-hero {
+  width: 100vw !important;
+  max-width: none !important;
+  min-height: 370px !important;
+  margin-left: calc(50% - 50vw) !important;
+  margin-right: calc(50% - 50vw) !important;
+  padding: 58px clamp(24px, 7vw, 112px) !important;
+  border: 0 !important;
+  border-bottom: 1px solid #e8d7ac !important;
+  border-radius: 0 !important;
+  background:
+    radial-gradient(circle at 82% 28%, rgba(255,255,255,.78), transparent 20%),
+    radial-gradient(circle at 96% 90%, rgba(255,230,238,.8), transparent 32%),
+    linear-gradient(112deg, #fff0f4 0%, #fffdf8 36%, #f2dfb5 72%, #d8b45f 100%) !important;
+  color: #49330f !important;
+  box-shadow: 0 12px 28px rgba(73,51,15,.07) !important;
+}
+.bestsellers-hero h1,
+.flash-hero h1,
+.today-deals-hero h1,
+.bestsellers-hero-content > p,
+.flash-hero-content p,
+.today-deals-hero-content > p {
+  color: #49330f !important;
+}
+.bestsellers-eyebrow,
+.flash-eyebrow,
+.today-deals-eyebrow,
+.bestsellers-hero h1 span,
+.flash-hero h1 span,
+.today-deals-hero h1 span {
+  color: #9a6c20 !important;
+}
+.flash-hero-art,
+.bestsellers-hero-visual,
+.today-deals-hero-art {
+  color: #a87924 !important;
+}
+.flash-hero-bottom {
+  color: #684d1f !important;
+  border-top-color: rgba(168,121,36,.22) !important;
+}
+@media (max-width: 700px) {
+  .flash-hero,
+  .bestsellers-hero,
+  .today-deals-hero {
+    min-height: 330px !important;
+    padding: 38px 6% !important;
+  }
+}
+
+/* Consistent professional controls across customer shopping pages */
+.shop-all-page button,
+.category-page button,
+.trending-section button,
+.flash-page button,
+.bestsellers-page button,
+.today-deals-page button,
+.product-detail-page button,
+.cart-page button,
+.wishlist-page button,
+.orders-page button {
+  font-weight: 700;
+  letter-spacing: .01em;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
+}
+.shop-all-page button:active,
+.category-page button:active,
+.trending-section button:active,
+.flash-page button:active,
+.bestsellers-page button:active,
+.today-deals-page button:active {
+  transform: translateY(1px);
+}
+
+
+/* ZAYLO PRODUCT CARD REFRESH — product cards only */
+@keyframes zaylo-card-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.product-card, .trending-card, .flash-card, .bestsellers-card, .today-deals-card, .category-product-card, .wishlist-card {
+  border: 1px solid #eee3d0 !important;
+  border-radius: 20px !important;
+  box-shadow: 0 8px 24px rgba(70, 49, 16, .07) !important;
+  transition: transform .32s ease, box-shadow .32s ease, border-color .32s ease !important;
+  animation: zaylo-card-float 5.5s ease-in-out infinite;
+}
+.product-card:nth-child(2n), .trending-card:nth-child(2n), .flash-card:nth-child(2n), .bestsellers-card:nth-child(2n), .today-deals-card:nth-child(2n), .wishlist-card:nth-child(2n) { animation-delay: .7s; }
+.product-card:hover, .trending-card:hover, .flash-card:hover, .bestsellers-card:hover, .today-deals-card:hover, .category-product-card:hover, .wishlist-card:hover {
+  transform: translateY(-9px) scale(1.012) !important;
+  border-color: #d5b36c !important;
+  box-shadow: 0 18px 38px rgba(111, 77, 19, .15) !important;
+}
+.product-card img, .trending-card img, .flash-card img, .bestsellers-card img, .today-deals-card img, .category-product-card img, .wishlist-card img {
+  transition: transform .55s cubic-bezier(.2,.7,.2,1), filter .35s ease !important;
+}
+.product-card:hover img, .trending-card:hover img, .flash-card:hover img, .bestsellers-card:hover img, .today-deals-card:hover img, .category-product-card:hover img, .wishlist-card:hover img {
+  transform: scale(1.055); filter: saturate(1.06);
+}
+.product-quantity-control {
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  gap: 11px !important; min-width: 108px; height: 38px; padding: 3px 7px !important;
+  border: 1px solid #d9bd7b !important; border-radius: 999px !important;
+  background: #fffaf0 !important; box-shadow: 0 4px 12px rgba(130, 91, 22, .08);
+}
+.product-quantity-control button {
+  display: grid !important; place-items: center !important; width: 28px !important; height: 28px !important;
+  border: 0 !important; border-radius: 50% !important; background: #b8872e !important; color: #fff !important;
+  cursor: pointer; transition: transform .2s ease, background .2s ease;
+}
+.product-quantity-control button:hover:not(:disabled) { transform: scale(1.1); background: #8f641b !important; }
+.product-quantity-control button:disabled { opacity: .35; cursor: not-allowed; }
+.product-quantity-control span { min-width: 13px; text-align: center; color: #49330f; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) {
+  .product-card, .trending-card, .flash-card, .bestsellers-card, .today-deals-card, .category-product-card, .wishlist-card { animation: none !important; transition: none !important; }
+}

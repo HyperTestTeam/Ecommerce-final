@@ -10,6 +10,7 @@ import {
   getProductStock,
 } from "../utils/productHelpers.js";
 import "./StorePages.css";
+import ProductQuantityControl from "../components/ProductQuantityControl.jsx";
 
 function WishlistPage() {
   const navigate = useNavigate();
@@ -79,16 +80,7 @@ function WishlistPage() {
                     <strong>₹{price.toLocaleString("en-IN")}</strong>
 
                     <div className="wishlist-card-actions">
-                      <button
-                        type="button"
-                        className="zaylo-primary-cta"
-                        style={{ flex: 1, padding: "10px 12px" }}
-                        disabled={soldOut}
-                        onClick={() => addToCart?.(product)}
-                      >
-                        <ShoppingCart size={15} />
-                        {t("addToCart", { defaultValue: "Add to Cart" })}
-                      </button>
+                      <ProductQuantityControl product={product} />
 
                       <button
                         type="button"

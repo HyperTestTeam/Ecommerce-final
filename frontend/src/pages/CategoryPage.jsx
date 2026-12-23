@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, ShoppingBag, Sparkles } from "lucide-react";
+import { ArrowRight, ShoppingBag, Sparkles, Shirt, Laptop, House, Sparkle, Footprints, Watch } from "lucide-react";
 
+import { matchesStoreCategory } from "../utils/StoreCategory.js";
 import { fetchProducts } from "../utils/store.js";
 import {
   calculateDiscount,
@@ -14,6 +15,7 @@ import {
   getProductStock,
 } from "../utils/productHelpers.js";
 import "./CategoryPage.css";
+import ProductQuantityControl from "../components/ProductQuantityControl.jsx";
 
 const CATEGORY_META = {
   Fashion: {
@@ -70,6 +72,7 @@ function CategoryPage({ category }) {
   const [error, setError] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("All");
   const [sortOrder, setSortOrder] = useState("featured");
+  const [maxPrice, setMaxPrice] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -87,13 +90,13 @@ function CategoryPage({ category }) {
           (item) =>
             item &&
             item.status !== false &&
-            String(item.category || "").trim().toLowerCase() ===
-              category.toLowerCase()
+            matchesStoreCategory(item, category)
         );
 
         if (active) {
           setProducts(categoryProducts);
           setSelectedSubcategory("All");
+          setMaxPrice(0);
         }
       } catch (err) {
         if (active) {
@@ -123,6 +126,7 @@ function CategoryPage({ category }) {
 
   const visibleProducts = useMemo(() => {
     let list = [...products];
+    if (maxPrice) list = list.filter(item => getProductPrice(item) <= maxPrice);
 
     if (selectedSubcategory !== "All") {
       list = list.filter(
@@ -145,7 +149,7 @@ function CategoryPage({ category }) {
     }
 
     return list;
-  }, [products, selectedSubcategory, sortOrder]);
+  }, [products, selectedSubcategory, sortOrder, maxPrice]);
 
   const meta = CATEGORY_META[category] || {
     eyebrow: "ZAYLO COLLECTION",
@@ -156,7 +160,7 @@ function CategoryPage({ category }) {
 
   return (
     <main className={`category-page ${meta.accent}`}>
-      <section className="category-hero">
+      <section className="category-hero" style={{"--new-banner": `url(/banners/${({Fashion:"fashion", Electronics:"electronics", "Home & Living":"home-living", Beauty:"beauty", Footwear:"footwear", Accessories:"accessories"})[category] || "fashion"}-new.jpg)`}}>
         <div className="category-hero-copy">
           <span className="category-hero-eyebrow">
             <Sparkles size={15} />
@@ -166,11 +170,10 @@ function CategoryPage({ category }) {
           <p>{meta.subtitle}</p>
         </div>
 
+        <div className="category-hero-art" aria-hidden="true">
+          {(() => { const Art = ({ Fashion: Shirt, Electronics: Laptop, "Home & Living": House, Beauty: Sparkle, Footwear: Footprints, Accessories: Watch })[category] || ShoppingBag; return <Art size={66} strokeWidth={1.2} />; })()}
+        </div>
         <div className="category-hero-actions">
-          <div className="category-count-pill">
-            <strong>{products.length}</strong>
-            <span>{category} Finds</span>
-          </div>
           <Link to="/shop" className="category-shop-all-link">
             {t("shopAll", { defaultValue: "Shop All" })}
             <ArrowRight size={16} />
@@ -196,21 +199,31 @@ function CategoryPage({ category }) {
 
         <select
           className="category-sort-select"
-          value={sortOrder}
-          onChange={(e) => setSortOrder(e.target.value)}
+          aria-label="Sort and filter by price"
+          value={maxPrice ? `budget-${maxPrice}` : sortOrder}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value.startsWith("budget-")) {
+              setMaxPrice(Number(value.slice(7)));
+              setSortOrder("featured");
+            } else {
+              setMaxPrice(0);
+              setSortOrder(value);
+            }
+          }}
         >
-          <option value="featured">
-            {t("sortFeatured", { defaultValue: "Featured" })}
-          </option>
-          <option value="low-high">
-            {t("priceLowHigh", { defaultValue: "Price: Low to High" })}
-          </option>
-          <option value="high-low">
-            {t("priceHighLow", { defaultValue: "Price: High to Low" })}
-          </option>
-          <option value="newest">
-            {t("newestFirst", { defaultValue: "Newest First" })}
-          </option>
+          <option value="featured">Featured / Any price</option>
+          <optgroup label="Sort by price">
+            <option value="low-high">Price: Low to High</option>
+            <option value="high-low">Price: High to Low</option>
+          </optgroup>
+          <optgroup label="Filter by price">
+            <option value="budget-1000">Up to ₹1,000</option>
+            <option value="budget-2000">Up to ₹2,000</option>
+            <option value="budget-5000">Up to ₹5,000</option>
+            <option value="budget-10000">Up to ₹10,000</option>
+          </optgroup>
+          <option value="newest">Newest First</option>
         </select>
       </section>
 
@@ -294,20 +307,13 @@ function CategoryPage({ category }) {
                       {mrp > price && <del>₹{mrp.toLocaleString("en-IN")}</del>}
                     </div>
 
-                    <button
-                      type="button"
-                      className="category-add-btn"
-                      disabled={soldOut}
-                      onClick={() => addToCart?.(product)}
-                      aria-label={`Add ${name} to cart`}
-                    >
-                      {soldOut ? "Sold Out" : "+ Add"}
-                    </button>
+                    <ProductQuantityControl product={product} />
                   </div>
                 </div>
               </article>
             );
           })}
+          {products.length < 8 && selectedSubcategory === "All" && !maxPrice && <div className="zaylo-coming-soon"><Sparkles size={24}/><div><strong>More great products are coming soon!</strong><p>We’re adding new {category} products for you. Check back soon for more choices.</p></div></div>}
         </section>
       )}
     </main>

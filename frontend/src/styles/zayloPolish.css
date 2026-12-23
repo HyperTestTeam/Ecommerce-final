@@ -1,0 +1,20 @@
+/* Dark, gold and white campaign surfaces */
+.zaylo-navbar .navbar-links { background:linear-gradient(110deg,#101e19,#26352a 48%,#171a19); gap:8px; padding:7px 12px; }
+.zaylo-navbar .navbar-links a { color:#fff !important; padding:8px 13px; border:1px solid transparent; border-radius:20px; transition:background .2s, color .2s, transform .2s; }
+.zaylo-navbar .navbar-links a:hover,.zaylo-navbar .navbar-links a.active { background:linear-gradient(110deg,#e8c879,#b78a35); color:#19170e !important; border-color:#f4d990; transform:translateY(-1px); text-shadow:none; }
+.category-page .category-hero,.shop-all-page .shop-all-hero { background:radial-gradient(ellipse at 80% 0%,#3c3a2c,transparent 45%),linear-gradient(120deg,#101714,#202a24 60%,#101513) !important; color:#fff; border:1px solid #b69a57; position:relative; overflow:hidden; }
+.category-hero-copy h1,.shop-all-hero h1 { color:#fff !important; }
+.category-hero-copy p,.shop-all-hero p { color:#eee5d3 !important; }
+.category-hero-art { width:116px; height:116px; display:grid; place-items:center; color:#e7c478; border:1px solid #b89a53; border-radius:50%; background:radial-gradient(circle,#494332,#20231e); box-shadow:0 0 0 8px #b89a5320,0 0 0 16px #b89a5310; flex-shrink:0; }
+.zaylo-dark-banner { background:#111a16 !important; }
+.zaylo-dark-banner-img { filter:brightness(.78) saturate(.85); }
+.orders-page .order-track-card { background:linear-gradient(135deg,#fff,#faf6e9); border:1px solid #c5a45d; border-radius:18px; box-shadow:0 8px 24px #32281214; }
+.orders-page .order-track-top { border-bottom:1px solid #dfcfab; padding-bottom:14px; }
+.orders-page .order-status-badge { background:#193b2c; color:white; }
+.zaylo-coming-soon { border:1px solid #c7a55b; background:linear-gradient(135deg,#fff,#f9f2df); }
+.coming-soon-icon { display:inline-flex; padding:16px; border-radius:50%; color:#eac778; background:#19271e; }
+.coming-soon-features { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin:16px 0; }
+.coming-soon-features span { display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border:1px solid #d3b46e; border-radius:20px; }
+@media(max-width:700px){.zaylo-navbar .navbar-links{justify-content:flex-start}.category-hero-art{width:76px;height:76px}.category-hero-art svg{width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.zaylo-navbar .navbar-links a{transition:none;transform:none}}
+.category-page .category-hero,.shop-all-page .shop-all-hero { background-image:url('/banners/zaylo-dark-gold-pattern.svg') !important; background-size:cover !important; background-position:center !important; }

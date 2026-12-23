@@ -1,0 +1,425 @@
+/* =====================================================================
+   ZAYLO - ONE PRODUCT CARD MODEL FOR EVERY PAGE
+   Same look as the Shop All card:
+   white card, gold border, FULL image visible (never cropped),
+   price + [-] qty [+] control at the bottom,
+   image slides sideways on hover.
+   Applies to: Shop All / Products, Category (Fashion, Footwear...),
+   Trending Now, Flash Deals, Best Sellers, Today's Top Deals.
+===================================================================== */
+
+/* ---------- 1. CARD SHELL ---------- */
+.category-product-card,
+.trending-card,
+.flash-card,
+.bestsellers-card,
+.today-deals-card {
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden !important;
+  background: #ffffff !important;
+  border: 1.5px solid rgba(184, 135, 46, .48) !important;
+  border-radius: 15px !important;
+  box-shadow: 0 5px 18px rgba(103, 73, 22, .08), inset 0 0 0 1px rgba(255, 239, 190, .35) !important;
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease !important;
+}
+.category-product-card:hover,
+.trending-card:hover,
+.flash-card:hover,
+.bestsellers-card:hover,
+.today-deals-card:hover {
+  transform: translateY(-4px) !important;
+  border-color: #c99b43 !important;
+  box-shadow: 0 12px 27px rgba(103, 73, 22, .16), 0 0 0 2px rgba(201, 155, 67, .12) !important;
+}
+
+/* ---------- 2. IMAGE AREA: complete image, fitted inside the card ---------- */
+.category-product-img,
+.trending-image-wrapper,
+.flash-image-wrap,
+.bestsellers-image-wrap,
+.today-deals-image {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 220px !important;
+  min-height: 0 !important;
+  flex-shrink: 0 !important;
+  padding: 10px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  background: #ffffff !important;
+}
+.trending-image-wrapper .trending-product-image-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.category-product-img img,
+.trending-image-wrapper img,
+.flash-image-wrap img,
+.bestsellers-image-wrap img,
+.today-deals-image img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 8px !important;
+  transform: none;
+  transition: transform .42s cubic-bezier(.2, .75, .25, 1) !important;
+  will-change: transform;
+}
+
+/* ---------- 3. HOVER: image slides to the side ---------- */
+.category-product-card:hover .category-product-img img,
+.trending-card:hover .trending-image-wrapper img,
+.flash-card:hover .flash-image-wrap img,
+.bestsellers-card:hover .bestsellers-image-wrap img,
+.today-deals-card:hover .today-deals-image img {
+  transform: translateX(10px) scale(1.035) !important;
+}
+
+/* ---------- 4. INFO AREA ---------- */
+.category-product-body,
+.trending-product-details,
+.flash-card-details,
+.bestsellers-card-content,
+.today-deals-card-content {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 !important;
+  gap: 4px;
+  padding: 11px 12px 13px !important;
+  background: #ffffff !important;
+}
+
+/* price row: price on the left, [-] qty [+] on the right */
+.category-product-footer,
+.trending-price-row,
+.flash-price-row,
+.bestsellers-price-row,
+.today-deals-price-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-top: auto !important;
+  padding-top: 8px !important;
+}
+
+/* the old per-page "price-row button" styles must not touch the +/- buttons */
+.category-product-footer .product-quantity-control button,
+.trending-price-row .product-quantity-control button,
+.flash-price-row .product-quantity-control button,
+.bestsellers-price-row .product-quantity-control button,
+.today-deals-price-row .product-quantity-control button {
+  width: 29px !important;
+  height: 29px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: linear-gradient(110deg, #a77b20, #d2a94c) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+.category-product-footer .product-quantity-control button:disabled,
+.trending-price-row .product-quantity-control button:disabled,
+.flash-price-row .product-quantity-control button:disabled,
+.bestsellers-price-row .product-quantity-control button:disabled,
+.today-deals-price-row .product-quantity-control button:disabled {
+  opacity: .38 !important;
+}
+
+/* ---------- 5. GRID ---------- */
+.category-products-grid,
+.trending-grid,
+.flash-grid,
+.bestsellers-grid,
+.today-deals-grid {
+  align-items: stretch !important;
+}
+
+/* ---------- 6. Pages that keep the banner flush with the navbar ---------- */
+.trending-section.trending-standalone-page,
+.flash-page,
+.bestsellers-page,
+.today-deals-page {
+  padding-top: 0 !important;
+  margin-top: 0 !important;
+}
+.flash-page,
+.bestsellers-page,
+.today-deals-page {
+  padding-bottom: 55px !important;
+}
+
+/* Quick-link cards now sit at the bottom of the Deals page */
+.today-deals-page .deals-quick-links {
+  margin-top: 56px !important;
+  margin-bottom: 0 !important;
+}
+
+@media (max-width: 700px) {
+  .category-product-img,
+  .trending-image-wrapper,
+  .flash-image-wrap,
+  .bestsellers-image-wrap,
+  .today-deals-image { height: 190px !important; }
+}
+
+/* =====================================================================
+   ZAYLO CHAMPAGNE GOLD + WHITE FINISH (site-wide customer experience)
+===================================================================== */
+:root {
+  --zaylo-gold: #b88932;
+  --zaylo-gold-deep: #765016;
+  --zaylo-gold-light: #ead7a6;
+  --zaylo-ivory: #fffdf8;
+  --zaylo-ink: #29251d;
+}
+
+/* Unified product cards across Shop All, categories, deals and related items */
+.product-card,
+.related-product-card,
+.category-product-card,
+.trending-card,
+.flash-card,
+.bestsellers-card,
+.today-deals-card {
+  background: linear-gradient(150deg, #fff 0%, #fffdf7 100%) !important;
+  border: 1.5px solid #c9a45d !important;
+  border-radius: 18px !important;
+  box-shadow: 0 6px 20px rgba(112, 78, 25, .10), inset 0 0 0 1px rgba(234, 215, 166, .48) !important;
+  position: relative;
+}
+.product-card::before,
+.related-product-card::before,
+.category-product-card::before,
+.trending-card::before,
+.flash-card::before,
+.bestsellers-card::before,
+.today-deals-card::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(184, 137, 50, .24);
+  border-radius: 13px;
+  pointer-events: none;
+  z-index: 1;
+}
+.product-card:hover,
+.related-product-card:hover,
+.category-product-card:hover,
+.trending-card:hover,
+.flash-card:hover,
+.bestsellers-card:hover,
+.today-deals-card:hover {
+  border-color: #9b6c1e !important;
+  box-shadow: 0 14px 30px rgba(112, 78, 25, .17), 0 0 0 2px rgba(201, 164, 93, .18) !important;
+  transform: translateY(-5px) !important;
+}
+.product-info,
+.related-product-card .product-info,
+.category-product-body,
+.trending-product-details,
+.flash-card-details,
+.bestsellers-card-content,
+.today-deals-card-content {
+  background: linear-gradient(180deg, #fff 0%, #fffdf7 100%) !important;
+  color: var(--zaylo-ink) !important;
+}
+.product-name,
+.related-product-card .product-name,
+.trending-product-details h3,
+.category-product-body h3 {
+  color: #302719 !important;
+  font-weight: 700 !important;
+}
+.current-price,
+.trending-prices strong,
+.category-product-footer .price,
+.flash-price-row strong,
+.bestsellers-price-row strong,
+.today-deals-price-row strong {
+  color: #875d16 !important;
+  font-weight: 850 !important;
+}
+.price-action,
+.related-price-action,
+.trending-price-row,
+.category-product-footer,
+.flash-price-row,
+.bestsellers-price-row,
+.today-deals-price-row {
+  border-top: 1px solid rgba(184, 137, 50, .30) !important;
+}
+.product-quantity-control,
+.related-quantity-control {
+  border: 1px solid #bd913e !important;
+  border-radius: 10px !important;
+  background: #fffaf0 !important;
+  color: #765016 !important;
+}
+.product-quantity-control button,
+.related-quantity-control button {
+  background: linear-gradient(135deg, #8d641e, #d4ad60) !important;
+  border-color: #a97a2a !important;
+  color: #fff !important;
+}
+.product-quantity-control span,
+.related-quantity-control span {
+  color: #765016 !important;
+  font-weight: 800 !important;
+}
+
+/* Trending page: match the other store cards and make all text/price legible */
+.trending-section {
+  background: linear-gradient(135deg, #fffdf8 0%, #f7f0df 52%, #fff 100%) !important;
+  padding-top: 54px !important;
+}
+.trending-standalone-page { background: linear-gradient(135deg, #fffdf8, #f5ecd8 55%, #fff) !important; }
+.trending-label {
+  color: #795316 !important;
+  font-family: Georgia, "Times New Roman", serif !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  letter-spacing: 2.2px !important;
+  text-shadow: 0 1px 0 #fff !important;
+}
+.trending-heading h2 { color: #302719 !important; font-weight: 700 !important; }
+.trending-brand { color: #9a7029 !important; }
+.trending-rating { color: #60491f !important; }
+.trending-prices del { color: #877d6c !important; }
+.trending-price-row { border-top-color: rgba(184, 137, 50, .35) !important; }
+.trending-image-wrapper { background: #fff !important; }
+.trending-product-image { object-fit: cover !important; }
+.trending-product-details h3 { color: #302719 !important; }
+.trending-view-all { color: #765016 !important; }
+
+/* Landing page: refined champagne / ivory palette */
+.home-page {
+  background: linear-gradient(135deg, #fffdf8 0%, #f7f0e2 48%, #fff 100%) !important;
+}
+.home-page .hero { background-color: #f8f0df !important; }
+.home-page .hero::before {
+  background: linear-gradient(90deg, rgba(255,253,248,.97) 0%, rgba(255,255,255,.90) 35%, rgba(247,240,226,.55) 60%, transparent 100%) !important;
+}
+.home-page .eyebrow { color: #8a611d !important; }
+.home-page .hero h1,
+.home-page .section-heading h2,
+.home-page .welcome-text h1 { color: #352918 !important; }
+.home-page .category-card,
+.home-page .product-card,
+.home-page .trending-card { border-color: #c9a45d !important; }
+
+/* Signed-in home/dashboard: white and gold surfaces with readable dark text */
+.dashboard {
+  background: linear-gradient(135deg, #fffdf8 0%, #f5ecd9 52%, #fff 100%) !important;
+  color: #302719 !important;
+}
+.dashboard .promo-bar {
+  background: linear-gradient(90deg, #8b641f, #d1ad66, #8b641f) !important;
+  color: #fff !important;
+}
+.dashboard .dashboard-header {
+  background: linear-gradient(110deg, #fffdf8, #f5ecd9) !important;
+  border-bottom: 1px solid #d5b875 !important;
+}
+.dashboard .brand,
+.dashboard .dashboard-header nav a { color: #382b18 !important; }
+.dashboard .brand-icon { background: linear-gradient(135deg, #8b641f, #d7b76e) !important; color: #fff !important; }
+.dashboard .welcome-section,
+.dashboard .category-section,
+.dashboard .featured-section,
+.dashboard .deals-section,
+.dashboard .flash-section,
+.dashboard .benefits-section { color: #302719 !important; }
+.dashboard .section-heading,
+.dashboard .small-heading { color: #765016 !important; }
+.dashboard .category-card,
+.dashboard .product-card,
+.dashboard .quick-card,
+.dashboard .promo-card { border-color: #c9a45d !important; }
+.dashboard .product-info { color: #302719 !important; }
+.dashboard .product-info h3,
+.dashboard .product-info p { color: #302719 !important; }
+
+/* Product detail action icons: dark, premium button treatment */
+.product-detail-actions .icon-only-action {
+  color: #fff !important;
+  background: linear-gradient(145deg, #4b381c, #806027) !important;
+  border: 1.5px solid #c9a45d !important;
+  border-radius: 14px !important;
+  box-shadow: 0 5px 13px rgba(67, 46, 15, .22) !important;
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease !important;
+}
+.product-detail-actions .icon-only-action:hover {
+  background: linear-gradient(145deg, #765016, #b88932) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 18px rgba(67, 46, 15, .28) !important;
+}
+
+@media (max-width: 700px) {
+  .trending-section { padding-top: 35px !important; }
+  .trending-grid { gap: 14px !important; }
+}
+
+/* Consistent edge-to-edge product photography on the main product grids */
+.product-card .product-image-wrapper,
+.related-product-card .product-image-wrapper,
+.home-page .product-image,
+.dashboard .product-image {
+  display: block !important;
+  width: 100% !important;
+  height: 220px !important;
+  min-height: 220px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  background: #fff !important;
+}
+.product-card .product-image-wrapper img,
+.related-product-card .product-image-wrapper img,
+.home-page .product-image img,
+.dashboard .product-image img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.category-product-img img,
+.flash-image-wrap img,
+.bestsellers-image-wrap img,
+.today-deals-image img {
+  object-fit: cover !important;
+}
+
+/* Trending Now reuses the exact Shop All product-card structure */
+.trending-grid.shop-product-grid { align-items: stretch !important; }
+.trending-product-card { display:flex !important; flex-direction:column !important; min-width:0; overflow:hidden !important; }
+.trending-product-card .product-image-wrapper { position:relative !important; display:block !important; width:100% !important; height:220px !important; min-height:220px !important; overflow:hidden !important; background:#fff !important; }
+.trending-product-card .product-image-wrapper img { width:100% !important; height:100% !important; object-fit:cover !important; object-position:center !important; }
+.trending-product-card .product-info { display:flex !important; flex:1 !important; flex-direction:column !important; gap:6px !important; padding:14px 15px 16px !important; background:#fff !important; }
+.trending-product-card .price-action { display:flex !important; justify-content:space-between !important; align-items:center !important; gap:8px !important; margin-top:auto !important; padding-top:10px !important; }
+.trending-product-card .product-name { color:#29251d !important; }
+@media(max-width:900px){ .trending-grid.shop-product-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;} }
+@media(max-width:560px){ .trending-grid.shop-product-grid{grid-template-columns:1fr !important;} .trending-product-card .product-image-wrapper{height:210px !important;min-height:210px !important;} }
